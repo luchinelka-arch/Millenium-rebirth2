@@ -1233,6 +1233,12 @@ func _decorate_achievement_progress() -> void:
 		progress_fill.color = Color("cfb075") if has_achievement(achievement_id) else Color("b18be5")
 		progress_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		progress_track.add_child(progress_fill)
+	var existing_clearance := grid_node.get_node_or_null("AchievementScrollBottomClearance")
+	if existing_clearance == null:
+		var bottom_clearance := Control.new()
+		bottom_clearance.name = "AchievementScrollBottomClearance"
+		bottom_clearance.custom_minimum_size = Vector2(12.0, 64.0)
+		grid_node.add_child(bottom_clearance)
 
 func _runi_class_tint(race_name: String = "") -> Color:
 	return _architecture_modules["ui"]._runi_class_tint(race_name)
