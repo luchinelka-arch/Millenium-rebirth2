@@ -50,6 +50,31 @@ func _shop_need_more_gold() -> void:
 func _set_shop_dialogue_reply(reply: Label, answer: String) -> void:
 	if reply != null and is_instance_valid(reply): reply.text = answer
 
+func _bind_room_escape_action(overlay: Control, register_modal: bool = false) -> void:
+	if overlay == null or not is_instance_valid(overlay):
+		return
+	if register_modal:
+		_game.settings_panel = overlay
+		overlay.tree_exiting.connect(func() -> void:
+			if _game.settings_panel == overlay:
+				_game.settings_panel = null)
+	overlay.set_meta("escape_action", Callable(_game, "_finish_encounter_to_map").bind(overlay))
+
+func _escape_curse_removal(overlay: Control, return_to_shop: bool) -> void:
+	if return_to_shop:
+		if overlay != null and is_instance_valid(overlay):
+			if _game.settings_panel == overlay: _game.settings_panel = null
+			overlay.queue_free()
+		_game.show_shop_room(true)
+	else:
+		_game._finish_encounter_to_map(overlay)
+
+func _escape_shop_card_chooser(overlay: Control) -> void:
+	if overlay != null and is_instance_valid(overlay):
+		if _game.settings_panel == overlay: _game.settings_panel = null
+		overlay.queue_free()
+	_game.show_shop_room(true)
+
 func _show_shopkeeper_dialogue(shop_overlay: Control) -> void:
 	if shop_overlay == null or not is_instance_valid(shop_overlay): return
 	var previous = shop_overlay.get_node_or_null("MerchantDialogue")
