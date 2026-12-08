@@ -733,8 +733,13 @@ func show_upgrade_chooser() -> void:
 		var remove_btn = Button.new()
 		remove_btn.name = "RemoveCardIcon"
 		remove_btn.text = ""
-		remove_btn.icon = _game.make_game_icon_art("trash_can", "achievement", Color("d9a1ae"), "memory_forge_trash_can")
-		remove_btn.icon_max_width = 22
+		var trash_icon_source: Texture2D = _game.make_game_icon_art("trash_can", "achievement", Color("d9a1ae"), "memory_forge_trash_can")
+		var trash_icon_image: Image = trash_icon_source.get_image() if trash_icon_source != null else null
+		if trash_icon_image != null and not trash_icon_image.is_empty():
+			trash_icon_image.resize(24, 24, Image.INTERPOLATE_NEAREST)
+			remove_btn.icon = ImageTexture.create_from_image(trash_icon_image)
+		else:
+			remove_btn.icon = trash_icon_source
 		remove_btn.position = Vector2(cell_w - 40.0, card_h + 29.0)
 		remove_btn.size = Vector2(30, 36)
 		remove_btn.tooltip_text = "Убрать карту из колоды"
