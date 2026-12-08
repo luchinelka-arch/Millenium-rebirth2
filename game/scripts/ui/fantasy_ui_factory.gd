@@ -1256,7 +1256,7 @@ func show_help() -> void:
 	race_popup.min_size = Vector2i(280, 0)
 	race_popup.max_size = Vector2i(340, int(_game.VH * 0.68))
 	race_popup.add_theme_color_override("font_color", Color("e5d7f0"))
-	traces_root.add_child(race_option)
+	races_root.add_child(race_option)
 	var race_scroll = ScrollContainer.new()
 	race_scroll.custom_minimum_size = Vector2(1400, 590)
 	race_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
