@@ -45,14 +45,22 @@ func _run() -> void:
 	game.meta["equip_seen"] = game.EQUIP_DEFS.keys()
 	game.meta["talents"] = ["preview_talent_1", "preview_talent_2"]
 	game.meta["quests_done"] = ["q_kill10", "q_boss1"]
-	# Keep the preview's unlocked states consistent with its seeded counters/collections.
-	game.meta["achievements"] = [
+	# Seed unlocked states through the same persistence entry point used by real gameplay.
+	game.meta["achievements"].clear()
+	var preview_unlocked_ids: Array[String] = [
 		"first_blood", "boss_slayer", "boss_2", "boss_x3", "survivor",
-		"collector", "friend", "companion_1", "companion_3", "companion_5",
+		"collector", "friend", "companion_1", "companion_3",
 		"quest_done", "cards_50", "cards_100", "cards_200",
-		"equip_10", "equip_30", "equip_54", "relic_5", "relic_10", "relic_20",
+		"equip_10", "equip_30", "equip_54", "relic_5", "relic_10",
 		"talent_1", "upgrader", "no_damage"
 	]
+	for preview_id in preview_unlocked_ids:
+		if not game.ACHIEVEMENTS.has(preview_id):
+			_failures.append("Unknown preview achievement id: " + preview_id)
+		else:
+			game.unlock_achievement(preview_id)
+			if not game.has_achievement(preview_id):
+				_failures.append("Achievement did not unlock in preview: " + preview_id)
 	game.quest_counters["kills"] = 11
 	game.quest_counters["gold"] = 240
 	game.quest_counters["upgrades"] = 2
@@ -60,15 +68,30 @@ func _run() -> void:
 
 	game.show_achievements()
 	await _capture("02_achievements")
+	var achievements_scroll := _find_node_by_name(game, "AchievementsScroll") as ScrollContainer
+	if achievements_scroll == null:
+		_failures.append("Achievements scroll container was not found")
+	else:
+		await process_frame
+		achievements_scroll.scroll_vertical = int(achievements_scroll.get_v_scroll_bar().max_value)
+		await process_frame
+		await process_frame
+		await _capture("02b_achievements_bottom")
 	await _close_modal(game)
 
 	game._architecture_modules["quests"].show_quests_panel()
 	await _capture("03_quest_journal")
 	await _close_modal(game)
 
+	var saved_equipment_preview: Dictionary = game.equipment.duplicate(true)
 	game._architecture_modules["inventory"].show_equip_panel()
 	await _capture("04_equipment")
 	await _close_modal(game)
+	game.equipment = {}
+	game._architecture_modules["inventory"].show_equip_panel()
+	await _capture("04b_equipment_empty_slots")
+	await _close_modal(game)
+	game.equipment = saved_equipment_preview
 
 	game._architecture_modules["inventory"].show_deck_panel()
 	await _capture("05_card_chronicle")
@@ -93,7 +116,30 @@ func _run() -> void:
 	await _capture("09_companions")
 	await _close_modal(game)
 
+	if not game.deck.is_empty():
+		game.deck[0] = game.upgrade_card(str(game.deck[0]))
 	game._architecture_modules["deck"].show_upgrade_chooser()
+	var forge_upgrade_button := _find_node_by_name(game, "UpgradeActionButton") as Button
+	var forge_price_label := _find_node_by_name(game, "UpgradePriceLabel") as Label
+	var forge_remove_button := _find_node_by_name(game, "RemoveCardIcon") as Button
+	if forge_upgrade_button == null or forge_price_label == null or not forge_price_label.text.contains("БЕСПЛАТНО"):
+		_failures.append("Memory Forge upgrade price/button is missing")
+	if forge_remove_button == null or forge_remove_button.icon == null or forge_remove_button.tooltip_text != "Убрать карту из колоды":
+		_failures.append("Memory Forge remove affordance is missing its trash icon/tooltip")
+	else:
+		var remove_confirmation := forge_remove_button.get_parent().get_node_or_null("RemoveConfirmation") as Panel
+		forge_remove_button.emit_signal("pressed")
+		await process_frame
+		if remove_confirmation == null or not remove_confirmation.visible:
+			_failures.append("Memory Forge remove confirmation did not open")
+		else:
+			for confirm_child in remove_confirmation.get_children():
+				if confirm_child is Button and (confirm_child as Button).text == "НЕТ":
+					(confirm_child as Button).emit_signal("pressed")
+					break
+			await process_frame
+			if remove_confirmation.visible:
+				_failures.append("Memory Forge remove confirmation did not cancel")
 	await _capture("10_memory_forge")
 	await _close_modal(game)
 
@@ -112,13 +158,25 @@ func _run() -> void:
 	game.show_help()
 	await process_frame
 	var help_tabs := _find_node_by_name(game, "HelpTabs") as TabContainer
-	if help_tabs != null:
-		help_tabs.current_tab = 1
-		await process_frame
-		await process_frame
 	var race_option := _find_node_by_name(game, "HelpRaceDropdown") as OptionButton
+	if help_tabs != null and race_option != null:
+		var races_tab_index := help_tabs.get_children().find(race_option.get_parent())
+		if races_tab_index >= 0:
+			help_tabs.current_tab = races_tab_index
+			await process_frame
+			await process_frame
+		else:
+			_failures.append("The race chooser page is not a child of HelpTabs")
 	if race_option != null:
+		if race_option.item_count < 30:
+			_failures.append("Race dropdown did not expose the full long list")
 		race_option.show_popup()
+		await create_timer(0.20).timeout
+		var race_popup := race_option.get_popup()
+		if race_popup.size.x > 340.0 or race_popup.size.y > game.VH * 0.70 + 4.0:
+			_failures.append("Race dropdown popup exceeds the requested width/height limits")
+		if race_option.selected >= 0 and race_popup.get_item_icon(race_option.selected) == null:
+			_failures.append("Selected race dropdown item has no checkmark icon")
 		await _capture("12_race_dropdown")
 	else:
 		_failures.append("HelpRaceDropdown was not found in the knowledge archive")
@@ -155,6 +213,17 @@ func _run() -> void:
 					_failures.append("Battle did not open for HUD capture")
 				else:
 					_dump_runi_visual_nodes(game)
+					var mini_portrait_check := _find_node_by_name(game, "RuniMiniPortrait") as Sprite2D
+					if mini_portrait_check == null or mini_portrait_check.texture == null:
+						_failures.append("Battle HUD mini portrait Sprite2D is missing")
+					else:
+						var mini_visual_size := mini_portrait_check.texture.get_size() * mini_portrait_check.global_scale
+						if mini_visual_size.x > 40.0 or mini_visual_size.y > 40.0:
+							_failures.append("Battle HUD mini portrait exceeds 40x40: " + str(mini_visual_size))
+					if game.potion_box == null or not game.potion_box.visible:
+						_failures.append("Battle HUD Alchemist bag is not visible")
+					if game.energy_panel == null or not game.energy_panel.visible:
+						_failures.append("Battle HUD energy panel is not visible")
 					await _capture("13_battle_hud")
 
 	game.queue_free()

@@ -100,7 +100,7 @@ jobs:
           export HOME="$RUNNER_TEMP/godot-home"
           export GODOT_SILENCE_ROOT_WARNING=1
           xvfb-run -a -s "-screen 0 1920x1080x24" "$GODOT" --path game --rendering-method gl_compatibility --resolution 1920x1080 --script res://tools/tests/ui_visual_snapshot.gd 2>&1 | tee "$RUNNER_TEMP/ui-screenshots.log"
-          grep -F "UI_SNAPSHOT_SUMMARY captured=13 failed=0" "$RUNNER_TEMP/ui-screenshots.log"
+          grep -F "UI_SNAPSHOT_SUMMARY captured=15 failed=0" "$RUNNER_TEMP/ui-screenshots.log"
           if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/ui-screenshots.log"; then
             echo "UI screenshot smoke test encountered a Godot script/type error."
             exit 1

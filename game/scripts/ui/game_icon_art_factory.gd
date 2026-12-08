@@ -721,6 +721,13 @@ func make_game_icon_art(display_name: String, category: String, tint: Color, var
 				_game._art_line(img, Vector2i(12, 34), Vector2i(25, 47), light, 5)
 				_game._art_line(img, Vector2i(25, 47), Vector2i(53, 14), light, 5)
 				_game._art_line(img, Vector2i(11, 34), Vector2i(25, 48), tint, 2)
+			elif emblem_name.contains("trash"):
+				_game._art_rect(img, 17, 18, 30, 36, Color("70485b"))
+				_game._art_rect(img, 20, 22, 24, 28, Color("b56f83"))
+				_game._art_rect(img, 14, 14, 36, 5, light)
+				_game._art_rect(img, 24, 9, 16, 5, tint)
+				_game._art_line(img, Vector2i(26, 27), Vector2i(26, 44), dark, 3)
+				_game._art_line(img, Vector2i(38, 27), Vector2i(38, 44), dark, 3)
 			elif emblem_name.contains("sword") or emblem_name.contains("blade"):
 				_game._art_line(img, Vector2i(16, 49), Vector2i(47, 12), light, 4)
 				_game._art_line(img, Vector2i(11, 42), Vector2i(25, 55), Color("d8b36a"), 3)

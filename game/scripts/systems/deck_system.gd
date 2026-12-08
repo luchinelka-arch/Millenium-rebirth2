@@ -669,11 +669,12 @@ func show_upgrade_chooser() -> void:
 		wrap.add_child(count_lbl)
 		var action = Button.new()
 		action.name = "UpgradeActionButton"
-		action.text = "УЛУЧШИТЬ" if not cc.ends_with("+") else "УЛУЧШЕНА"
+		action.text = "УЛУЧШИТЬ · БЕСПЛАТНО" if not cc.ends_with("+") else "УЛУЧШЕНА"
 		action.position = Vector2(10, card_h + 29.0)
 		action.size = Vector2(cell_w - 54.0, 36.0)
 		action.disabled = cc.ends_with("+")
 		_game._style_upgrade_action_button(action, Color("b49a55"), false)
+		action.add_theme_font_size_override("font_size", 10)
 		action.tooltip_text = "Что даёт улучшение:\n" + _game._card_upgrade_preview_text(cc)
 		if cc.ends_with("+"):
 			var upgraded_rune := Label.new()
@@ -721,7 +722,7 @@ func show_upgrade_chooser() -> void:
 		wrap.add_child(action)
 		var price_label := Label.new()
 		price_label.name = "UpgradePriceLabel"
-		price_label.text = "БЕСПЛАТНО" if not cc.ends_with("+") else "ЭФФЕКТ ПРИМЕНЁН"
+		price_label.text = "ЦЕНА: БЕСПЛАТНО" if not cc.ends_with("+") else "ЭФФЕКТ ПРИМЕНЁН"
 		price_label.position = Vector2(8.0, card_h + 67.0)
 		price_label.size = Vector2(cell_w - 16.0, 16.0)
 		price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -731,11 +732,12 @@ func show_upgrade_chooser() -> void:
 		wrap.add_child(price_label)
 		var remove_btn = Button.new()
 		remove_btn.name = "RemoveCardIcon"
-		remove_btn.text = "×"
+		remove_btn.text = ""
+		remove_btn.icon = _game.make_game_icon_art("trash_can", "achievement", Color("d9a1ae"), "memory_forge_trash_can")
+		remove_btn.icon_max_width = 22
 		remove_btn.position = Vector2(cell_w - 40.0, card_h + 29.0)
 		remove_btn.size = Vector2(30, 36)
 		remove_btn.tooltip_text = "Убрать карту из колоды"
-		remove_btn.add_theme_font_size_override("font_size", 18)
 		_game._style_upgrade_action_button(remove_btn, Color("8b465a"), false)
 		wrap.add_child(remove_btn)
 		var confirm = Panel.new()

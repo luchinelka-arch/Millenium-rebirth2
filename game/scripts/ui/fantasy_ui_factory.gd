@@ -275,17 +275,27 @@ func build_ui() -> void:
 	mini_frame_style.shadow_color = Color(0.0, 0.0, 0.0, 0.78)
 	mini_frame_style.shadow_size = 5
 	mini_portrait_frame.add_theme_stylebox_override("panel", mini_frame_style)
+	mini_portrait_frame.clip_contents = true
 	mini_portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var mini_portrait := TextureRect.new()
+	var mini_portrait_texture: Texture2D = _game._get_runi_hero_texture()
+	var mini_portrait_scale := 0.5
+	if mini_portrait_texture != null:
+		var mini_portrait_crop := AtlasTexture.new()
+		mini_portrait_crop.atlas = mini_portrait_texture
+		var hero_tex_size := mini_portrait_texture.get_size()
+		mini_portrait_crop.region = Rect2(0.0, 0.0, hero_tex_size.x, minf(hero_tex_size.y, 330.0))
+		mini_portrait_texture = mini_portrait_crop
+		mini_portrait_scale = 0.10
+	else:
+		mini_portrait_texture = _game.make_game_icon_art("Руни", "race", _runi_class_tint(_game.player_race), "runi")
+	var mini_portrait := Sprite2D.new()
 	mini_portrait.name = "RuniMiniPortrait"
-	mini_portrait.texture = _game._get_runi_hero_texture()
-	if mini_portrait.texture == null:
-		mini_portrait.texture = _game.make_game_icon_art("Руни", "race", _runi_class_tint(_game.player_race), "runi")
-	mini_portrait.position = Vector2(3.0, 3.0)
-	mini_portrait.size = Vector2(32.0, 32.0)
-	mini_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	mini_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mini_portrait.texture = mini_portrait_texture
+	mini_portrait.position = Vector2(19.0, 19.0)
+	mini_portrait.scale = Vector2.ONE * mini_portrait_scale
 	mini_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mini_portrait.centered = true
+	mini_portrait.z_index = 2
 	mini_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mini_portrait_frame.add_child(mini_portrait)
 	_game.player_stats_panel.add_child(mini_portrait_frame)
@@ -1324,6 +1334,8 @@ func show_help() -> void:
 	race_popup.min_size = Vector2i(280, 0)
 	race_popup.max_size = Vector2i(340, int(_game.VH * 0.68))
 	race_popup.add_theme_color_override("font_color", Color("e5d7f0"))
+	race_popup.about_to_popup.connect(func() -> void:
+		_game._decorate_race_dropdown_checkmark(race_option))
 	races_root.add_child(race_option)
 	var race_scroll = ScrollContainer.new()
 	race_scroll.custom_minimum_size = Vector2(1400, 590)
@@ -1339,13 +1351,8 @@ func show_help() -> void:
 	race_detail.clip_text = false
 	race_scroll.add_child(race_detail)
 	race_search.text_changed.connect(func(value: String) -> void: _game._filter_help_races(value, race_option, race_detail))
-	race_option.item_selected.connect(func(selected_idx: int) -> void:
-		_game._update_help_race_detail(race_option, race_detail)
-		var selected_popup := race_option.get_popup()
-		for popup_index in range(race_option.item_count):
-			selected_popup.set_item_as_checkable(popup_index, true)
-			selected_popup.set_item_as_radio_checkable(popup_index, false)
-			selected_popup.set_item_checked(popup_index, popup_index == selected_idx))
+	race_option.item_selected.connect(func(_selected_idx: int) -> void:
+		_game._update_help_race_detail(race_option, race_detail))
 	_game._filter_help_races("", race_option, race_detail)
 
 	var cards_scroll = ScrollContainer.new()

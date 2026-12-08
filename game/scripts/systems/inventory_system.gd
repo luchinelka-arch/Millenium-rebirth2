@@ -1294,8 +1294,8 @@ func show_potions_panel() -> void:
 
 	# Five fixed niches keep the shelf composition stable at 0/5, 3/5 and 5/5.
 	var shelf_positions: Array[Vector2] = [
-		Vector2(340.0, 246.0), Vector2(550.0, 246.0),
-		Vector2(340.0, 432.0), Vector2(550.0, 432.0), Vector2(445.0, 618.0)
+		Vector2(390.0, 246.0), Vector2(790.0, 246.0),
+		Vector2(300.0, 432.0), Vector2(650.0, 432.0), Vector2(445.0, 618.0)
 	]
 	for i in range(_game.MAX_POTIONS):
 		var slot_pos: Vector2 = shelf_positions[i]
@@ -1332,7 +1332,7 @@ func show_potions_panel() -> void:
 			bottle.name = "PotionBottleArt"
 			bottle.texture = _game._potion_art_texture(pdef)
 			if bottle.texture == null: bottle.texture = _game._potion_pixel_icon_texture(pdef)
-			bottle.position = Vector2(10.0, 5.0)
+			bottle.position = Vector2(10.0, 18.0)
 			bottle.size = Vector2(100.0, 108.0)
 			bottle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			bottle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
