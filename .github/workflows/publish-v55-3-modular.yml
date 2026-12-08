@@ -57,12 +57,12 @@ jobs:
           script_path = Path(sys.argv[1])
           source = script_path.read_text(encoding="utf-8")
           old_block = """    lines=p.read_text(encoding='utf-8-sig').splitlines()
-              spans=function_spans(lines)
+          spans=function_spans(lines)
           """
           new_block = """    lines=p.read_text(encoding='utf-8-sig').splitlines()
               if not any('game_module_base.gd' in line for line in lines[:4] if line.lstrip().startswith('extends ')):
                   continue
-              spans=function_spans(lines)
+          spans=function_spans(lines)
           """
           if old_block not in source:
               raise SystemExit("Expected repair_modules.py loop not found; refusing unsafe patch")
