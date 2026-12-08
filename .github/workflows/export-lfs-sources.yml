@@ -1,0 +1,38 @@
+name: Temporary LFS source export
+
+on:
+  push:
+    paths:
+      - ".github/workflows/export-lfs-sources.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-lfs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository without automatic LFS downloads
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Download only the required LFS objects
+        shell: bash
+        run: |
+          set -euo pipefail
+          git lfs install
+          git lfs fetch origin main --include="Millennium_Rebirth_V55_3_QA_PATCHED.zip,Millennium_Rebirth_V51_2_Architecture_FIXED_V3 (1).zip,Godot_v4.7.2-stable_linux.x86_64 (1).zip"
+          git lfs checkout
+
+      - name: Export project archives and Godot 4.7.2 Linux runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: millennium-rebirth-lfs-sources
+          path: |
+            Millennium_Rebirth_V55_3_QA_PATCHED.zip
+            Millennium_Rebirth_V51_2_Architecture_FIXED_V3 (1).zip
+            Godot_v4.7.2-stable_linux.x86_64 (1).zip
+          compression-level: 0
+          retention-days: 1
