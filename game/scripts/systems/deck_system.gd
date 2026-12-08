@@ -618,8 +618,7 @@ func show_upgrade_chooser() -> void:
 		prev.disabled = true
 		prev.mouse_filter = Control.MOUSE_FILTER_PASS
 		wrap.add_child(prev)
-		if cc.ends_with("+"):
-			 var count_lbl = Label.new()
+		var count_lbl = Label.new()
 		count_lbl.text = "×%d В КОЛОДЕ" % copies
 		count_lbl.position = Vector2(8, card_h + 9.0)
 		count_lbl.size = Vector2(cell_w - 16.0, 16)
