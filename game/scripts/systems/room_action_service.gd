@@ -175,6 +175,7 @@ func show_shop_room(is_reroll := false) -> void:
 	overlay.tree_exiting.connect(func() -> void:
 		if _game.settings_panel == overlay:
 			_game.settings_panel = null)
+	_bind_room_escape_action(overlay)
 	_game._add_scene_backdrop(overlay, _game.SHOP_BACKGROUND_ART, 0.68)
 
 	# The merchant is painted into the scene art. No duplicate merchant card or oversized black window.
@@ -957,6 +958,7 @@ func show_event_room() -> void:
 	overlay.tree_exiting.connect(func() -> void:
 		if _game.settings_panel == overlay:
 			_game.settings_panel = null)
+	_bind_room_escape_action(overlay)
 	_game._add_scene_backdrop(overlay, _game._event_scene_texture(ev), 0.62)
 
 	# Высота диалога подстраивается под число решений: короткие события не оставляют
@@ -1138,6 +1140,7 @@ func _show_wanderer(w: Dictionary) -> void:
 	overlay.color = Color(0, 0, 0, 0)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(overlay)
+	_bind_room_escape_action(overlay, true)
 	_game._add_scene_backdrop(overlay, _game.EVENT_RUINS_ART, 0.68)
 	var spr = Sprite2D.new()
 	var wanderer_texture = _game._load_pixel_png(str(_game.WANDERER_SPRITES.get(str(w.get("name", "")), "")))
@@ -1439,6 +1442,7 @@ func _show_optional_event_rewards(rewards: Array, reward_index: int, outcome_lin
 	overlay.color = Color(0, 0, 0, 0)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(overlay)
+	_bind_room_escape_action(overlay, true)
 	_game._add_scene_backdrop(overlay, _game.EVENT_RUINS_ART, 0.68)
 	var right_shade = ColorRect.new()
 	right_shade.position = Vector2(_game.VW * 0.49, 0)
@@ -1599,6 +1603,7 @@ func _show_event_result(lines: Array, start_battle: bool) -> void:
 	overlay.tree_exiting.connect(func() -> void:
 		if _game.settings_panel == overlay:
 			_game.settings_panel = null)
+	_bind_room_escape_action(overlay)
 	_game._add_scene_backdrop(overlay, _game.EVENT_RUINS_ART, 0.66)
 	var panel = Panel.new()
 	panel.name = "EventResultPanel"
@@ -1661,6 +1666,8 @@ func _show_event_result(lines: Array, start_battle: bool) -> void:
 func _show_companion_event(npc: String, overlay: Control) -> void:
 	# Полноценный диалог знакомства: имя и портрет видны сразу,
 	# реплики листаются отдельно, варианты действий появляются после истории.
+	# Escape safely completes the encounter instead of removing the dialog and leaving busy=true.
+	_bind_room_escape_action(overlay, true)
 	if not _game.NPC_DEFS.has(npc):
 		_game._finish_encounter_to_map(overlay)
 		return
@@ -1967,6 +1974,7 @@ func show_chest_room() -> void:
 	_game.settings_panel = overlay
 	overlay.tree_exiting.connect(func() -> void:
 		if _game.settings_panel == overlay: _game.settings_panel = null)
+	_bind_room_escape_action(overlay)
 	_game._add_scene_backdrop(overlay, _game.CUSTOM_CHEST_BACKGROUND_ART, 0.25)
 	var header = Panel.new()
 	header.position = Vector2(_game.VW * 0.5 - 300.0, 44.0)
@@ -2262,6 +2270,7 @@ func show_rest_room() -> void:
 	overlay.color = Color(0, 0, 0, 0)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(overlay)
+	_bind_room_escape_action(overlay, true)
 	_game._add_scene_backdrop(overlay, _game.CAMPFIRE_REFUGE_ART, 0.68)
 
 	# Title and vitals float over the camp artwork; the fire remains the visual centre.
