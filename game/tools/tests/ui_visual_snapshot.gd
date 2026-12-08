@@ -211,7 +211,7 @@ func _dump_runi_visual_nodes(parent: Node) -> void:
 			var texture_path := texture_rect.texture.resource_path if texture_rect.texture != null else "<no texture>"
 			var screen_rect := texture_rect.get_global_rect()
 			if screen_rect.size.x >= 120.0 and screen_rect.size.y >= 120.0:
-				print("UI_VISUAL_NODE class=TextureRect name=%s global=%s scale=%s rect=%s texture=%s" % [str(texture_rect.get_path()), str(texture_rect.global_position), str(texture_rect.global_scale), str(screen_rect), texture_path])
+				print("UI_VISUAL_NODE class=TextureRect name=%s global=%s scale=%s rect=%s texture=%s" % [str(texture_rect.get_path()), str(texture_rect.global_position), str(texture_rect.get_global_transform().get_scale()), str(screen_rect), texture_path])
 		_dump_runi_visual_nodes(child)
 
 func _find_node_by_name(parent: Node, target_name: String) -> Node:
