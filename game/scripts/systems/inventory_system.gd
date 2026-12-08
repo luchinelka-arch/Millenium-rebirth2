@@ -1130,44 +1130,74 @@ func show_deck_panel() -> void:
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.clip_contents = true
 	panel.add_child(scroll)
-	var grid = HFlowContainer.new()
-	grid.name = "DeckArchiveCardGrid"
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 16)
-	grid.custom_minimum_size = Vector2(1060.0, 0.0)
-	scroll.add_child(grid)
+	var archive_sections := VBoxContainer.new()
+	archive_sections.name = "DeckArchiveCardSections"
+	archive_sections.add_theme_constant_override("separation", 14)
+	archive_sections.custom_minimum_size = Vector2(1060.0, 0.0)
+	scroll.add_child(archive_sections)
 
 	var counts: Dictionary = {}
 	var all_cards: Array = _game.deck + _game.hand + _game.discard + _game.exhaust_pile
 	for card_value in all_cards:
 		var card_key = str(card_value)
 		counts[card_key] = int(counts.get(card_key, 0)) + 1
+	var grouped_cards: Dictionary = {"АТАКА": [], "ЗАЩИТА": [], "ПОДДЕРЖКА": [], "ПРОКЛЯТИЯ": []}
 	var shown_card_count = 0
-	# Stable order: first occurrence in piles, with duplicate counts shown once per card type.
+	# Stable ordering inside each role; repeated cards appear once with their copy count.
 	var seen_card_names: Dictionary = {}
 	for card_value in all_cards:
 		var card_name = str(card_value)
-		if seen_card_names.has(card_name): continue
+		if seen_card_names.has(card_name):
+			continue
 		seen_card_names[card_name] = true
-		var card_frame = _game.make_card_frame(_game.card_info(card_name), card_name, false, Vector2(186.0, 260.0))
-		card_frame.name = "DeckCard_%s" % str(seen_card_names.size())
-		card_frame.clip_contents = true
-		card_frame.tooltip_text = "%s  ·  ×%d" % [card_name, int(counts[card_name])]
-		var count_badge = Label.new()
-		count_badge.name = "DeckCardCountBadge"
-		count_badge.text = "×%d" % int(counts[card_name])
-		count_badge.position = Vector2(143.0, 7.0)
-		count_badge.size = Vector2(35.0, 22.0)
-		count_badge.add_theme_font_size_override("font_size", 12)
-		count_badge.add_theme_color_override("font_color", Color("fff0b8"))
-		count_badge.add_theme_color_override("font_outline_color", Color("1a1025"))
-		count_badge.add_theme_constant_override("outline_size", 3)
-		count_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		count_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		count_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card_frame.add_child(count_badge)
-		grid.add_child(card_frame)
+		var card_info_data: Dictionary = _game.card_info(card_name)
+		var role := "ПОДДЕРЖКА"
+		if bool(card_info_data.get("curse", false)):
+			role = "ПРОКЛЯТИЯ"
+		elif card_info_data.has("dmg") or card_info_data.has("execute"):
+			role = "АТАКА"
+		elif card_info_data.has("block") or card_info_data.has("stone") or card_info_data.has("retaliate"):
+			role = "ЗАЩИТА"
+		grouped_cards[role].append(card_name)
 		shown_card_count += 1
+
+	for role_name in ["АТАКА", "ЗАЩИТА", "ПОДДЕРЖКА", "ПРОКЛЯТИЯ"]:
+		var role_cards: Array = grouped_cards[role_name]
+		if role_cards.is_empty():
+			continue
+		var role_header := Label.new()
+		role_header.name = "DeckArchiveGroupTitle_" + role_name
+		role_header.text = "◆  %s  ·  %d ВИДОВ" % [role_name, role_cards.size()]
+		role_header.custom_minimum_size = Vector2(1040.0, 28.0)
+		role_header.add_theme_font_size_override("font_size", 15)
+		role_header.add_theme_color_override("font_color", Color("d4b8ee"))
+		archive_sections.add_child(role_header)
+		var grid := HFlowContainer.new()
+		grid.name = "DeckArchiveCardGrid_" + role_name
+		grid.add_theme_constant_override("h_separation", 14)
+		grid.add_theme_constant_override("v_separation", 16)
+		grid.custom_minimum_size = Vector2(1060.0, 0.0)
+		archive_sections.add_child(grid)
+		for card_name_value in role_cards:
+			var card_name := str(card_name_value)
+			var card_frame = _game.make_card_frame(_game.card_info(card_name), card_name, false, Vector2(186.0, 260.0))
+			card_frame.name = "DeckCard_%s" % card_name.validate_filename()
+			card_frame.clip_contents = true
+			card_frame.tooltip_text = "%s  ·  ×%d" % [card_name, int(counts[card_name])]
+			var count_badge := Label.new()
+			count_badge.name = "DeckCardCountBadge"
+			count_badge.text = "×%d" % int(counts[card_name])
+			count_badge.position = Vector2(143.0, 7.0)
+			count_badge.size = Vector2(35.0, 22.0)
+			count_badge.add_theme_font_size_override("font_size", 12)
+			count_badge.add_theme_color_override("font_color", Color("fff0b8"))
+			count_badge.add_theme_color_override("font_outline_color", Color("1a1025"))
+			count_badge.add_theme_constant_override("outline_size", 3)
+			count_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			count_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			count_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			card_frame.add_child(count_badge)
+			grid.add_child(card_frame)
 
 	if shown_card_count == 0:
 		var empty_state = Label.new()
