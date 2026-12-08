@@ -557,13 +557,35 @@ func show_upgrade_chooser() -> void:
 	title.add_theme_constant_override("outline_size", 5)
 	dim.add_child(title)
 	var subtitle = Label.new()
-	subtitle.text = "Выбери карту. Кузнец изменит её силу, но не её судьбу."
+	subtitle.text = "УЛУЧШЕНИЕ КАРТ БЕСПЛАТНО · СРАВНИ ЭФФЕКТ ДО И ПОСЛЕ."
 	subtitle.position = Vector2(0, 70)
 	subtitle.size = Vector2(_game.VW, 26)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 12)
 	subtitle.add_theme_color_override("font_color", Color("c9bddc"))
 	dim.add_child(subtitle)
+	var forge_cost_badge := Panel.new()
+	forge_cost_badge.name = "ForgeUpgradeCostBadge"
+	forge_cost_badge.position = Vector2(_game.VW - 328.0, 25.0)
+	forge_cost_badge.size = Vector2(250.0, 40.0)
+	var forge_cost_style := StyleBoxFlat.new()
+	forge_cost_style.bg_color = Color("21152f", 0.96)
+	forge_cost_style.border_color = Color("b18be5", 0.72)
+	forge_cost_style.set_border_width_all(1)
+	forge_cost_style.set_corner_radius_all(7)
+	forge_cost_style.shadow_color = Color(0.48, 0.22, 0.72, 0.22)
+	forge_cost_style.shadow_size = 5
+	forge_cost_badge.add_theme_stylebox_override("panel", forge_cost_style)
+	dim.add_child(forge_cost_badge)
+	var forge_cost_label := Label.new()
+	forge_cost_label.text = "✦  СТОИМОСТЬ: БЕСПЛАТНО"
+	forge_cost_label.position = Vector2(8.0, 3.0)
+	forge_cost_label.size = Vector2(234.0, 32.0)
+	forge_cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	forge_cost_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	forge_cost_label.add_theme_font_size_override("font_size", 11)
+	forge_cost_label.add_theme_color_override("font_color", Color("eed59c"))
+	forge_cost_badge.add_child(forge_cost_label)
 	var all_cards: Array = _game.deck + _game.hand + _game.discard + _game.exhaust_pile
 	var seen = {}
 	var cards_to_show: Array[String] = []
@@ -575,7 +597,7 @@ func show_upgrade_chooser() -> void:
 		cards_to_show.append(card_name)
 	var cols = 5 if _game.VW >= 1500.0 else (4 if _game.VW >= 1100.0 else 3)
 	var cell_w = minf(236.0, (_game.VW - 100.0 - float(cols - 1) * 18.0) / float(cols))
-	var cell_h = 326.0
+	var cell_h = 350.0
 	var grid_w = cols * cell_w + (cols - 1) * 18.0
 	var rows = maxi(1, int(ceil(float(cards_to_show.size()) / float(cols))))
 	var grid_h = rows * cell_h + maxi(0, rows - 1) * 16.0
@@ -588,6 +610,25 @@ func show_upgrade_chooser() -> void:
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.clip_contents = true
 	dim.add_child(scroll)
+	var forge_scrollbar := scroll.get_v_scroll_bar()
+	if forge_scrollbar != null:
+		var forge_scroll_track := StyleBoxFlat.new()
+		forge_scroll_track.bg_color = Color("100b1b", 0.84)
+		forge_scroll_track.border_color = Color("6b5488", 0.50)
+		forge_scroll_track.set_border_width_all(1)
+		forge_scroll_track.set_corner_radius_all(4)
+		var forge_scroll_grabber := StyleBoxFlat.new()
+		forge_scroll_grabber.bg_color = Color("8c70b7", 0.92)
+		forge_scroll_grabber.border_color = Color("d0b1ed", 0.82)
+		forge_scroll_grabber.set_border_width_all(1)
+		forge_scroll_grabber.set_corner_radius_all(4)
+		var forge_scroll_hover := forge_scroll_grabber.duplicate() as StyleBoxFlat
+		forge_scroll_hover.bg_color = Color("b18be5", 0.98)
+		forge_scrollbar.add_theme_stylebox_override("scroll", forge_scroll_track)
+		forge_scrollbar.add_theme_stylebox_override("grabber", forge_scroll_grabber)
+		forge_scrollbar.add_theme_stylebox_override("grabber_highlight", forge_scroll_hover)
+		forge_scrollbar.add_theme_stylebox_override("grabber_pressed", forge_scroll_hover)
+		forge_scrollbar.custom_minimum_size.x = 12.0
 	var grid = GridContainer.new()
 	grid.name = "UpgradeCardActionGrid"
 	grid.columns = cols
@@ -619,8 +660,8 @@ func show_upgrade_chooser() -> void:
 		prev.mouse_filter = Control.MOUSE_FILTER_PASS
 		wrap.add_child(prev)
 		var count_lbl = Label.new()
-		count_lbl.text = "×%d В КОЛОДЕ" % copies
-		count_lbl.position = Vector2(8, card_h + 9.0)
+		count_lbl.text = "КОПИЙ В КОЛОДЕ: %d" % copies
+		count_lbl.position = Vector2(8, card_h + 7.0)
 		count_lbl.size = Vector2(cell_w - 16.0, 16)
 		count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		count_lbl.add_theme_font_size_override("font_size", 9)
@@ -629,11 +670,25 @@ func show_upgrade_chooser() -> void:
 		var action = Button.new()
 		action.name = "UpgradeActionButton"
 		action.text = "УЛУЧШИТЬ" if not cc.ends_with("+") else "УЛУЧШЕНА"
-		action.position = Vector2(10, card_h + 30.0)
-		action.size = Vector2(cell_w - 86.0, 38.0)
+		action.position = Vector2(10, card_h + 29.0)
+		action.size = Vector2(cell_w - 54.0, 36.0)
 		action.disabled = cc.ends_with("+")
 		_game._style_upgrade_action_button(action, Color("b49a55"), false)
 		action.tooltip_text = "Что даёт улучшение:\n" + _game._card_upgrade_preview_text(cc)
+		if cc.ends_with("+"):
+			var upgraded_rune := Label.new()
+			upgraded_rune.name = "UpgradedCornerRune"
+			upgraded_rune.text = "✦"
+			upgraded_rune.position = Vector2(card_w - 27.0, 4.0)
+			upgraded_rune.size = Vector2(22.0, 22.0)
+			upgraded_rune.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			upgraded_rune.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			upgraded_rune.add_theme_font_size_override("font_size", 18)
+			upgraded_rune.add_theme_color_override("font_color", Color("f3d37e"))
+			upgraded_rune.add_theme_color_override("font_outline_color", Color("25172d"))
+			upgraded_rune.add_theme_constant_override("outline_size", 3)
+			upgraded_rune.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			prev.add_child(upgraded_rune)
 		action.mouse_entered.connect(func() -> void:
 			prev.pivot_offset = prev.size * 0.5
 			prev.scale = Vector2(1.025, 1.025))
@@ -641,18 +696,46 @@ func show_upgrade_chooser() -> void:
 			prev.scale = Vector2.ONE)
 		action.pressed.connect(func() -> void:
 			if cc.ends_with("+"): return
+			action.disabled = true
+			var flash := ColorRect.new()
+			flash.name = "ForgeUpgradeFlash"
+			flash.position = Vector2.ZERO
+			flash.size = prev.size
+			flash.color = Color(1.0, 0.88, 0.58, 0.48)
+			flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			flash.z_index = 24
+			prev.add_child(flash)
+			_game.play_sfx(_game.sfx_hit)
 			_game._deck_replace(cc, _game.upgrade_card(cc))
 			_game.unlock_achievement("upgrader")
 			_game.quest_counters["upgrades"] = int(_game.quest_counters.get("upgrades", 0)) + 1
-			dim.queue_free(); _game.settings_panel = null
-			_game.save_run_file(); _game.show_map())
+			_game.save_run_file()
+			var flash_tween := _game.create_tween()
+			flash_tween.tween_property(flash, "color:a", 0.0, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			flash_tween.finished.connect(func() -> void:
+				if is_instance_valid(dim):
+					dim.queue_free()
+				if _game.settings_panel == dim:
+					_game.settings_panel = null
+				_game.show_upgrade_chooser())
 		wrap.add_child(action)
+		var price_label := Label.new()
+		price_label.name = "UpgradePriceLabel"
+		price_label.text = "БЕСПЛАТНО" if not cc.ends_with("+") else "ЭФФЕКТ ПРИМЕНЁН"
+		price_label.position = Vector2(8.0, card_h + 67.0)
+		price_label.size = Vector2(cell_w - 16.0, 16.0)
+		price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		price_label.add_theme_font_size_override("font_size", 9)
+		price_label.add_theme_color_override("font_color", Color("e4c78d") if not cc.ends_with("+") else Color("98cda9"))
+		price_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wrap.add_child(price_label)
 		var remove_btn = Button.new()
 		remove_btn.name = "RemoveCardIcon"
-		remove_btn.text = "×"
-		remove_btn.position = Vector2(cell_w - 40.0, card_h + 30.0)
-		remove_btn.size = Vector2(30, 38)
+		remove_btn.text = "⌫"
+		remove_btn.position = Vector2(cell_w - 40.0, card_h + 29.0)
+		remove_btn.size = Vector2(30, 36)
 		remove_btn.tooltip_text = "Убрать карту из колоды"
+		remove_btn.add_theme_font_size_override("font_size", 18)
 		_game._style_upgrade_action_button(remove_btn, Color("8b465a"), false)
 		wrap.add_child(remove_btn)
 		var confirm = Panel.new()
