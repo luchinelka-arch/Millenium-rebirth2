@@ -614,7 +614,10 @@ func update_ui() -> void:
 		_game.player_stats_panel.tooltip_text = ""
 	_game._refresh_status_icon_strip(_game.player_status_strip, _game._player_status_badges())
 	if _game.player_bar and is_instance_valid(_game.player_bar):
-		var target_hp_width = 300.0 * float(_game.player_hp) / maxf(1.0, float(_game.player_max_hp))
+		var health_fraction = clampf(float(_game.player_hp) / maxf(1.0, float(_game.player_max_hp)), 0.0, 1.0)
+		var target_hp_width = 300.0 * health_fraction
+		var low_hp_mix = clampf((0.55 - health_fraction) / 0.55, 0.0, 1.0)
+		_game.player_bar.modulate = Color("b493e7").lerp(Color("e35463"), low_hp_mix)
 		var previous_hp_width = _game.player_bar.size.x
 		_game.player_bar.size = Vector2(target_hp_width, 20.0)
 		if _game.player_hp_trail != null and is_instance_valid(_game.player_hp_trail):

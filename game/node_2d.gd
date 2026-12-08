@@ -1354,14 +1354,16 @@ func _animate_card_flight_ghost(ghost: Control, target_index: int, card_info_dat
 	trail.emitting = true
 	ghost.add_child(trail)
 	var flight := create_tween()
-	# Rise slightly out of the hand, enlarge, then travel along a shallow arc.
-	# Total duration is about 0.48 s; input is not held while the ghost animates.
-	flight.tween_property(ghost, "global_position", start_pos + Vector2(0.0, -16.0), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	flight.parallel().tween_property(ghost, "scale", base_scale * 1.18, 0.06).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	flight.tween_property(ghost, "global_position", arc_mid, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	flight.tween_property(ghost, "global_position", target_pos, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	flight.parallel().tween_property(ghost, "scale", base_scale * 0.56, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	flight.tween_property(ghost, "modulate:a", 0.0, 0.11)
+	# Calm 500 ms flight: lift (120 ms), curved travel (230 ms), then a short hit pulse/fade (150 ms).
+	flight.tween_property(ghost, "global_position", start_pos + Vector2(0.0, -18.0), 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	flight.parallel().tween_property(ghost, "scale", base_scale * 1.15, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	flight.tween_property(ghost, "global_position", arc_mid, 0.11).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	flight.tween_property(ghost, "global_position", target_pos, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	flight.parallel().tween_property(ghost, "scale", base_scale * 0.72, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	flight.tween_property(ghost, "scale", base_scale * 0.84, 0.06).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	flight.parallel().tween_property(ghost, "modulate:a", 0.42, 0.06)
+	flight.tween_property(ghost, "scale", base_scale * 0.60, 0.09).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	flight.parallel().tween_property(ghost, "modulate:a", 0.0, 0.09)
 	flight.finished.connect(func() -> void:
 		_spawn_card_impact_ring(target_pos, trail_color)
 		if is_instance_valid(ghost): ghost.queue_free())
@@ -1594,6 +1596,7 @@ func show_companions_panel() -> void:
 	dim.color = Color(0.015, 0.01, 0.03, 0.84)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(dim)
+	_add_scene_backdrop(dim, EVENT_RUINS_ART, 0.72)
 	settings_panel = dim
 	dim.set_meta("escape_closable", true)
 	var panel := Panel.new()

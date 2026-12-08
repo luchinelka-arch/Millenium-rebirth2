@@ -5,6 +5,7 @@ on:
     branches:
       - architecture/v55.3-modular
       - fix/escape-race-cancel-softlock
+      - fix/ui-revisions-from-screenshots
     paths:
       - "game/**"
       - ".github/workflows/qa-five-run-smoke.yml"
