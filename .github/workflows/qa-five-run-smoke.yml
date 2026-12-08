@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - architecture/v55.3-modular
+      - fix/escape-race-cancel-softlock
     paths:
       - "game/**"
       - ".github/workflows/qa-five-run-smoke.yml"
@@ -59,5 +60,31 @@ jobs:
           grep -F "FIVE_RUN_SUMMARY passed=5 failed=0" "$RUNNER_TEMP/five-runs.log"
           if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/five-runs.log"; then
             echo "Five-run smoke test encountered a Godot script/type error."
+            exit 1
+          fi
+
+      - name: Test Escape navigation across screens
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/escape_navigation_smoke.gd 2>&1 | tee "$RUNNER_TEMP/escape-navigation.log"
+          grep -F "ESC_NAV_SUMMARY passed=40 failed=0" "$RUNNER_TEMP/escape-navigation.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/escape-navigation.log"; then
+            echo "Escape navigation test encountered a Godot script/type error."
+            exit 1
+          fi
+
+      - name: Test room, reward and nested Escape navigation
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/escape_extended_navigation_smoke.gd 2>&1 | tee "$RUNNER_TEMP/escape-extended.log"
+          grep -F "ESC_EXT_SUMMARY passed=96 failed=0" "$RUNNER_TEMP/escape-extended.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/escape-extended.log"; then
+            echo "Extended Escape navigation test encountered a Godot script/type error."
             exit 1
           fi

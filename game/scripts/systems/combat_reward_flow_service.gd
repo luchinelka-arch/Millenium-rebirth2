@@ -131,6 +131,8 @@ func _show_biome_transition() -> void:
 	overlay.color = Color(0, 0, 0, 0.94)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(overlay)
+	_game._activate_battle_modal(overlay, "BiomeTransitionModal")
+	overlay.set_meta("escape_action", Callable(self, "_finish_biome_transition").bind(overlay))
 	_game._add_scene_backdrop(overlay, _game._current_biome_scene_texture(), 0.78)
 	var chapter_label = Label.new()
 	chapter_label.text = "ГЛАВА %02d / 10" % (current_biome_index + 1)
@@ -184,11 +186,15 @@ func _show_biome_transition() -> void:
 	btn.size = Vector2(350, 58)
 	btn.add_theme_font_size_override("font_size", 18)
 	_game.style_button(btn, Color("d8a83a"))
-	btn.pressed.connect(func() -> void:
-		overlay.queue_free()
-		_game.save_run_file()
-		_game.show_map())
+	btn.pressed.connect(_finish_biome_transition.bind(overlay))
 	overlay.add_child(btn)
+
+func _finish_biome_transition(overlay: Control) -> void:
+	if overlay != null and is_instance_valid(overlay):
+		if _game.settings_panel == overlay: _game.settings_panel = null
+		overlay.queue_free()
+	_game.save_run_file()
+	_game.show_map()
 
 func _companion_banter_for_biome(biome_i: int) -> String:
 	if _game.companions.is_empty():
@@ -265,6 +271,7 @@ func _show_battle_reward(picks: Array, is_boss: bool, was_elite: bool) -> void:
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(overlay)
 	_game._activate_battle_modal(overlay, "BattleRewardModal")
+	overlay.set_meta("escape_action", Callable(self, "_escape_battle_reward").bind(overlay, is_boss, was_elite))
 	_game._add_scene_backdrop(overlay, _game.EVENT_RUINS_ART, 0.68)
 	var title = Label.new()
 	var ttext = "Победа! "
@@ -338,6 +345,21 @@ func _show_battle_reward(picks: Array, is_boss: bool, was_elite: bool) -> void:
 		elif was_elite: _game._show_relic_choice(true)
 		else: _game.save_run_file(); _game.show_map())
 	overlay.add_child(skip)
+
+func _escape_battle_reward(overlay: Control, is_boss: bool, was_elite: bool) -> void:
+	# Escape mirrors the explicit Skip button, rather than deleting the overlay
+	# and leaving the post-combat state (busy=true, HUD hidden) on screen.
+	if overlay != null and is_instance_valid(overlay):
+		if _game.settings_panel == overlay: _game.settings_panel = null
+		overlay.queue_free()
+	if is_boss:
+		_game._show_boss_instant_rewards()
+	elif was_elite:
+		_game._show_relic_choice(true)
+	else:
+		_game.save_run_file()
+		_game.show_map()
+
 func _apply_boss_instant_reward(kind: String, overlay: Control) -> void:
 	match kind:
 		"hp":
@@ -372,6 +394,7 @@ func _show_boss_instant_rewards() -> void:
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(overlay)
 	_game._activate_battle_modal(overlay, "BossInstantRewardModal")
+	overlay.set_meta("escape_action", Callable(self, "_finish_boss_reward").bind(overlay))
 	_game._add_scene_backdrop(overlay, _game.EVENT_RUINS_ART, 0.68)
 	var title = Label.new()
 	title.text = "ВЫБЕРИ НАГРАДУ"
@@ -424,6 +447,7 @@ func _show_relic_choice(is_elite_reward: bool = false) -> void:
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(overlay)
 	_game._activate_battle_modal(overlay, "EliteRelicChoiceModal" if is_elite_reward else "BossRelicChoiceModal")
+	overlay.set_meta("escape_action", Callable(self, "_finish_boss_reward").bind(overlay))
 	_game._add_scene_backdrop(overlay, _game.EVENT_RUINS_ART, 0.68)
 	var title = Label.new()
 	title.text = "ВЫБЕРИ РЕЛИКВИЮ"

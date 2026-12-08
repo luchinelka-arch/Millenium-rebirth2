@@ -446,6 +446,7 @@ func show_boss_dialogue() -> void:
 	_game.settings_panel = overlay
 	overlay.tree_exiting.connect(func() -> void:
 		if _game.settings_panel == overlay: _game.settings_panel = null)
+	overlay.set_meta("escape_action", Callable(self, "_escape_boss_dialogue").bind(overlay, ""))
 	var boss = Sprite2D.new()
 	var boss_color: Color = _game.BOSS_COLORS[_game.biome_index() % _game.BOSS_COLORS.size()]["G"]
 	var boss_art = _game._additional_enemy_texture(bname)
@@ -522,7 +523,24 @@ func _boss_reply(eff: String, reply: String, overlay: Control, player_line: Stri
 		_game.new_enemy()
 		_game._apply_boss_choice(eff)
 		_game.start_turn())
+	overlay.set_meta("escape_action", Callable(self, "_escape_boss_dialogue").bind(overlay, eff))
 	overlay.add_child(go)
+
+func _escape_boss_dialogue(overlay: Control, selected_effect: String = "") -> void:
+	# Escape skips the remaining dialogue and enters the mandatory boss battle.
+	# A previously selected response is retained; no bonus is granted before a choice.
+	if overlay != null and is_instance_valid(overlay):
+		if _game.settings_panel == overlay: _game.settings_panel = null
+		overlay.queue_free()
+	_game.new_enemy()
+	if not selected_effect.is_empty():
+		_game._apply_boss_choice(selected_effect)
+	_game.start_turn()
+	_game.busy = false
+	if _game.end_btn != null and is_instance_valid(_game.end_btn) and _game.player_frozen <= 0:
+		_game.end_btn.visible = true
+		_game.end_btn.disabled = false
+	_game.update_ui()
 
 func _apply_boss_choice(eff: String) -> void:
 	match eff:

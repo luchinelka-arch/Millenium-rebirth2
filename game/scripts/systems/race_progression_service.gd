@@ -1073,26 +1073,26 @@ func _roll_race_offers(excluded_races: Array = []) -> Array:
 	if offers.is_empty(): offers.append("Человек")
 	return offers
 func _return_to_title_after_race_cancel() -> void:
+	# Отмена выбора расы происходит ДО начала забега. Нельзя просто снять модальное
+	# окно: start_run() уже успел создать боевой HUD, фон и остальные узлы сцены.
+	# Используем тот же централизованный teardown, что и у кнопки «Главное меню».
 	if _game.race_chooser_presenter != null:
 		_game.race_chooser_presenter.restore_global_settings_button()
 	if _game.race_talent_preview_layer != null and is_instance_valid(_game.race_talent_preview_layer):
 		_game.race_talent_preview_layer.queue_free()
 	_game.race_talent_preview_layer = null
-	if _game.settings_panel != null and is_instance_valid(_game.settings_panel):
-		_game.settings_panel.queue_free()
-	_game.settings_panel = null
-	if _game.intro_overlay != null and is_instance_valid(_game.intro_overlay):
-		_game.intro_overlay.queue_free()
-	_game.intro_overlay = null
-	_game.busy = false
+	_game.race_chooser_presenter = null
+	_game._quick_reset_held = false
+	_game._quick_reset_elapsed = 0.0
+	_game._quick_reset_triggered = false
+	_game._target_selection_active = false
+	_game._drag_card_index = -1
+	_game._drag_card_active = false
+	_game._suppress_card_click = false
+	_game._encounter_return_pending = false
 	_game._traveling = false
-	if _game.end_btn != null and is_instance_valid(_game.end_btn):
-		_game.end_btn.disabled = true
-		_game.end_btn.visible = false
-	# Ждём кадр, чтобы модальный слой исчез до создания главного меню.
-	await _game.get_tree().process_frame
-	_game.show_title_screen()
-	_game._ensure_global_settings_button()
+	_game.busy = false
+	_game._return_to_title_preserve_progress()
 
 func _show_race_talent_preview(rname: String, owner_overlay: Control) -> void:
 	if _game.race_talent_preview_layer != null and is_instance_valid(_game.race_talent_preview_layer):

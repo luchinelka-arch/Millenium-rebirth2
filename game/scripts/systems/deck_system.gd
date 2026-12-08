@@ -383,6 +383,9 @@ func show_card_chooser(title: String, only_upgradable: bool, cb: Callable) -> vo
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(dim)
 	_game.settings_panel = dim
+	dim.set_meta("escape_action", Callable(_game, "_finish_encounter_to_map").bind(dim))
+	dim.tree_exiting.connect(func() -> void:
+		if _game.settings_panel == dim: _game.settings_panel = null)
 	_game._add_scene_backdrop(dim, _game.EVENT_RUINS_ART, 0.68)
 	var header = Label.new()
 	header.text = title.to_upper()
@@ -539,6 +542,9 @@ func show_upgrade_chooser() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(dim)
 	_game.settings_panel = dim
+	dim.set_meta("escape_action", Callable(_game, "_finish_encounter_to_map").bind(dim))
+	dim.tree_exiting.connect(func() -> void:
+		if _game.settings_panel == dim: _game.settings_panel = null)
 	_game._add_scene_backdrop(dim, _game.CAMPFIRE_REFUGE_ART, 0.76)
 	var title = Label.new()
 	title.text = "КУЗНЯ ПАМЯТИ"

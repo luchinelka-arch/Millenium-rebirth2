@@ -239,6 +239,11 @@ func _input(event: InputEvent) -> void:
 				_game.get_viewport().set_input_as_handled()
 				return
 			if _game.settings_panel != null and is_instance_valid(_game.settings_panel) and bool(_game.settings_panel.get_meta("escape_closable", true)):
+				var escape_action_value: Variant = _game.settings_panel.get_meta("escape_action", Callable())
+				if escape_action_value is Callable and escape_action_value.is_valid():
+					escape_action_value.call()
+					_game.get_viewport().set_input_as_handled()
+					return
 				var restore_potions = bool(_game.settings_panel.get_meta("restore_potion_hud", false))
 				var restore_potion_button = bool(_game.settings_panel.get_meta("restore_potion_button", false))
 				_game.settings_panel.queue_free()
