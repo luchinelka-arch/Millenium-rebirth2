@@ -1073,7 +1073,7 @@ func show_bestiary_panel() -> void:
 	_architecture_modules["quests"].show_bestiary_panel()
 
 func _achievement_emblem_texture(achievement_id: String) -> Texture2D:
-	return _architecture_modules["quests"]._achievement_emblem_texture(achievement_id)
+	return _architecture_modules["art"].make_achievement_emblem_texture(achievement_id)
 
 func _make_achievement_emblem_texture(achievement_id: String) -> Texture2D:
 	return _architecture_modules["art"].make_achievement_emblem_texture(achievement_id)
