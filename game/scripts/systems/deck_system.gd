@@ -717,7 +717,7 @@ func show_upgrade_chooser() -> void:
 					dim.queue_free()
 				if _game.settings_panel == dim:
 					_game.settings_panel = null
-				_game.show_upgrade_chooser())
+				_game.show_upgrade_chooser()))
 		wrap.add_child(action)
 		var price_label := Label.new()
 		price_label.name = "UpgradePriceLabel"
