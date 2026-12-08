@@ -1,0 +1,1334 @@
+extends "res://scripts/core/game_module_base.gd"
+
+## Extracted inventory responsibilities.
+## Method bodies are migrated from the original GameRoot without gameplay/content changes.
+
+func use_potion(i: int) -> void:
+	if _game.run_finished or _game.busy or i < 0 or i >= _game.potions.size() or _game._all_enemies_dead(): return
+	var potion_name = str(_game.potions[i])
+	if not _game.POTION_DEFS.has(potion_name): return
+	var def: Dictionary = _game.POTION_DEFS[potion_name]
+	_game.potions.remove_at(i)
+	var value = int(def.get("val", 0))
+	match str(def.get("eff", "")):
+		"poison":
+			for enemy in _game.enemies:
+				if int(enemy.get("hp", 0)) > 0: enemy["poison"] = int(enemy.get("poison", 0)) + value
+		"poison_all":
+			for enemy in _game.enemies:
+				if int(enemy.get("hp", 0)) > 0: enemy["poison"] = int(enemy.get("poison", 0)) + value
+		"burn_all":
+			for enemy in _game.enemies:
+				if int(enemy.get("hp", 0)) > 0: enemy["burn"] = int(enemy.get("burn", 0)) + value
+		"burn_block":
+			for enemy in _game.enemies:
+				if int(enemy.get("hp", 0)) > 0: enemy["burn"] = int(enemy.get("burn", 0)) + value
+			_game.player_block += value
+		"bleed_all":
+			for enemy in _game.enemies:
+				if int(enemy.get("hp", 0)) > 0: enemy["bleed"] = int(enemy.get("bleed", 0)) + value
+		"energy": _game.energy = mini(_game.energy + value, 12)
+		"heal":
+			_game.player_hp = mini(_game.player_hp + value, _game.player_max_hp)
+			_game.quest_counters["heal_total"] = int(_game.quest_counters.get("heal_total", 0)) + value
+		"heal_percent":
+			var heal_value = int(ceil(float(_game.player_max_hp) * float(def.get("val", 0.30))))
+			_game.player_hp = mini(_game.player_hp + heal_value, _game.player_max_hp)
+			_game.quest_counters["heal_total"] = int(_game.quest_counters.get("heal_total", 0)) + heal_value
+		"strength": _game.battle_strength += value
+		"freeze":
+			for enemy_index in _game.enemies.size():
+				if int(_game.enemies[enemy_index].get("hp", 0)) > 0:
+					_game._apply_freeze_to_enemy(enemy_index)
+		"block": _game.player_block += value
+		"thorns": _game.player_thorns += value
+		"cleanse":
+			_game.player_poison = 0; _game.player_burn = 0; _game.player_weak = 0; _game.player_vuln = 0
+		"draw": _game.draw_cards(value)
+		"crit": _game.player_crit_chance += float(def.get("val", 0.25))
+		"dodge": _game.player_dodge = clampf(_game.player_dodge + float(def.get("val", 0.25)), 0.0, 0.8)
+		"lifesteal": _game.player_lifesteal += value
+		"regen": _game.player_regen += value
+		"double_damage": _game.player_double_dmg = true
+		"vulnerability":
+			for enemy in _game.enemies:
+				if int(enemy.get("hp", 0)) > 0: enemy["vuln"] = maxi(int(enemy.get("vuln", 0)), value)
+		"weaken":
+			for enemy in _game.enemies:
+				if int(enemy.get("hp", 0)) > 0: enemy["dmg"] = maxi(1, int(enemy.get("dmg", 1)) - value)
+		"max_hp":
+			_game.player_max_hp += value
+			_game.player_hp = mini(_game.player_max_hp, _game.player_hp + value)
+		"pierce": _game.player_pierce_charges = value
+		"execute":
+			var alive = _game._alive_enemies()
+			if not alive.is_empty():
+				var target: Dictionary = alive[0]
+				var target_index = _game.enemies.find(target)
+				if target_index >= 0: _game.deal_damage_to(target_index, value, true)
+		"max_energy": _game.max_energy = mini(_game.max_energy + value, 10)
+		"clarity":
+			_game.player_weak = 0
+			_game.draw_cards(value)
+		"damage_all":
+			for enemy_index in range(_game.enemies.size()):
+				if int(_game.enemies[enemy_index].get("hp", 0)) > 0: _game.deal_damage_to(enemy_index, value)
+		"guard":
+			_game.player_block += value
+			_game.player_thorns += int(def.get("extra", 0))
+		"energy_draw":
+			_game.energy = mini(_game.energy + value, _game._energy_capacity())
+			_game.draw_cards(int(def.get("draw", value)))
+		"fortify":
+			var fortify_heal = mini(value, _game.player_max_hp - _game.player_hp)
+			_game.player_hp += fortify_heal
+			_game.quest_counters["heal_total"] = int(_game.quest_counters.get("heal_total", 0)) + fortify_heal
+			_game.player_block += value
+	if _game._resolve_battle_player_death(): return
+	_game.play_sfx(_game.sfx_heal)
+	_game._show_dialogue("Зелье использовано: %s · одноразовый предмет" % potion_name, 1.8, Color("bce9c7"))
+	_game.refresh_potions()
+	_game.update_ui()
+	if _game._all_enemies_dead(): _game.win_floor()
+
+func put_on(ename: String) -> void:
+	if not _game.EQUIP_DEFS.has(ename): return
+	var slot = str(_game.EQUIP_DEFS[ename].get("slot", ""))
+	if slot == "" or not _game.EQUIP_SLOT_NAMES.has(slot): return
+	var old_max_bonus = int(_game._equipment_bonus("max_hp"))
+	_game.equipment[slot] = ename
+	var new_max_bonus = int(_game._equipment_bonus("max_hp"))
+	var max_delta = new_max_bonus - old_max_bonus
+	if max_delta != 0:
+		_game.player_max_hp = maxi(1, _game.player_max_hp + max_delta)
+		_game.player_hp = clampi(_game.player_hp + maxi(0, max_delta), 1, _game.player_max_hp)
+	_game.quest_counters["equip_count"] = _game.equipment.size()
+	# Достижения за коллекцию предметов: считаем уникальные предметы за все забеги.
+	if not (_game.meta.get("equip_seen", []) is Array): _game.meta["equip_seen"] = []
+	if not ename in _game.meta["equip_seen"]: _game.meta["equip_seen"].append(ename)
+	if _game.meta["equip_seen"].size() >= 10: _game.unlock_achievement("equip_10")
+	if _game.meta["equip_seen"].size() >= 30: _game.unlock_achievement("equip_30")
+	if _game.meta["equip_seen"].size() >= _game.EQUIP_DEFS.size(): _game.unlock_achievement("equip_54")
+	_game.play_sfx(_game.sfx_chest)
+	_game.refresh_hero_look()
+	_game.float_text(_game.player_visual.position + Vector2(-50, -180), "Надето: %s" % ename, _game.EQUIP_COLORS.get(slot, Color.WHITE))
+	if not ename in _game.meta["cards_seen"]: _game.meta["cards_seen"].append(ename)
+	if _game.equipment.size() >= 5: _game.unlock_achievement("collector")
+	_game.check_quests()
+	_game.update_ui()
+	_game.save_run_file()
+
+func _item_uid(category: String, display_name: String) -> String:
+	# Внутренний ключ всегда включает категорию: card:ring of fire != equipment:ring of fire.
+	return category.to_lower().strip_edges() + ":" + display_name.to_lower().strip_edges()
+
+func _same_catalog_item(category_a: String, name_a: String, category_b: String, name_b: String) -> bool:
+	return _game._item_uid(category_a, name_a) == _game._item_uid(category_b, name_b)
+
+func _relic_value(effect_name: String) -> int:
+	var total = 0
+	for relic_name in _game.relics:
+		if _game.RELICS.has(relic_name) and str(_game.RELICS[relic_name].get("eff", "")) == effect_name:
+			total += int(_game.RELICS[relic_name].get("val", 0))
+	return total
+
+func _equipment_bonus(stat: String) -> float:
+	var total = 0.0
+	for slot in _game.equipment.keys():
+		var item_name = str(_game.equipment[slot])
+		var effects: Dictionary = _game.EQUIP_PASSIVES.get(item_name, {})
+		total += float(effects.get(stat, 0.0))
+	return total
+
+func _crit_multiplier() -> float:
+	return clampf(2.0 + _game._equipment_bonus("crit_damage"), 2.0, 3.0)
+
+func _energy_capacity() -> int:
+	var bonus = int(_game._equipment_bonus("energy"))
+	for relic_name in _game.relics:
+		if not _game.RELICS.has(relic_name): continue
+		var relic_def: Dictionary = _game.RELICS[relic_name]
+		# Шестерня Фёдора добавляет вместимость до начала хода, а не пытается
+		# поднять уже заполненную энергию, которая затем обрезалась бы лимитом.
+		if str(relic_def.get("eff", "")) in ["energy_per_turn", "risky_energy", "fedor_gear"]:
+			bonus += int(relic_def.get("val", 0))
+	for companion_name in _game.companions:
+		if _game.NPC_DEFS.has(companion_name):
+			var companion_def: Dictionary = _game.NPC_DEFS[companion_name]
+			if str(companion_def.get("eff", "")) == "energy":
+				bonus += int(companion_def.get("val", 0))
+	return clampi(_game.max_energy + _game.player_energy_per_turn + bonus, 1, 10)
+
+func _try_relic_revive() -> bool:
+	if _game.revive_used or not _game.relics.has("Пепел феникса"): return false
+	_game.revive_used = true
+	var revive_pct = float(_game.RELICS.get("Пепел феникса", {}).get("val", 50)) / 100.0
+	_game.player_hp = maxi(1, int(ceil(float(_game.player_max_hp) * revive_pct)))
+	_game.float_text(_game.player_visual.position + Vector2(-50, -150), "Пепел феникса: возрождение %d%% HP" % int(revive_pct * 100.0), Color(1.0, 0.65, 0.3))
+	return true
+
+func _inventory_bonus_summary() -> String:
+	var lines: Array[String] = ["ПОЛУЧЕННЫЕ БОНУСЫ"]
+	var bonus_rows: Array[String] = []
+	var vals = {
+		"Урон атак": _game.attack_bonus(),
+		"Сила": _game.player_strength + int(_game._equipment_bonus("strength")),
+		"Блок в начале хода": _game.stone_armor + _game.armor_per_turn(),
+		"Шипы": _game.player_thorns + int(_game._equipment_bonus("thorns")),
+		"Уклонение": int(round(clampf(_game.player_dodge + _game._equipment_bonus("dodge"), 0.0, 0.8) * 100.0)),
+		"HP/ход": _game.player_regen + int(_game._equipment_bonus("regen")),
+		"HP за атаку": _game.player_lifesteal + int(_game._equipment_bonus("lifesteal")),
+		"Доп. добор/ход": _game.player_draw_per_turn + int(_game._equipment_bonus("draw")),
+		"Яд на атаках": _game.player_attack_poison + int(_game._equipment_bonus("poison")),
+		"Поджог на атаках": _game.player_attack_burn + int(_game._equipment_bonus("burn")),
+		"Критический шанс": int(round(clampf(0.12 + _game.player_crit_chance + _game._equipment_bonus("crit") - 0.12, 0.0, 1.0) * 100.0)),
+		"Энергия/ход сверх базы": _game.player_energy_per_turn + int(_game._equipment_bonus("energy")),
+		"Добивание": int(_game._equipment_bonus("execute")),
+		"Золото за убийство": int(_game._equipment_bonus("gold_kill")),
+		"Золото за победу": int(_game._equipment_bonus("gold_win"))
+	}
+	for stat_name in vals.keys():
+		var stat_value = int(vals[stat_name])
+		if stat_value > 0: bonus_rows.append("• %s: +%d" % [stat_name, stat_value])
+	if _game._equipment_bonus("crit_damage") > 0.0: bonus_rows.append("• Критический урон: ×%.2f" % _game._crit_multiplier())
+	if _game._equipment_bonus("pierce") > 0.0: bonus_rows.append("• Пробивание блока")
+	if _game.player_double_dmg: bonus_rows.append("• Двойной урон в текущем бою")
+	if _game.player_block > 0: bonus_rows.append("• Текущий блок: %d" % _game.player_block)
+	if bonus_rows.is_empty(): lines.append("Пока нет дополнительных положительных эффектов. Полученные улучшения появятся здесь.")
+	else: lines.append("\n".join(bonus_rows))
+	if not _game.equipment.is_empty():
+		lines.append("\nЭКИПИРОВКА")
+		for slot in _game.EQUIP_SLOTS_ORDER:
+			if _game.equipment.has(slot):
+				var item_name = str(_game.equipment[slot])
+				lines.append("• %s — %s" % [item_name, str(_game.EQUIP_DEFS.get(item_name, {}).get("desc", ""))])
+	if not _game.relics.is_empty():
+		lines.append("\nРЕЛИКВИИ")
+		for relic_name in _game.relics:
+			lines.append("• %s — %s" % [str(relic_name), str(_game.RELICS.get(relic_name, {}).get("desc", "Эффект не описан"))])
+	if not _game.potions.is_empty(): lines.append("\nЗЕЛЬЯ: " + ", ".join(_game.potions))
+	lines.append("\nКОЛОДА: %d · Рука: %d · Сброс: %d · Изгнано: %d" % [_game.deck.size(), _game.hand.size(), _game.discard.size(), _game.exhaust_pile.size()])
+	return "\n".join(lines)
+
+func armor_per_turn() -> int:
+	return int(_game._equipment_bonus("block"))
+
+func _talents_summary() -> String:
+	if _game.player_race == "": return "Наследие: раса ещё не выбрана"
+	var heritage = _game._race_heritage(_game.player_race)
+	var progress = _game._ensure_race_progress(_game.player_race)
+	var owned: Array = progress.get("talents", [])
+	var lines = "Наследие: %s\nОчки: %d\n\n" % [heritage, int(progress["points"])]
+	for branch in _game.RACE_TREES[heritage]["branches"]:
+		lines += str(branch["name"]) + ":\n"
+		var found = false
+		for talent in branch["tiers"]:
+			if str(talent["id"]) in owned:
+				lines += "• %s\n" % str(talent["name"])
+				found = true
+		if not found: lines += "— пока нет —\n"
+	if bool(progress["crown"]): lines += "\nКорона: получена"
+	return lines
+
+func _class_name() -> String:
+	return "—"
+
+func refresh_potions() -> void:
+	if _game.run_finished:
+		_game.potions.clear()
+		if _game.potion_box != null and is_instance_valid(_game.potion_box):
+			for child in _game.potion_box.get_children(): child.queue_free()
+			_game.potion_box.visible = false
+		if _game.potion_bag_button != null and is_instance_valid(_game.potion_bag_button):
+			_game.potion_bag_button.visible = false
+		return
+	if _game.potion_box != null and is_instance_valid(_game.potion_box):
+		for child in _game.potion_box.get_children(): child.queue_free()
+		_game.potion_box.visible = false
+	if _game.potion_bag_button != null and is_instance_valid(_game.potion_bag_button):
+		_game.potion_bag_button.visible = true
+		_game.potion_bag_button.disabled = _game.potions.is_empty() or _game.busy
+		_game.potion_bag_button.tooltip_text = "Сумка алхимика: %d из %d зелий. Нажми, чтобы выбрать флакон и использовать его в бою." % [_game.potions.size(), _game.MAX_POTIONS]
+	if _game.potion_bag_count_label != null and is_instance_valid(_game.potion_bag_count_label):
+		_game.potion_bag_count_label.text = "%d / %d" % [_game.potions.size(), _game.MAX_POTIONS]
+	if _game.potion_field_title != null and is_instance_valid(_game.potion_field_title):
+		_game.potion_field_title.text = ""
+		_game.potion_field_title.visible = false
+
+func _toggle_battle_potion_bag() -> void:
+	if _game.potion_bag_popup != null and is_instance_valid(_game.potion_bag_popup):
+		_game._close_battle_potion_bag()
+	else:
+		_game._show_battle_potion_bag()
+
+func _close_battle_potion_bag() -> void:
+	if _game.potion_bag_popup != null and is_instance_valid(_game.potion_bag_popup):
+		_game.potion_bag_popup.queue_free()
+	_game.potion_bag_popup = null
+
+func _show_battle_potion_bag() -> void:
+	_game._close_battle_potion_bag()
+	if _game.potions.is_empty() or _game.run_finished or _game.busy or _game._all_enemies_dead():
+		return
+	var popup = Control.new()
+	popup.name = "BattlePotionBagPopup"
+	popup.size = Vector2(_game.VW, _game.VH)
+	popup.z_index = 180
+	popup.z_as_relative = false
+	popup.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	popup.add_to_group("battle_overlay_hide")
+	_game.add_child(popup)
+	_game.potion_bag_popup = popup
+	var shade = ColorRect.new()
+	shade.name = "BattlePotionBagOutsideDismiss"
+	shade.size = Vector2(_game.VW, _game.VH)
+	shade.color = Color(0.0, 0.0, 0.0, 0.14)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	shade.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_game._close_battle_potion_bag())
+	popup.add_child(shade)
+	var panel = Panel.new()
+	panel.name = "BattlePotionBagPanel"
+	panel.size = Vector2(850.0, 450.0)
+	# Modal content stays at a readable physical size on 1280×720 and 1600×900,
+	# while retaining its native layout at Full HD.
+	var bag_ui_scale = _game._battle_display_ui_scale()
+	panel.scale = Vector2(bag_ui_scale, bag_ui_scale)
+	panel.position = Vector2(maxf(18.0, (_game.VW - panel.size.x * bag_ui_scale) * 0.5), maxf(18.0, (_game.VH - panel.size.y * bag_ui_scale) * 0.5 - 12.0 * bag_ui_scale))
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var panel_style = StyleBoxFlat.new()
+	panel_style.bg_color = Color("110d20", 0.98)
+	panel_style.border_color = Color("9874ca", 0.95)
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(13)
+	panel_style.shadow_color = Color("06040f", 0.76)
+	panel_style.shadow_size = 14
+	panel.add_theme_stylebox_override("panel", panel_style)
+	popup.add_child(panel)
+	var title = Label.new()
+	title.name = "BattlePotionBagTitle"
+	title.text = "СУМКА АЛХИМИКА  ·  %d / %d" % [_game.potions.size(), _game.MAX_POTIONS]
+	title.position = Vector2(18.0, 8.0)
+	title.size = Vector2(680.0, 28.0)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 17)
+	title.add_theme_color_override("font_color", Color("f0d7ff"))
+	title.add_theme_color_override("font_outline_color", Color("080610"))
+	title.add_theme_constant_override("outline_size", 3)
+	panel.add_child(title)
+	var hint = Label.new()
+	hint.text = "Выбери флакон — он сразу применится к текущему бою."
+	hint.position = Vector2(19.0, 34.0)
+	hint.size = Vector2(680.0, 20.0)
+	hint.add_theme_font_size_override("font_size", 11)
+	hint.add_theme_color_override("font_color", Color("bdb0d3"))
+	panel.add_child(hint)
+	var close = Button.new()
+	close.name = "BattlePotionBagClose"
+	close.text = "ЗАКРЫТЬ"
+	close.position = Vector2(738.0, 10.0)
+	close.size = Vector2(94.0, 28.0)
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(_game._close_battle_potion_bag)
+	_game.style_button(close, Color("8060a5"))
+	panel.add_child(close)
+	var slot_gap_x = 12.0
+	var slot_gap_y = 10.0
+	var slot_width = 398.0
+	var slot_height = 100.0
+	var visible_potion_count = mini(_game.potions.size(), _game.MAX_POTIONS)
+	var grid_width = slot_width * 2.0 + slot_gap_x
+	var grid_start_x = (panel.size.x - grid_width) * 0.5
+	var row_count = int(ceil(float(visible_potion_count) / 2.0))
+	var grid_start_y = maxf(70.0, (panel.size.y - (float(row_count) * slot_height + float(maxi(0, row_count - 1)) * slot_gap_y)) * 0.5 + 28.0)
+	for i in range(visible_potion_count):
+		var pname = str(_game.potions[i])
+		if not _game.POTION_DEFS.has(pname):
+			continue
+		var pdef: Dictionary = _game.POTION_DEFS[pname]
+		var accent = Color(pdef.get("color", Color("b48ada")))
+		var item_button = Button.new()
+		item_button.name = "BattlePotionBagItem_%d" % i
+		item_button.text = ""
+		var row_index = int(i / 2)
+		var column_index = i % 2
+		var center_last_card = visible_potion_count % 2 == 1 and i == visible_potion_count - 1 and row_index == row_count - 1
+		var card_x = (panel.size.x - slot_width) * 0.5 if center_last_card else grid_start_x + float(column_index) * (slot_width + slot_gap_x)
+		item_button.position = Vector2(card_x, grid_start_y + float(row_index) * (slot_height + slot_gap_y))
+		item_button.size = Vector2(slot_width, slot_height)
+		item_button.focus_mode = Control.FOCUS_NONE
+		item_button.clip_contents = true
+		item_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		item_button.tooltip_text = "%s\n%s\nОдноразовое зелье: нажми, чтобы использовать." % [pname, str(pdef.get("desc", ""))]
+		var item_style = StyleBoxFlat.new()
+		item_style.bg_color = Color("1b142b", 0.98)
+		item_style.border_color = Color(accent.r, accent.g, accent.b, 0.72)
+		item_style.set_border_width_all(1)
+		item_style.set_corner_radius_all(8)
+		item_button.add_theme_stylebox_override("normal", item_style)
+		var item_hover = item_style.duplicate() as StyleBoxFlat
+		item_hover.bg_color = Color("302044", 0.99)
+		item_hover.border_color = accent.lightened(0.24)
+		item_hover.set_border_width_all(2)
+		item_button.add_theme_stylebox_override("hover", item_hover)
+		item_button.add_theme_stylebox_override("focus", item_hover)
+		item_button.add_theme_stylebox_override("pressed", item_hover)
+		var bottle = TextureRect.new()
+		bottle.name = "PotionBottleArt"
+		bottle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bottle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		bottle.custom_minimum_size = Vector2.ZERO
+		bottle.position = Vector2(12.0, 16.0)
+		bottle.size = Vector2(64.0, 68.0)
+		bottle.clip_contents = true
+		bottle.texture = _game._potion_art_texture(pdef)
+		if bottle.texture == null:
+			bottle.texture = _game._potion_pixel_icon_texture(pdef)
+		bottle.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		bottle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		item_button.add_child(bottle)
+		bottle.size = Vector2(64.0, 68.0)
+		var item_name = Label.new()
+		item_name.name = "PotionName"
+		item_name.text = pname
+		item_name.position = Vector2(88.0, 10.0)
+		item_name.size = Vector2(296.0, 36.0)
+		item_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		item_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		item_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		item_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		item_name.add_theme_font_size_override("font_size", 16)
+		item_name.add_theme_color_override("font_color", Color("f0e5f8"))
+		item_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		item_button.add_child(item_name)
+		var item_effect = Label.new()
+		item_effect.name = "PotionEffect"
+		var effect_display = str(pdef.get("desc", ""))
+		if pname == "Дымовая бомба":
+			effect_display = "Обычные враги пропускают 1 ход.\nБоссы ослабляются."
+		item_effect.text = effect_display
+		item_effect.position = Vector2(88.0, 48.0)
+		item_effect.size = Vector2(296.0, 43.0)
+		item_effect.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		item_effect.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		item_effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		item_effect.clip_text = false
+		item_effect.add_theme_font_size_override("font_size", 12)
+		item_effect.add_theme_color_override("font_color", Color("c9bddc"))
+		item_effect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		item_button.add_child(item_effect)
+		var index = i
+		item_button.pressed.connect(func() -> void:
+			_game._close_battle_potion_bag()
+			_game.use_potion(index))
+		panel.add_child(item_button)
+
+func show_relics_panel() -> void:
+	if _game.settings_panel and is_instance_valid(_game.settings_panel): return
+	var dim = ColorRect.new()
+	dim.size = Vector2(_game.VW, _game.VH)
+	dim.color = Color(0, 0, 0, 0)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_game.add_child(dim)
+	_game._add_scene_backdrop(dim, _game.TITLE_BACKGROUND_ART, 0.78)
+	_game.settings_panel = dim
+	dim.set_meta("escape_closable", true)
+	var panel = Panel.new()
+	panel.clip_contents = true
+	panel.position = Vector2(_game.VW / 2.0 - 620.0, _game.VH / 2.0 - 390.0)
+	panel.size = Vector2(1240, 780)
+	_game._style_fantasy_panel(panel, Color("101624"), Color("b48a45"), 16)
+	dim.add_child(panel)
+
+	var title = Label.new()
+	title.text = "АРХИВ РЕЛИКВИЙ"
+	title.position = Vector2(24, 14)
+	title.size = Vector2(820, 34)
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color("f2cb78"))
+	panel.add_child(title)
+	var subtitle = Label.new()
+	subtitle.text = "Изучено за все забеги: %d / %d    ·    Сейчас с собой: %d" % [_game.meta.get("relics_seen", []).size(), _game.RELICS.size(), _game.relics.size()]
+	subtitle.position = Vector2(26, 50)
+	subtitle.size = Vector2(860, 26)
+	subtitle.add_theme_font_size_override("font_size", 13)
+	subtitle.add_theme_color_override("font_color", Color("b7c1d8"))
+	panel.add_child(subtitle)
+
+	var list_panel = Panel.new()
+	list_panel.clip_contents = true
+	list_panel.position = Vector2(22, 88)
+	list_panel.size = Vector2(650, 640)
+	_game._style_fantasy_panel(list_panel, Color("151c2d"), Color("465477"), 12)
+	panel.add_child(list_panel)
+	var sc = ScrollContainer.new()
+	sc.position = Vector2(12, 12)
+	sc.size = Vector2(626, 610)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	list_panel.add_child(sc)
+	var relic_grid = GridContainer.new()
+	relic_grid.columns = 4
+	relic_grid.custom_minimum_size = Vector2(606, 0)
+	relic_grid.add_theme_constant_override("h_separation", 8)
+	relic_grid.add_theme_constant_override("v_separation", 8)
+	sc.add_child(relic_grid)
+
+	var detail = Panel.new()
+	detail.clip_contents = true
+	detail.position = Vector2(694, 88)
+	detail.size = Vector2(524, 640)
+	_game._style_fantasy_panel(detail, Color("171b2b"), Color("665a82"), 12)
+	panel.add_child(detail)
+	var detail_art = TextureRect.new()
+	detail_art.clip_contents = true
+	detail_art.position = Vector2(164, 24)
+	detail_art.size = Vector2(190, 166)
+	detail_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	detail_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	detail_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	detail.add_child(detail_art)
+	var detail_name = Label.new()
+	detail_name.position = Vector2(20, 198)
+	detail_name.size = Vector2(484, 40)
+	detail_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	detail_name.add_theme_font_size_override("font_size", 22)
+	(detail_name as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail_name.clip_text = true
+	detail.add_child(detail_name)
+	var detail_rarity = Label.new()
+	detail_rarity.position = Vector2(20, 240)
+	detail_rarity.size = Vector2(484, 28)
+	detail_rarity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	detail_rarity.add_theme_font_size_override("font_size", 15)
+	detail.add_child(detail_rarity)
+	var detail_status = Label.new()
+	detail_status.position = Vector2(20, 272)
+	detail_status.size = Vector2(484, 26)
+	detail_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	detail_status.add_theme_font_size_override("font_size", 13)
+	detail.add_child(detail_status)
+	var detail_desc_scroll = ScrollContainer.new()
+	detail_desc_scroll.position = Vector2(24, 316)
+	detail_desc_scroll.size = Vector2(476, 76)
+	detail_desc_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	detail_desc_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	detail_desc_scroll.clip_contents = true
+	detail.add_child(detail_desc_scroll)
+	var detail_desc = Label.new()
+	detail_desc.size = Vector2(456, 130)
+	detail_desc.custom_minimum_size = Vector2(456, 130)
+	detail_desc.add_theme_font_size_override("font_size", 14)
+	detail_desc.add_theme_color_override("font_color", Color("f0edff"))
+	detail_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	detail_desc_scroll.add_child(detail_desc)
+	var lore_head = Label.new()
+	lore_head.text = "ЛЕГЕНДА"
+	lore_head.position = Vector2(24, 404)
+	lore_head.size = Vector2(470, 24)
+	lore_head.add_theme_font_size_override("font_size", 12)
+	lore_head.add_theme_color_override("font_color", Color("e4bd70"))
+	detail.add_child(lore_head)
+	var detail_lore_scroll = ScrollContainer.new()
+	detail_lore_scroll.position = Vector2(24, 430)
+	detail_lore_scroll.size = Vector2(476, 108)
+	detail_lore_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	detail_lore_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	detail_lore_scroll.clip_contents = true
+	detail.add_child(detail_lore_scroll)
+	var detail_lore = Label.new()
+	detail_lore.size = Vector2(456, 180)
+	detail_lore.custom_minimum_size = Vector2(456, 180)
+	detail_lore.add_theme_font_size_override("font_size", 12)
+	detail_lore.add_theme_color_override("font_color", Color("c4cce0"))
+	detail_lore.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail_lore.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	detail_lore_scroll.add_child(detail_lore)
+	var detail_source = Label.new()
+	detail_source.position = Vector2(24, 552)
+	detail_source.size = Vector2(476, 54)
+	detail_source.add_theme_font_size_override("font_size", 11)
+	detail_source.add_theme_color_override("font_color", Color("9daac7"))
+	detail_source.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail_source.clip_text = true
+	detail.add_child(detail_source)
+
+	var update_detail = func(relic_name: String) -> void:
+		var rdef: Dictionary = _game.RELICS[relic_name]
+		var rarity = str(rdef.get("rarity", "common"))
+		var owned = relic_name in _game.relics
+		var discovered: bool = relic_name in _game.meta.get("relics_seen", [])
+		var tint: Color = _game.RARITY_COLORS.get(rarity, Color("d8a83a"))
+		detail_art.texture = _game._relic_art_texture(relic_name, rarity)
+		detail_art.modulate = Color.WHITE if discovered else Color(0.50, 0.54, 0.66, 0.78)
+		detail_name.text = relic_name if discovered else "??? · Неизвестная реликвия"
+		detail_name.add_theme_color_override("font_color", tint if discovered else Color("c1c5d3"))
+		detail_rarity.text = "Редкость: %s" % str(_game.RARITY_NAMES.get(rarity, rarity)) if discovered else "Редкость не раскрыта"
+		detail_rarity.add_theme_color_override("font_color", tint if discovered else Color("8b91a4"))
+		if owned: detail_status.text = "✓ Найдена · есть в текущем забеге"
+		elif discovered: detail_status.text = "✓ Уже встречалась в прошлых забегах"
+		else: detail_status.text = "Ещё не найдено"
+		detail_status.add_theme_color_override("font_color", Color("88df9b") if discovered else Color("8b91a4"))
+		detail_desc.text = str(rdef.get("desc", "Свойства неизвестны")) if discovered else "Свойства неизвестны. Найдите эту реликвию в забеге, чтобы раскрыть её силу."
+		detail_lore.text = str(_game.RELIC_LORE.get(relic_name, "Древний артефакт, переживший смену многих хозяев Замка.")) if discovered else "В архивах сохранился лишь силуэт этой находки."
+		detail_source.text = "Где искать: %s" % str(rdef.get("obtain", "Неизвестно")) if discovered else "Местонахождение неизвестно"
+
+	for r_name_raw in _game.RELICS:
+		var r_name = str(r_name_raw)
+		var rdef: Dictionary = _game.RELICS[r_name]
+		var rarity = str(rdef.get("rarity", "common"))
+		var owned = r_name in _game.relics
+		var discovered: bool = r_name in _game.meta.get("relics_seen", [])
+		var tint: Color = _game.RARITY_COLORS.get(rarity, Color("d8a83a"))
+		var cell = Button.new()
+		cell.text = ""
+		cell.custom_minimum_size = Vector2(144, 104)
+		cell.size = Vector2(144, 104)
+		cell.clip_contents = true
+		cell.tooltip_text = r_name if discovered else "Неизвестная реликвия"
+		cell.focus_mode = Control.FOCUS_NONE
+		cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var relic_cell_style = StyleBoxFlat.new()
+		relic_cell_style.bg_color = Color("111321", 0.96)
+		relic_cell_style.border_color = Color(0, 0, 0, 0)
+		relic_cell_style.set_border_width_all(0)
+		relic_cell_style.set_corner_radius_all(7)
+		cell.add_theme_stylebox_override("normal", relic_cell_style)
+		var relic_cell_hover = relic_cell_style.duplicate() as StyleBoxFlat
+		relic_cell_hover.bg_color = Color("211a32", 0.99)
+		cell.add_theme_stylebox_override("hover", relic_cell_hover)
+		cell.add_theme_stylebox_override("focus", relic_cell_hover)
+		var art = TextureRect.new()
+		art.position = Vector2(43, 7)
+		art.size = Vector2(58, 58)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		art.texture = _game._fit_ui_icon_texture(_game._relic_art_texture(r_name, rarity), Vector2i(58, 58))
+		art.modulate = Color.WHITE if discovered else Color(0.43, 0.46, 0.55, 0.82)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(art)
+		var name_lbl = Label.new()
+		name_lbl.text = r_name if discovered else "???"
+		name_lbl.position = Vector2(5, 68)
+		name_lbl.size = Vector2(134, 27)
+		var relic_name_font = 12 if r_name.length() <= 17 else 10
+		name_lbl.add_theme_font_size_override("font_size", relic_name_font)
+		name_lbl.tooltip_text = r_name if discovered else "Неизвестная реликвия"
+		name_lbl.add_theme_color_override("font_color", tint if discovered else Color("9197a8"))
+		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name_lbl.clip_text = true
+		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(name_lbl)
+		if owned:
+			var owned_mark = Label.new()
+			owned_mark.text = "✓"
+			owned_mark.position = Vector2(119, 3)
+			owned_mark.size = Vector2(20, 20)
+			owned_mark.add_theme_font_size_override("font_size", 15)
+			owned_mark.add_theme_color_override("font_color", Color("9ae0a6"))
+			owned_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cell.add_child(owned_mark)
+		_game._add_runi_relic_archive_frame(cell, rarity)
+		var selected_relic = r_name
+		cell.pressed.connect(func() -> void: update_detail.call(selected_relic))
+		relic_grid.add_child(cell)
+	var close = Button.new()
+	close.text = "Закрыть"
+	close.position = Vector2(548, 738)
+	close.size = Vector2(144, 34)
+	_game.style_button(close, Color("d8a83a"))
+	close.pressed.connect(func() -> void:
+		dim.queue_free()
+		_game.settings_panel = null)
+	panel.add_child(close)
+	var first_relic = str(_game.RELICS.keys()[0]) if not _game.RELICS.is_empty() else ""
+	if first_relic != "": update_detail.call(first_relic)
+
+func show_inventory() -> void:
+	_game.show_equip_panel()
+
+func show_equip_panel() -> void:
+	if _game.settings_panel and is_instance_valid(_game.settings_panel): return
+	var dim = ColorRect.new()
+	dim.size = Vector2(_game.VW, _game.VH)
+	dim.color = Color(0, 0, 0, 0)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_game.add_child(dim)
+	_game._add_scene_backdrop(dim, _game.TITLE_BACKGROUND_ART, 0.80)
+	_game.settings_panel = dim
+	dim.set_meta("escape_closable", true)
+
+	var panel = Panel.new()
+	panel.clip_contents = true
+	panel.position = Vector2(_game.VW * 0.5 - 560.0, _game.VH * 0.5 - 380.0)
+	panel.size = Vector2(1120, 760)
+	_game._style_fantasy_panel(panel, Color("111522"), Color("8c7141"), 16)
+	dim.add_child(panel)
+
+	var title = Label.new()
+	title.text = "СНАРЯЖЕНИЕ РУНИ"
+	title.position = Vector2(64, 18)
+	title.size = Vector2(1038, 34)
+	title.add_theme_font_size_override("font_size", 23)
+	title.add_theme_color_override("font_color", Color("f2c86c"))
+	panel.add_child(title)
+
+	var inventory_heart = TextureRect.new()
+	inventory_heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	inventory_heart.texture = _game.make_game_icon_art("Сердце бездны", "relic", Color("e45e73"), "heart")
+	inventory_heart.position = Vector2(30, 66)
+	inventory_heart.size = Vector2(23, 23)
+	inventory_heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	inventory_heart.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	inventory_heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(inventory_heart)
+	var inventory_hp = Label.new()
+	inventory_hp.text = "%d/%d" % [_game.player_hp, _game.player_max_hp]
+	inventory_hp.position = Vector2(58, 58)
+	inventory_hp.size = Vector2(92, 40)
+	inventory_hp.add_theme_font_size_override("font_size", 15)
+	inventory_hp.add_theme_color_override("font_color", Color("edf0ff"))
+	inventory_hp.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	panel.add_child(inventory_hp)
+	var inventory_coin = TextureRect.new()
+	inventory_coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	inventory_coin.texture = _game.CUSTOM_COIN_ART
+	inventory_coin.position = Vector2(166, 66)
+	inventory_coin.size = Vector2(23, 23)
+	inventory_coin.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	inventory_coin.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	inventory_coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(inventory_coin)
+	var inventory_gold = Label.new()
+	inventory_gold.text = "%d" % _game.gold
+	inventory_gold.position = Vector2(194, 58)
+	inventory_gold.size = Vector2(82, 40)
+	inventory_gold.add_theme_font_size_override("font_size", 15)
+	inventory_gold.add_theme_color_override("font_color", Color("f4d17e"))
+	inventory_gold.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	panel.add_child(inventory_gold)
+	var stats = Label.new()
+	stats.text = "Энергия %d/%d   ·   Урон атаки %d" % [_game.energy, _game._energy_capacity(), _game.attack_bonus()]
+	stats.position = Vector2(300, 58)
+	stats.size = Vector2(780, 40)
+	stats.add_theme_font_size_override("font_size", 14)
+	stats.add_theme_color_override("font_color", Color("d8dced"))
+	stats.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	panel.add_child(stats)
+
+	# LEFT: equipment slots. Each row owns its art, name, description and action.
+	var loadout = Panel.new()
+	loadout.name = "EquipmentLoadoutList"
+	loadout.clip_contents = true
+	loadout.position = Vector2(24, 136)
+	loadout.size = Vector2(292, 554)
+	var loadout_style = StyleBoxFlat.new()
+	loadout_style.bg_color = Color("171b2b")
+	loadout_style.border_color = Color("414965")
+	loadout_style.set_border_width_all(1)
+	loadout_style.set_corner_radius_all(12)
+	loadout.add_theme_stylebox_override("panel", loadout_style)
+	_game._style_fantasy_panel(loadout, Color("171b2b"), Color("66718f"), 12)
+	panel.add_child(loadout)
+	var loadout_title = Label.new()
+	loadout_title.text = "СНАРЯЖЕНИЕ"
+	loadout_title.position = Vector2(12, 18)
+	loadout_title.size = Vector2(268, 22)
+	loadout_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	loadout_title.add_theme_font_size_override("font_size", 12)
+	loadout_title.add_theme_color_override("font_color", Color("c9d4f4"))
+	loadout.add_child(loadout_title)
+
+	var slot_order = ["weapon", "armor", "amulet", "ring", "rune"]
+	for i in slot_order.size():
+		var slot: String = str(slot_order[i])
+		var row_btn = Button.new()
+		row_btn.name = "EquipmentSlot_%s" % slot
+		row_btn.text = ""
+		row_btn.position = Vector2(12, 48 + i * 100)
+		row_btn.size = Vector2(268, 88)
+		row_btn.clip_contents = true
+		_game.style_button(row_btn, _game.EQUIP_COLORS[slot])
+		row_btn.focus_mode = Control.FOCUS_NONE
+		var has_item = _game.equipment.has(slot) and _game.EQUIP_DEFS.has(str(_game.equipment[slot]))
+		var slot_icon = TextureRect.new()
+		slot_icon.clip_contents = true
+		slot_icon.position = Vector2(10, 12)
+		slot_icon.size = Vector2(62, 62)
+		slot_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		slot_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		slot_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		slot_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if has_item:
+			var item_name = str(_game.equipment[slot])
+			slot_icon.texture = _game._fit_ui_icon_texture(_game._equipment_art_texture(item_name, slot), Vector2i(58, 58))
+			row_btn.tooltip_text = item_name + "\n" + str(_game.EQUIP_DEFS[item_name].get("desc", ""))
+			_game.style_button(row_btn, _game.RARITY_COLORS.get(str(_game.EQUIP_DEFS[item_name].get("rarity", "common")), Color("a8a8a8")))
+			row_btn.add_child(slot_icon)
+		else:
+			# Пустой слот остаётся понятной частью схемы экипировки, но больше не выглядит пустой карточкой.
+			# У него есть своя пиксельная эмблема и подпись, однако нет декоративной рамки и ложного состояния кнопки.
+			slot_icon.name = "EquipmentEmptySlotIcon"
+			row_btn.disabled = true
+			row_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row_btn.tooltip_text = _game.EQUIP_SLOT_NAMES[slot] + ": свободный слот"
+			var empty_style = StyleBoxEmpty.new()
+			for style_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+				row_btn.add_theme_stylebox_override(style_name, empty_style)
+			slot_icon.texture = _game._fit_ui_icon_texture(_game.make_game_icon_art(str(_game.EQUIP_SLOT_NAMES[slot]), "equipment", Color("68708a"), slot), Vector2i(54, 54))
+			slot_icon.position = Vector2(14, 14)
+			slot_icon.size = Vector2(54, 54)
+			row_btn.add_child(slot_icon)
+			var empty_divider = ColorRect.new()
+			empty_divider.position = Vector2(82, 84)
+			empty_divider.size = Vector2(174, 1)
+			empty_divider.color = Color("9d8bbd", 0.18)
+			empty_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row_btn.add_child(empty_divider)
+
+		var rarity = str(_game.EQUIP_DEFS[str(_game.equipment[slot])].get("rarity", "common")) if has_item else "common"
+		var rarity_color: Color = _game.RARITY_COLORS.get(rarity, Color("a8a8a8")) if has_item else Color("9291a8")
+		if has_item:
+			var rarity_edge = ColorRect.new()
+			rarity_edge.position = Vector2(3, 8)
+			rarity_edge.size = Vector2(4, 72)
+			rarity_edge.color = rarity_color
+			rarity_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row_btn.add_child(rarity_edge)
+		var slot_tag = Label.new()
+		slot_tag.text = str(_game.EQUIP_SLOT_NAMES[slot]).to_upper()
+		slot_tag.position = Vector2(82, 4)
+		slot_tag.size = Vector2(174, 14)
+		slot_tag.add_theme_font_size_override("font_size", 9)
+		slot_tag.add_theme_color_override("font_color", _game.EQUIP_COLORS[slot])
+		slot_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row_btn.add_child(slot_tag)
+		var item_title = Label.new()
+		item_title.text = str(_game.equipment[slot]) if has_item else "Не экипировано"
+		item_title.position = Vector2(82, 18)
+		item_title.size = Vector2(174, 24)
+		item_title.add_theme_font_size_override("font_size", 12)
+		item_title.add_theme_color_override("font_color", Color("fff0ce") if has_item else Color("9da4b8"))
+		item_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		item_title.clip_text = true
+		item_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		item_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row_btn.add_child(item_title)
+		var rarity_lbl = Label.new()
+		rarity_lbl.text = str(_game.RARITY_NAMES.get(rarity, rarity)).to_upper() if has_item else "СВОБОДНЫЙ СЛОТ"
+		rarity_lbl.position = Vector2(82, 42)
+		rarity_lbl.size = Vector2(174, 16)
+		rarity_lbl.add_theme_font_size_override("font_size", 9)
+		rarity_lbl.add_theme_color_override("font_color", rarity_color)
+		rarity_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row_btn.add_child(rarity_lbl)
+		var item_desc = Label.new()
+		item_desc.text = str(_game.EQUIP_DEFS[str(_game.equipment[slot])].get("desc", "")) if has_item else "Найди в лавке или событии"
+		item_desc.position = Vector2(82, 59)
+		item_desc.size = Vector2(174, 24)
+		item_desc.add_theme_font_size_override("font_size", 10)
+		item_desc.add_theme_color_override("font_color", Color("c7cde0"))
+		item_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		item_desc.clip_text = true
+		item_desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		item_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row_btn.add_child(item_desc)
+		if has_item:
+			var selected_slot = slot
+			var selected_name = str(_game.equipment[slot])
+			row_btn.pressed.connect(_game._confirm_unequip.bind(selected_slot, selected_name))
+		loadout.add_child(row_btn)
+
+	# CENTER: full character preview with gear attached to body anchors.
+	var stage = Panel.new()
+	stage.position = Vector2(330, 136)
+	stage.size = Vector2(444, 554)
+	var stage_style = StyleBoxFlat.new()
+	stage_style.bg_color = Color("191d30")
+	stage_style.border_color = Color("555d7f")
+	stage_style.set_border_width_all(2)
+	stage_style.set_corner_radius_all(14)
+	stage.add_theme_stylebox_override("panel", stage_style)
+	_game._style_fantasy_panel(stage, Color("191d30"), Color("707da4"), 14)
+	stage.clip_contents = true
+	panel.add_child(stage)
+
+	var stage_title = Label.new()
+	stage_title.text = "РУНИ"
+	stage_title.position = Vector2(16, 12)
+	stage_title.size = Vector2(412, 28)
+	stage_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stage_title.add_theme_font_size_override("font_size", 18)
+	stage_title.add_theme_color_override("font_color", Color("e1d8ff"))
+	stage.add_child(stage_title)
+
+	# Light behind the character keeps the silhouette readable without hiding details.
+	var back_glow = Polygon2D.new()
+	back_glow.polygon = _game.circle(116, 40)
+	back_glow.position = Vector2(222, 302)
+	back_glow.scale = Vector2(0.72, 1.24)
+	back_glow.color = Color(0.22, 0.32, 0.58, 0.12)
+	stage.add_child(back_glow)
+
+	var hero_preview = Node2D.new()
+	hero_preview.position = Vector2(222, 318 if _game.runi_hero_texture != null else 300)
+	stage.add_child(hero_preview)
+	var hero_sprite = Sprite2D.new()
+	hero_sprite.texture = _game._get_runi_hero_texture()
+	if _game.runi_hero_texture != null:
+		hero_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		hero_sprite.scale = Vector2(0.43, 0.43)
+	else:
+		hero_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		hero_sprite.scale = Vector2(7.6, 7.6)
+	hero_preview.add_child(hero_sprite)
+	if _game.runi_hero_texture == null:
+		_game.add_eye_glow(hero_sprite, -0.5, -8.5, 4.0)
+	# Чистый портрет без синтетических пиксельных накладок: они не совпадали с художественным стилем героя.
+
+	var stage_note = Label.new()
+	stage_note.text = "Экипировка закреплена на персонаже"
+	stage_note.position = Vector2(18, 510)
+	stage_note.size = Vector2(408, 28)
+	stage_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stage_note.add_theme_font_size_override("font_size", 11)
+	stage_note.add_theme_color_override("font_color", Color("aeb8d4"))
+	stage.add_child(stage_note)
+
+	# RIGHT: compact readable character information and talent summary.
+	var details = Panel.new()
+	details.position = Vector2(788, 136)
+	details.size = Vector2(308, 554)
+	var details_style = StyleBoxFlat.new()
+	details_style.bg_color = Color("171b2b")
+	details_style.border_color = Color("414965")
+	details_style.set_border_width_all(1)
+	details_style.set_corner_radius_all(12)
+	details.add_theme_stylebox_override("panel", details_style)
+	_game._style_fantasy_panel(details, Color("171b2b"), Color("66718f"), 12)
+	panel.add_child(details)
+
+	var details_title = Label.new()
+	details_title.text = "БОНУСЫ И ТАЛАНТЫ"
+	details_title.position = Vector2(12, 18)
+	details_title.size = Vector2(284, 22)
+	details_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	details_title.add_theme_font_size_override("font_size", 12)
+	details_title.add_theme_color_override("font_color", Color("c9d4f4"))
+	details.add_child(details_title)
+
+	var details_scroll = ScrollContainer.new()
+	details_scroll.position = Vector2(12, 88)
+	details_scroll.size = Vector2(284, 450)
+	details_scroll.visible = true
+	details_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	details_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	details.add_child(details_scroll)
+	var stats_toggle = Button.new()
+	stats_toggle.text = "СКРЫТЬ БОНУСЫ И ТАЛАНТЫ"
+	stats_toggle.position = Vector2(12, 48)
+	stats_toggle.size = Vector2(284, 32)
+	stats_toggle.add_theme_font_size_override("font_size", 10)
+	_game._style_clean_gothic_button(stats_toggle, Color("8e79ba"))
+	stats_toggle.pressed.connect(func() -> void:
+		details_scroll.visible = not details_scroll.visible
+		stats_toggle.text = "СКРЫТЬ БОНУСЫ И ТАЛАНТЫ" if details_scroll.visible else "ПОКАЗАТЬ БОНУСЫ И ТАЛАНТЫ")
+	details.add_child(stats_toggle)
+	var details_text = Label.new()
+	details_text.text = _game._inventory_bonus_summary() + "\n\n" + _game._talents_summary()
+	details_text.custom_minimum_size = Vector2(264, 0)
+	details_text.size = Vector2(264, 0)
+	details_text.add_theme_font_size_override("font_size", 12)
+	details_text.add_theme_color_override("font_color", Color("edf0ff"))
+	details_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	details_text.clip_text = false
+	details_scroll.add_child(details_text)
+
+
+	var close = Button.new()
+	close.text = "Закрыть"
+	close.position = Vector2(490, 704)
+	close.size = Vector2(140, 42)
+	close.add_theme_font_size_override("font_size", 14)
+	_game.style_button(close, Color("d8a83a"))
+	close.pressed.connect(func() -> void:
+		if _game.settings_panel and is_instance_valid(_game.settings_panel): _game.settings_panel.queue_free()
+		_game.settings_panel = null)
+	panel.add_child(close)
+
+func _confirm_unequip(slot: String, en: String) -> void:
+	if not _game.equipment.has(slot) or _game.equipment[slot] != en: return
+	var confirm = ColorRect.new()
+	confirm.size = Vector2(_game.VW, _game.VH)
+	confirm.color = Color(0,0,0,0.85)
+	confirm.mouse_filter = Control.MOUSE_FILTER_STOP
+	_game.add_child(confirm)
+	var lbl = Label.new()
+	lbl.text = "Вы уверены, что хотите снять %s?" % en
+	lbl.position = Vector2(_game.VW/2 - 200, _game.VH/2 - 50)
+	lbl.size = Vector2(400, 40)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	confirm.add_child(lbl)
+	var yes = Button.new()
+	yes.text = "Да"
+	yes.position = Vector2(_game.VW/2 - 110, _game.VH/2 + 20)
+	yes.size = Vector2(100, 40)
+	_game.style_button(yes, Color("d84438"))
+	yes.pressed.connect(func():
+		var old_max_bonus = int(_game._equipment_bonus("max_hp"))
+		_game.equipment.erase(slot)
+		var new_max_bonus = int(_game._equipment_bonus("max_hp"))
+		_game.player_max_hp = maxi(1, _game.player_max_hp + new_max_bonus - old_max_bonus)
+		_game.player_hp = mini(_game.player_hp, _game.player_max_hp)
+		_game.quest_counters["equip_count"] = _game.equipment.size()
+		confirm.queue_free()
+		_game.refresh_hero_look()
+		_game.update_ui()
+		_game.save_run_file()
+		if _game.settings_panel and is_instance_valid(_game.settings_panel):
+			_game.settings_panel.queue_free()
+			_game.settings_panel = null
+		_game.show_equip_panel())
+	confirm.add_child(yes)
+	var no = Button.new()
+	no.text = "Нет"
+	no.position = Vector2(_game.VW/2 + 10, _game.VH/2 + 20)
+	no.size = Vector2(100, 40)
+	_game.style_button(no, Color("6a6a9a"))
+	no.pressed.connect(func(): confirm.queue_free())
+	confirm.add_child(no)
+func show_deck_panel() -> void:
+	if _game.settings_panel and is_instance_valid(_game.settings_panel): return
+	var repaired = _game._ensure_race_starter_deck_integrity()
+	if repaired: _game.save_run_file()
+	var total_cards = _game._card_inventory_total()
+	var dim = ColorRect.new()
+	dim.name = "DeckArchiveOverlay"
+	dim.size = Vector2(_game.VW, _game.VH)
+	dim.color = Color(0.018, 0.012, 0.035, 0.76)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_game.add_child(dim)
+	_game.settings_panel = dim
+	dim.set_meta("escape_closable", true)
+	_game._add_scene_backdrop(dim, _game.BATTLE_ARENA_ART, 0.44)
+
+	var panel = Control.new()
+	panel.name = "DeckArchiveVelvetPanel"
+	panel.position = Vector2(_game.VW * 0.5 - 585.0, _game.VH * 0.5 - 400.0)
+	panel.size = Vector2(1170.0, 800.0)
+	panel.clip_contents = true
+	dim.add_child(panel)
+	var velvet = TextureRect.new()
+	velvet.name = "DeckArchiveVelvetSurface"
+	velvet.texture = _game.V40_19_MAP_SIDEBAR_ART
+	velvet.position = Vector2.ZERO
+	velvet.size = panel.size
+	velvet.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	velvet.stretch_mode = TextureRect.STRETCH_SCALE
+	velvet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	velvet.modulate = Color(1.0, 0.99, 1.0, 0.98)
+	velvet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(velvet)
+
+	var edge_glow = ColorRect.new()
+	edge_glow.name = "DeckArchiveTopGlow"
+	edge_glow.position = Vector2(42.0, 78.0)
+	edge_glow.size = Vector2(1086.0, 1.5)
+	edge_glow.color = Color("b995e4", 0.58)
+	edge_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(edge_glow)
+	var title_icon = TextureRect.new()
+	title_icon.name = "DeckArchiveHeaderGem"
+	title_icon.texture = _game.MAP_RARITY_ICON_ART.get("epic", _game.MAP_RARITY_ICON_ART["rare"])
+	title_icon.position = Vector2(556.0, 21.0)
+	title_icon.size = Vector2(58.0, 48.0)
+	title_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	title_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	title_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	title_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(title_icon)
+
+	var title = Label.new()
+	title.name = "DeckArchiveTitle"
+	title.text = "ЛЕТОПИСЬ КАРТ  ·  %d КАРТ" % total_cards
+	title.position = Vector2(70.0, 25.0)
+	title.size = Vector2(1030.0, 42.0)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 25)
+	title.add_theme_color_override("font_color", Color("f0d7a4"))
+	title.add_theme_color_override("font_outline_color", Color("150e20"))
+	title.add_theme_constant_override("outline_size", 3)
+	panel.add_child(title)
+
+	var race_line = Label.new()
+	race_line.name = "DeckArchiveRaceSubtitle"
+	var heritage_line = _game._race_heritage(_game.player_race) if _game.player_race != "" else "Наследие не выбрано"
+	race_line.text = "РАСА: %s  ·  НАСЛЕДИЕ: %s" % [_game._race_name(), heritage_line]
+	race_line.position = Vector2(70.0, 65.0)
+	race_line.size = Vector2(1030.0, 22.0)
+	race_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	race_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	race_line.add_theme_font_size_override("font_size", 12)
+	race_line.add_theme_color_override("font_color", Color("c7b5d8"))
+	panel.add_child(race_line)
+
+	var pile_summary = Label.new()
+	pile_summary.name = "DeckArchivePileSummary"
+	pile_summary.text = "В КОЛОДЕ: %d    ·    В РУКЕ: %d    ·    В СБРОСЕ: %d    ·    ИЗГНАНО: %d" % [_game.deck.size(), _game.hand.size(), _game.discard.size(), _game.exhaust_pile.size()]
+	pile_summary.position = Vector2(70.0, 88.0)
+	pile_summary.size = Vector2(1030.0, 22.0)
+	pile_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pile_summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pile_summary.add_theme_font_size_override("font_size", 11)
+	pile_summary.add_theme_color_override("font_color", Color("a99ab9"))
+	panel.add_child(pile_summary)
+
+	var scroll = ScrollContainer.new()
+	scroll.name = "DeckArchiveScroll"
+	scroll.position = Vector2(42.0, 126.0)
+	scroll.size = Vector2(1086.0, 584.0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.clip_contents = true
+	panel.add_child(scroll)
+	var grid = HFlowContainer.new()
+	grid.name = "DeckArchiveCardGrid"
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 16)
+	grid.custom_minimum_size = Vector2(1060.0, 0.0)
+	scroll.add_child(grid)
+
+	var counts: Dictionary = {}
+	var all_cards: Array = _game.deck + _game.hand + _game.discard + _game.exhaust_pile
+	for card_value in all_cards:
+		var card_key = str(card_value)
+		counts[card_key] = int(counts.get(card_key, 0)) + 1
+	var shown_card_count = 0
+	# Stable order: first occurrence in piles, with duplicate counts shown once per card type.
+	var seen_card_names: Dictionary = {}
+	for card_value in all_cards:
+		var card_name = str(card_value)
+		if seen_card_names.has(card_name): continue
+		seen_card_names[card_name] = true
+		var card_frame = _game.make_card_frame(_game.card_info(card_name), card_name, false, Vector2(186.0, 260.0))
+		card_frame.name = "DeckCard_%s" % str(seen_card_names.size())
+		card_frame.tooltip_text = "%s  ·  ×%d" % [card_name, int(counts[card_name])]
+		var count_badge = Label.new()
+		count_badge.name = "DeckCardCountBadge"
+		count_badge.text = "×%d" % int(counts[card_name])
+		count_badge.position = Vector2(143.0, 7.0)
+		count_badge.size = Vector2(35.0, 22.0)
+		count_badge.add_theme_font_size_override("font_size", 12)
+		count_badge.add_theme_color_override("font_color", Color("fff0b8"))
+		count_badge.add_theme_color_override("font_outline_color", Color("1a1025"))
+		count_badge.add_theme_constant_override("outline_size", 3)
+		count_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		count_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		count_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_frame.add_child(count_badge)
+		grid.add_child(card_frame)
+		shown_card_count += 1
+
+	if shown_card_count == 0:
+		var empty_state = Label.new()
+		empty_state.name = "DeckArchiveEmptyState"
+		if _game.player_race == "":
+			empty_state.text = "СНАЧАЛА ВЫБЕРИ РАСУ\nЕё стартовые карты появятся в этом архиве."
+		else:
+			empty_state.text = "КОЛОДА ПОКА НЕ СФОРМИРОВАНА\nПроверь выбор расы или восстанови сохранение."
+		empty_state.position = Vector2(120.0, 215.0)
+		empty_state.size = Vector2(930.0, 120.0)
+		empty_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		empty_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty_state.add_theme_font_size_override("font_size", 22)
+		empty_state.add_theme_color_override("font_color", Color("d8c6e8"))
+		panel.add_child(empty_state)
+
+	var close = Button.new()
+	close.name = "DeckArchiveCloseButton"
+	close.text = "ЗАКРЫТЬ"
+	close.position = Vector2(470.0, 734.0)
+	close.size = Vector2(230.0, 48.0)
+	close.add_theme_font_size_override("font_size", 14)
+	_game._settings_apply_button_frame(close, "secondary_silver")
+	close.add_theme_color_override("font_color", Color("f1e2cf"))
+	close.pressed.connect(func() -> void:
+		if is_instance_valid(dim): dim.queue_free()
+		if _game.settings_panel == dim: _game.settings_panel = null)
+	panel.add_child(close)
+
+func show_potions_panel() -> void:
+	if _game.settings_panel and is_instance_valid(_game.settings_panel): return
+	var dim = ColorRect.new()
+	dim.name = "PotionInventoryOverlay"
+	dim.size = Vector2(_game.VW, _game.VH)
+	dim.color = Color(0.0, 0.0, 0.0, 0.08)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.z_index = 240
+	dim.z_as_relative = false
+	_game.add_child(dim)
+	_game.settings_panel = dim
+	dim.set_meta("escape_closable", true)
+	_game._add_scene_backdrop(dim, _game.POTIONS_BACKGROUND_ART, 0.62)
+
+	var panel = Panel.new()
+	panel.name = "PotionShelfInventoryPanel"
+	panel.position = Vector2(_game.VW * 0.5 - 510.0, _game.VH * 0.5 - 430.0)
+	panel.size = Vector2(1020.0, 860.0)
+	panel.clip_contents = true
+	_game._style_fantasy_panel(panel, Color("100c1b", 0.97), Color("9878c4"), 16)
+	dim.add_child(panel)
+	_game._animate_modal_entrance(panel)
+
+	var title = Label.new()
+	title.text = "ЗЕЛЬЯ · %d / %d" % [_game.potions.size(), _game.MAX_POTIONS]
+	title.position = Vector2(90.0, 24.0)
+	title.size = Vector2(840.0, 42.0)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 25)
+	title.add_theme_color_override("font_color", Color("f0d7ff"))
+	title.add_theme_color_override("font_outline_color", Color("090713"))
+	title.add_theme_constant_override("outline_size", 4)
+	panel.add_child(title)
+	var hint = Label.new()
+	hint.text = "ВЫБЕРИ ФЛАКОН НА ПОЛКЕ — НАЖАТИЕ ИСПОЛЬЗУЕТ ЗЕЛЬЕ"
+	hint.position = Vector2(90.0, 67.0)
+	hint.size = Vector2(840.0, 24.0)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 11)
+	hint.add_theme_color_override("font_color", Color("c9bbdc"))
+	panel.add_child(hint)
+
+	var shelf = TextureRect.new()
+	shelf.name = "PotionShelfArtworkInInventory"
+	shelf.texture = _game.V38_POTION_SHELF_ART
+	shelf.position = Vector2(180.0, 105.0)
+	shelf.size = Vector2(660.0, 660.0)
+	shelf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shelf.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	shelf.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(shelf)
+
+	if _game.potions.is_empty():
+		var empty = Label.new()
+		empty.text = "ПОЛКА ПОКА ПУСТА\nИщи зелья в сундуках, событиях и у странников."
+		empty.position = Vector2(250.0, 400.0)
+		empty.size = Vector2(520.0, 100.0)
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty.add_theme_font_size_override("font_size", 17)
+		empty.add_theme_color_override("font_color", Color("e5d7f0"))
+		panel.add_child(empty)
+	else:
+		# Positions are aligned to the wooden ledges in the shelf PNG.
+		var shelf_positions: Array[Vector2] = [
+			Vector2(380.0, 344.0), Vector2(570.0, 344.0),
+			Vector2(330.0, 481.0), Vector2(510.0, 481.0), Vector2(690.0, 481.0)
+		]
+		for i in range(mini(_game.potions.size(), shelf_positions.size())):
+			var pname = str(_game.potions[i])
+			if not _game.POTION_DEFS.has(pname): continue
+			var pdef: Dictionary = _game.POTION_DEFS[pname]
+			var pi = i
+			var accent = Color(pdef.get("color", Color("b48ada")))
+			var btn = Button.new()
+			btn.name = "PotionShelfBottle_%d" % i
+			btn.position = shelf_positions[i]
+			btn.size = Vector2(108.0, 108.0)
+			btn.custom_minimum_size = btn.size
+			btn.text = ""
+			btn.clip_contents = true
+			btn.focus_mode = Control.FOCUS_NONE
+			btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			btn.tooltip_text = "%s\n%s\nОдноразовое зелье" % [pname, str(pdef.get("desc", ""))]
+			var normal = StyleBoxFlat.new()
+			normal.bg_color = Color(0.015, 0.012, 0.035, 0.06)
+			normal.border_color = Color(accent.r, accent.g, accent.b, 0.42)
+			normal.set_border_width_all(1)
+			normal.set_corner_radius_all(8)
+			btn.add_theme_stylebox_override("normal", normal)
+			var hover = normal.duplicate() as StyleBoxFlat
+			hover.bg_color = Color(accent.r, accent.g, accent.b, 0.16)
+			hover.border_color = accent.lightened(0.25)
+			hover.set_border_width_all(2)
+			btn.add_theme_stylebox_override("hover", hover)
+			btn.add_theme_stylebox_override("focus", hover)
+			btn.add_theme_stylebox_override("pressed", hover)
+			var bottle = TextureRect.new()
+			bottle.name = "PotionBottleArt"
+			bottle.texture = _game._potion_art_texture(pdef)
+			if bottle.texture == null: bottle.texture = _game._potion_pixel_icon_texture(pdef)
+			bottle.position = Vector2(7.0, 3.0)
+			bottle.size = Vector2(94.0, 98.0)
+			bottle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			bottle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			bottle.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			bottle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			btn.add_child(bottle)
+			btn.pressed.connect(func() -> void:
+				if is_instance_valid(dim): dim.queue_free()
+				if _game.settings_panel == dim: _game.settings_panel = null
+				_game.use_potion(pi))
+			panel.add_child(btn)
+
+	var close = Button.new()
+	close.text = "ЗАКРЫТЬ"
+	close.position = Vector2(410.0, 802.0)
+	close.size = Vector2(200.0, 40.0)
+	close.add_theme_font_size_override("font_size", 13)
+	_game._style_clean_gothic_button(close, Color("9874ca"))
+	close.pressed.connect(func() -> void:
+		if is_instance_valid(dim): dim.queue_free()
+		if _game.settings_panel == dim: _game.settings_panel = null)
+	panel.add_child(close)
+
+func _obtain_relic(rname: String) -> void:
+	if not _game.RELICS.has(rname): return
+	var first_time: bool = not (rname in _game.meta.get("relics_seen", []))
+	if not rname in _game.relics:
+		_game.relics.append(rname)
+		_game._relic_static_apply(rname)
+	if first_time:
+		_game.meta["relics_seen"].append(rname)
+		var lore = str(_game.RELIC_LORE.get(rname, rname + " — артефакт, переживший несколько владельцев Замка."))
+		_game._show_dialogue(lore, 5.0, Color(1.0, 0.82, 0.45))
+	_game.quest_counters["relic_count"] = _game.relics.size()
+	_game.save_meta()
+	_game.save_run_file()
+
+func _relic_static_apply(rname: String) -> void:
+	if rname in _game.relics_static_done: return
+	_game.relics_static_done.append(rname)
+	if not _game.RELICS.has(rname): return
+	var relic: Dictionary = _game.RELICS[rname]
+	var value = int(relic.get("val", 0))
+	match str(relic.get("eff", "")):
+		"max_hp":
+			_game.player_max_hp += value
+			_game.player_hp = mini(_game.player_max_hp, _game.player_hp + maxi(0, value))
+		"thorns": _game.player_thorns += value
+		"crit": _game.player_crit_chance += float(value) / 100.0
+		"double_dmg": _game.player_double_dmg = true
+		"regen": _game.player_regen += value
+		"lifesteal": _game.player_lifesteal += value
+		"dodge": _game.player_dodge = clampf(_game.player_dodge + float(value) / 100.0, 0.0, 0.8)
+		"flat_dmg": _game.player_flat_dmg += value
+		"atk_poison": _game.player_attack_poison += value
+		"atk_burn": _game.player_attack_burn += value
+		"damage_cap": _game.player_damage_cap = value if _game.player_damage_cap <= 0 else mini(_game.player_damage_cap, value)
+		"dark_crown":
+			_game.player_strength += 5
+			_game.player_max_hp = maxi(10, _game.player_max_hp - 10)
+			_game.player_hp = mini(_game.player_hp, _game.player_max_hp)
+		# Остальные реликвии срабатывают через боевые/победные хуки ниже.

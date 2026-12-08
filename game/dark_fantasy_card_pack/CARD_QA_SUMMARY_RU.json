@@ -1,0 +1,12 @@
+{
+  "cards": 205,
+  "rarities": {
+    "common": 89,
+    "rare": 71,
+    "epic": 32,
+    "legendary": 13
+  },
+  "frames": 4,
+  "runi_art_groups": 9,
+  "card_data_unchanged": true
+}

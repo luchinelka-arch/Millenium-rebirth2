@@ -1,0 +1,7 @@
+# Godot editor/import cache
+**/.godot/
+# Temporary logs and local editor state
+*.log
+*.tmp
+*.bak
+.DS_Store
