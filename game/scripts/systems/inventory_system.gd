@@ -1045,7 +1045,7 @@ func show_deck_panel() -> void:
 	_game.add_child(dim)
 	_game.settings_panel = dim
 	dim.set_meta("escape_closable", true)
-	_game._add_scene_backdrop(dim, _game.TITLE_BACKGROUND_ART, 0.76)
+	_game._add_scene_backdrop(dim, _game.EVENT_RUINS_ART, 0.82)
 
 	var panel = Control.new()
 	panel.name = "DeckArchiveVelvetPanel"
@@ -1200,8 +1200,8 @@ func show_potions_panel() -> void:
 
 	var panel = Panel.new()
 	panel.name = "PotionShelfInventoryPanel"
-	panel.size = Vector2(1020.0, 940.0)
-	var shelf_ui_scale := minf(1.0, maxf(0.62, (_game.VH - 32.0) / 940.0))
+	panel.size = Vector2(1020.0, 1000.0)
+	var shelf_ui_scale := minf(1.0, maxf(0.62, (_game.VH - 32.0) / 1000.0))
 	panel.scale = Vector2.ONE * shelf_ui_scale
 	panel.position = Vector2((_game.VW - panel.size.x * shelf_ui_scale) * 0.5, (_game.VH - panel.size.y * shelf_ui_scale) * 0.5)
 	panel.clip_contents = true
@@ -1232,7 +1232,7 @@ func show_potions_panel() -> void:
 	var shelf = TextureRect.new()
 	shelf.name = "PotionShelfArtworkInInventory"
 	shelf.texture = _game.V38_POTION_SHELF_ART
-	shelf.position = Vector2(92.0, 70.0)
+	shelf.position = Vector2(92.0, 95.0)
 	shelf.size = Vector2(836.0, 836.0)
 	shelf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shelf.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1242,8 +1242,8 @@ func show_potions_panel() -> void:
 
 	# Five fixed niches keep the shelf composition stable at 0/5, 3/5 and 5/5.
 	var shelf_positions: Array[Vector2] = [
-		Vector2(265.0, 235.0), Vector2(635.0, 235.0),
-		Vector2(180.0, 416.0), Vector2(445.0, 416.0), Vector2(710.0, 416.0)
+		Vector2(238.0, 182.0), Vector2(495.0, 182.0),
+		Vector2(238.0, 387.0), Vector2(495.0, 387.0), Vector2(365.0, 558.0)
 	]
 	for i in range(_game.MAX_POTIONS):
 		var slot_pos: Vector2 = shelf_positions[i]
@@ -1328,7 +1328,7 @@ func show_potions_panel() -> void:
 
 	var close = Button.new()
 	close.text = "ЗАКРЫТЬ"
-	close.position = Vector2(410.0, 880.0)
+	close.position = Vector2(410.0, 944.0)
 	close.size = Vector2(200.0, 40.0)
 	close.add_theme_font_size_override("font_size", 13)
 	_game._style_clean_gothic_button(close, Color("9874ca"))
