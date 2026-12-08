@@ -642,33 +642,32 @@ func show_bestiary_panel() -> void:
 	if not catalogue.is_empty(): update_detail.call(catalogue[0])
 
 func _achievement_emblem_texture(achievement_id: String) -> Texture2D:
-	var icon_defs := {
-		"first_blood":["blood_sword", Color("e45d70")], "boss_slayer":["skull_blade", Color("c6b6d8")],
-		"boss_x3":["three_skulls", Color("c18be9")], "rich":["coin_purse", Color("e3bd5c")],
-		"cursed":["cursed_rune", Color("bb6ddb")], "collector":["treasure_chest", Color("d7a65a")],
-		"friend":["companion", Color("e8bf87")], "upgrader":["blacksmith_hammer", Color("a9bde2")],
-		"survivor":["shield", Color("75b8e4")], "clean":["clean_heart", Color("e6d6bc")],
-		"story_start":["lantern", Color("e4b85e")], "boss_2":["crossed_blades", Color("a8c6f0")],
-		"boss_4":["four_skulls", Color("b9a6d7")], "boss_8":["crown_skull", Color("e2bd73")],
-		"floor_100":["castle_tower", Color("b5a0e8")], "ending_good":["sun_crown", Color("f0d47a")],
-		"ending_true":["true_light", Color("f2e6ff")], "ending_neutral":["balance_scales", Color("b7bdd0")],
-		"ending_bad":["broken_crown", Color("bb8294")], "ending_dark":["abyss_eye", Color("a66bd1")],
-		"relic_5":["relic_chest", Color("c8a56a")], "relic_10":["relic_gem", Color("74c4e8")],
-		"relic_20":["relic_crown", Color("d9b4f2")], "companion_1":["single_companion", Color("e7c68c")],
-		"companion_3":["three_companions", Color("91c69d")], "companion_5":["five_companions", Color("b5a1df")],
-		"quest_done":["sealed_scroll", Color("c8a66d")], "quest_3":["three_scrolls", Color("d6b87d")],
-		"quest_all":["open_codex", Color("b9a3df")], "cards_50":["single_card", Color("8caee8")],
-		"cards_100":["twin_cards", Color("ad91e0")], "cards_200":["card_stack", Color("d3b8f4")],
-		"equip_10":["helmet", Color("9eb5d7")], "equip_30":["armor", Color("a6a4c8")],
-		"equip_54":["armory", Color("d6b47a")], "legendary_1":["gold_card", Color("f0d078")],
-		"legendary_5":["five_gold_cards", Color("f3c45f")], "talent_1":["sprout", Color("82c78b")],
-		"talent_all":["tree_of_paths", Color("a4d49b")], "floor_15":["stone_ladder", Color("8eb6d9")],
-		"floor_20":["mountain_peak", Color("9daddf")], "floor_50":["high_tower", Color("b9a0e6")],
-		"no_damage":["crystal_heart", Color("7bd7d1")], "one_turn":["lightning_bolt", Color("eacb68")]
+	var groups = {
+		1: ["first_blood", "boss_slayer", "boss_x3", "boss_2", "boss_4", "boss_8", "one_turn"],
+		2: ["rich", "equip_10", "equip_30", "equip_54"],
+		3: ["survivor", "floor_15", "floor_20", "floor_50", "floor_100"],
+		4: ["ending_good", "ending_true", "ending_neutral", "ending_bad", "ending_dark"],
+		5: ["no_damage", "clean"],
+		6: ["collector", "talent_1", "talent_all"],
+		7: ["cursed", "legendary_1", "legendary_5"],
+		8: ["cards_50", "cards_100", "cards_200"],
+		9: ["relic_5", "relic_10", "relic_20"],
+		10: ["story_start", "friend"],
+		11: ["upgrader"],
+		12: ["quest_done", "quest_3", "quest_all"],
+		13: ["companion_1", "companion_3", "companion_5"],
+		14: ["cards_50"],
+		15: ["boss_x3", "boss_4", "boss_8"],
+		16: ["ending_true", "floor_100"]
 	}
-	var icon_data: Array = icon_defs.get(achievement_id, ["rune_medallion", Color("b39bd1")])
-	var icon_tint: Color = icon_data[1]
-	return _game.make_game_icon_art(str(icon_data[0]), "achievement", icon_tint, "achievement_" + achievement_id)
+	var icon_index = 1
+	for candidate in groups:
+		if achievement_id in groups[candidate]:
+			icon_index = int(candidate)
+			break
+	var path = "res://assets/ui/achievements/achievement_%02d.png" % icon_index
+	return load(path) as Texture2D
+
 
 func _achievement_progress_info(_achievement_id: String) -> Dictionary:
 	return {"show": false, "current": 0, "target": 0}
@@ -805,38 +804,11 @@ func show_achievements() -> void:
 		row.add_child(desc_label)
 		var state = Label.new()
 		state.text = "✓ ПОЛУЧЕНО" if unlocked else "ЕЩЁ НЕ ПОЛУЧЕНО"
-		state.position = Vector2(84, 98)
-		state.size = Vector2(row.custom_minimum_size.x - 174.0, 22)
-		state.add_theme_font_size_override("font_size", 14)
-		state.add_theme_color_override("font_color", Color("86d6aa") if unlocked else Color("9b93a8"))
+		state.position = Vector2(84, 101)
+		state.size = Vector2(row.custom_minimum_size.x - 98.0, 24)
+		state.add_theme_font_size_override("font_size", 15)
+		state.add_theme_color_override("font_color", Color("86d6aa") if unlocked else Color("777084"))
 		row.add_child(state)
-		var progress_info: Dictionary = _game._achievement_progress_info(str(id))
-		if bool(progress_info.get("show", false)):
-			var progress_value := int(progress_info.get("current", 0))
-			var progress_target := maxi(1, int(progress_info.get("target", 1)))
-			var progress_value_label = Label.new()
-			progress_value_label.name = "AchievementProgressValue"
-			progress_value_label.text = "%d / %d" % [progress_value, progress_target]
-			progress_value_label.position = Vector2(row.custom_minimum_size.x - 88.0, 99.0)
-			progress_value_label.size = Vector2(76.0, 20.0)
-			progress_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			progress_value_label.add_theme_font_size_override("font_size", 11)
-			progress_value_label.add_theme_color_override("font_color", Color("e6cc91") if unlocked else Color("c8b7df"))
-			row.add_child(progress_value_label)
-			var progress_track = ColorRect.new()
-			progress_track.name = "AchievementProgressTrack"
-			progress_track.position = Vector2(84.0, 126.0)
-			progress_track.size = Vector2(row.custom_minimum_size.x - 100.0, 6.0)
-			progress_track.color = Color("30283d")
-			progress_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			row.add_child(progress_track)
-			var progress_fill = ColorRect.new()
-			progress_fill.name = "AchievementProgressFill"
-			progress_fill.position = Vector2.ZERO
-			progress_fill.size = Vector2(progress_track.size.x * clampf(float(progress_value) / float(progress_target), 0.0, 1.0), 6.0)
-			progress_fill.color = Color("cfb075") if unlocked else Color("b18be5")
-			progress_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			progress_track.add_child(progress_fill)
 	var close = Button.new()
 	close.text = "ЗАКРЫТЬ"
 	close.position = Vector2(panel.size.x * 0.5 - 105.0, panel.size.y - 64.0)
