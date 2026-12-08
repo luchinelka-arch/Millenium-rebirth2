@@ -767,9 +767,18 @@ func show_equip_panel() -> void:
 		slot_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if has_item:
 			var item_name = str(_game.equipment[slot])
+			var equipped_rarity = str(_game.EQUIP_DEFS[item_name].get("rarity", "common"))
+			var equipped_tint: Color = _game.RARITY_COLORS.get(equipped_rarity, Color("a8a8a8"))
 			slot_icon.texture = _game._fit_ui_icon_texture(_game._equipment_art_texture(item_name, slot), Vector2i(58, 58))
 			row_btn.tooltip_text = item_name + "\n" + str(_game.EQUIP_DEFS[item_name].get("desc", ""))
-			_game.style_button(row_btn, _game.RARITY_COLORS.get(str(_game.EQUIP_DEFS[item_name].get("rarity", "common")), Color("a8a8a8")))
+			_game.style_button(row_btn, equipped_tint)
+			var equipped_aura = ColorRect.new()
+			equipped_aura.name = "EquippedSlotRarityAura"
+			equipped_aura.position = Vector2(8, 10)
+			equipped_aura.size = Vector2(66, 66)
+			equipped_aura.color = Color(equipped_tint.r, equipped_tint.g, equipped_tint.b, 0.14)
+			equipped_aura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row_btn.add_child(equipped_aura)
 			row_btn.add_child(slot_icon)
 		else:
 			# Пустой слот остаётся понятной частью схемы экипировки, но больше не выглядит пустой карточкой.
@@ -802,7 +811,7 @@ func show_equip_panel() -> void:
 			rarity_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row_btn.add_child(rarity_edge)
 		var slot_tag = Label.new()
-		slot_tag.text = str(_game.EQUIP_SLOT_NAMES[slot]).to_upper()
+		slot_tag.text = ("ЭКИПИРОВАНО · " if has_item else "СЛОТ · ") + str(_game.EQUIP_SLOT_NAMES[slot]).to_upper()
 		slot_tag.position = Vector2(82, 4)
 		slot_tag.size = Vector2(174, 14)
 		slot_tag.add_theme_font_size_override("font_size", 9)
@@ -1120,6 +1129,7 @@ func show_deck_panel() -> void:
 		seen_card_names[card_name] = true
 		var card_frame = _game.make_card_frame(_game.card_info(card_name), card_name, false, Vector2(186.0, 260.0))
 		card_frame.name = "DeckCard_%s" % str(seen_card_names.size())
+		card_frame.clip_contents = true
 		card_frame.tooltip_text = "%s  ·  ×%d" % [card_name, int(counts[card_name])]
 		var count_badge = Label.new()
 		count_badge.name = "DeckCardCountBadge"
