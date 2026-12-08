@@ -45,6 +45,14 @@ func _run() -> void:
 	game.meta["equip_seen"] = game.EQUIP_DEFS.keys()
 	game.meta["talents"] = ["preview_talent_1", "preview_talent_2"]
 	game.meta["quests_done"] = ["q_kill10", "q_boss1"]
+	# Keep the preview's unlocked states consistent with its seeded counters/collections.
+	game.meta["achievements"] = [
+		"first_blood", "boss_slayer", "boss_2", "boss_x3", "survivor",
+		"collector", "friend", "companion_1", "companion_3", "companion_5",
+		"quest_done", "cards_50", "cards_100", "cards_200",
+		"equip_10", "equip_30", "equip_54", "relic_5", "relic_10", "relic_20",
+		"talent_1", "upgrader", "no_damage"
+	]
 	game.quest_counters["kills"] = 11
 	game.quest_counters["gold"] = 240
 	game.quest_counters["upgrades"] = 2
