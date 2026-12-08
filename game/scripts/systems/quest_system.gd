@@ -17,6 +17,14 @@ func show_quests_panel() -> void:
 	panel.position = Vector2(_game.VW / 2.0 - 560.0, _game.VH / 2.0 - 390.0)
 	panel.size = Vector2(1120, 780)
 	_game._style_fantasy_panel(panel, Color("101624"), Color("b48a45"), 16)
+	# Keep the NinePatch as the only visible outer outline.
+	var journal_single_surface := StyleBoxFlat.new()
+	journal_single_surface.bg_color = Color("101624", 0.97)
+	journal_single_surface.border_color = Color(0.0, 0.0, 0.0, 0.0)
+	journal_single_surface.set_border_width_all(0)
+	journal_single_surface.set_corner_radius_all(14)
+	journal_single_surface.shadow_size = 0
+	panel.add_theme_stylebox_override("panel", journal_single_surface)
 	dim.add_child(panel)
 	var title = Label.new()
 	title.text = "ЖУРНАЛ КВЕСТОВ"
@@ -112,6 +120,11 @@ func show_quests_panel() -> void:
 					vb.add_child(_game._make_quest_row(q, false))
 					break
 
+	var quest_bottom_clearance := Control.new()
+	quest_bottom_clearance.name = "QuestJournalBottomClearance"
+	quest_bottom_clearance.custom_minimum_size = Vector2(1000.0, 64.0)
+	vb.add_child(quest_bottom_clearance)
+
 	var close = Button.new()
 	close.text = "Закрыть"
 	close.position = Vector2(488, 736)
@@ -130,7 +143,7 @@ func _make_quest_row(q: Dictionary, active: bool) -> Button:
 	var row = Button.new()
 	row.text = ""
 	# Карточка квеста почти на всю ширину колонки: текст не прижимается к краю.
-	row.custom_minimum_size = Vector2(1000, 108)
+	row.custom_minimum_size = Vector2(1000, 112)
 	row.clip_contents = true
 	row.add_theme_font_size_override("font_size", 14)
 	var claimed = bool(st.get("claimed", false))
@@ -148,13 +161,13 @@ func _make_quest_row(q: Dictionary, active: bool) -> Button:
 		_game.style_button(row, Color("8271a8"), true, false, false)
 		row.disabled = true
 	var row_surface = StyleBoxFlat.new()
-	row_surface.bg_color = Color("20263a", 0.72)
-	row_surface.border_color = Color("78809a", 0.24)
+	row_surface.bg_color = Color("20263a", 0.48)
+	row_surface.border_color = Color("78809a", 0.10)
 	row_surface.set_border_width_all(1)
 	row_surface.set_corner_radius_all(6)
 	var row_hover_surface = row_surface.duplicate() as StyleBoxFlat
-	row_hover_surface.bg_color = Color("34314b", 0.82)
-	row_hover_surface.border_color = Color("aa91c9", 0.52)
+	row_hover_surface.bg_color = Color("34314b", 0.60)
+	row_hover_surface.border_color = Color("aa91c9", 0.30)
 	for state_name in ["normal", "disabled"]:
 		row.add_theme_stylebox_override(state_name, row_surface)
 	for state_name in ["hover", "pressed", "focus"]:
@@ -162,11 +175,11 @@ func _make_quest_row(q: Dictionary, active: bool) -> Button:
 	var body = Label.new()
 	body.text = row_text
 	body.position = Vector2(24, 8)
-	body.size = Vector2(952, 92)
+	body.size = Vector2(952, 96)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.clip_text = true
 	body.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	body.add_theme_font_size_override("font_size", 14)
+	body.add_theme_font_size_override("font_size", 15)
 	body.add_theme_color_override("font_color", Color("f0ecd8"))
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(body)
@@ -803,7 +816,7 @@ func show_achievements() -> void:
 		state.position = Vector2(84, 101)
 		state.size = Vector2(row.custom_minimum_size.x - 98.0, 24)
 		state.add_theme_font_size_override("font_size", 15)
-		state.add_theme_color_override("font_color", Color("86d6aa") if unlocked else Color("777084"))
+		state.add_theme_color_override("font_color", Color("e5c27a") if unlocked else Color("858091"))
 		row.add_child(state)
 	var close = Button.new()
 	close.text = "ЗАКРЫТЬ"
