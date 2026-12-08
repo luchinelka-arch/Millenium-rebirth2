@@ -693,6 +693,8 @@ func _settings_build_video_page(content: VBoxContainer) -> void:
 	fullscreen_box.name = "SettingsFullscreenToggle"
 	fullscreen_box.text = "Полный экран"
 	fullscreen_box.button_pressed = _game.fullscreen_enabled
+	# Fullscreen uses the monitor-native mode, so window resolution must start disabled too.
+	resolution_option.disabled = _game.fullscreen_enabled
 	fullscreen_box.custom_minimum_size = Vector2(260, 76)
 	_game._settings_style_checkbox(fullscreen_box)
 	fullscreen_box.toggled.connect(func(enabled: bool) -> void:
