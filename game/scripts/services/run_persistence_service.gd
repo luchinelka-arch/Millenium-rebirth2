@@ -34,9 +34,16 @@ func load_meta() -> void:
 		_game.meta["runs"] = int(_game.meta["runs"])
 		_game.meta["talent_points"] = int(_game.meta.get("talent_points", int(_game.meta["boss_kills"])))
 		# Древо наследия больше не хранится в META_PATH: оно сбрасывается между забегами.
+		# Старые сохранения могут не содержать новые поля энциклопедии и концовок.
+		# Нормализуем их безопасно, не обращаясь напрямую к отсутствующим ключам.
 		for key in ["achievements","talents","relics_seen","cards_seen","companions_seen","quests_done","pending_quest_rewards","enemies_seen","equip_seen"]:
-			if not (_game.meta[key] is Array): _game.meta[key] = []
+			var saved_array: Variant = _game.meta.get(key, [])
+			if not (saved_array is Array):
+				_game.meta[key] = []
 		if not (_game.meta.get("enemy_mutations_seen", {}) is Dictionary): _game.meta["enemy_mutations_seen"] = {}
+		_game.meta["ending_by_death"] = bool(_game.meta.get("ending_by_death", false))
+		_game.meta["ending_floor"] = maxi(0, int(_game.meta.get("ending_floor", 0)))
+		_game.meta["ending_curses"] = maxi(0, int(_game.meta.get("ending_curses", 0)))
 func save_meta() -> void:
 	var f = FileAccess.open(_game.META_PATH, FileAccess.WRITE)
 	if f != null: f.store_string(JSON.stringify(_game.meta))

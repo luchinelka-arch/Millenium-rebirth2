@@ -550,7 +550,7 @@ var _quick_reset_elapsed := 0.0
 
 var _quick_reset_triggered := false
 
-var player_bar: ColorRect
+var player_bar: TextureRect
 
 var player_block_bar: ColorRect
 
@@ -2247,3 +2247,16 @@ func _sync_modal_battle_overlay() -> void:
 var _architecture_modules: Dictionary = {}
 
 var _bootstrap_service: Variant = null
+
+
+func _exit_tree() -> void:
+	# Stop and release the background player before the root scene is destroyed.
+	# queue_free() is deferred and can leave an MP3 playback resource alive at shutdown.
+	if music_player != null and is_instance_valid(music_player):
+		var player_to_release: AudioStreamPlayer = music_player
+		music_player = null
+		player_to_release.stop()
+		player_to_release.stream = null
+		player_to_release.free()
+	music_streams.clear()
+	custom_audio_cache.clear()
