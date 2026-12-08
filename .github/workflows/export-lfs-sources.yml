@@ -26,13 +26,26 @@ jobs:
           git lfs fetch origin main --include="Millennium_Rebirth_V55_3_QA_PATCHED.zip,Millennium_Rebirth_V51_2_Architecture_FIXED_V3 (1).zip,Godot_v4.7.2-stable_linux.x86_64 (1).zip"
           git lfs checkout
 
-      - name: Export project archives and Godot 4.7.2 Linux runtime
+      - name: Export V55.3 game source
         uses: actions/upload-artifact@v4
         with:
-          name: millennium-rebirth-lfs-sources
-          path: |
-            Millennium_Rebirth_V55_3_QA_PATCHED.zip
-            Millennium_Rebirth_V51_2_Architecture_FIXED_V3 (1).zip
-            Godot_v4.7.2-stable_linux.x86_64 (1).zip
+          name: millennium-v55-3
+          path: Millennium_Rebirth_V55_3_QA_PATCHED.zip
+          compression-level: 0
+          retention-days: 1
+
+      - name: Export V51.2 architecture reference
+        uses: actions/upload-artifact@v4
+        with:
+          name: millennium-v51-2-architecture
+          path: Millennium_Rebirth_V51_2_Architecture_FIXED_V3 (1).zip
+          compression-level: 0
+          retention-days: 1
+
+      - name: Export Godot 4.7.2 Linux runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-4-7-2-linux
+          path: Godot_v4.7.2-stable_linux.x86_64 (1).zip
           compression-level: 0
           retention-days: 1
