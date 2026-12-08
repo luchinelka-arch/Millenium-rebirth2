@@ -1350,6 +1350,10 @@ func _refresh_window_canvas_metrics() -> void:
 	# viewport after fullscreen/maximised mode has settled.
 	_game.VW = viewport_size.x
 	_game.VH = viewport_size.y
+	# The project keeps a fixed 1920x1080 logical viewport; explicitly relayout
+	# the settings overlay against the physical window after a resolution change.
+	if _game.settings_window_layer != null and is_instance_valid(_game.settings_window_layer):
+		_game._settings_relayout_overlay()
 	if _game.camera != null and is_instance_valid(_game.camera):
 		_game.camera.position = Vector2(_game.VW * 0.5, _game.VH * 0.5)
 	if _game.map_layer != null and is_instance_valid(_game.map_layer):
