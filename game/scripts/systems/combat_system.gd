@@ -1,0 +1,887 @@
+extends "res://scripts/core/game_module_base.gd"
+
+## Extracted combat responsibilities.
+## Method bodies are migrated from the original GameRoot without gameplay/content changes.
+
+func _uses_final_boss_arena() -> bool:
+	return _game.floor_num >= _game.MAX_FLOORS and _game.floor_in_biome() == _game.FLOORS_PER_BIOME
+
+func _elite_trait_for_style(style_name: String) -> String:
+	match style_name:
+		"fast": return "ambush"
+		"guard", "golem": return "bulwark"
+		"eye", "shaman": return "hex"
+		"shroom": return "spores"
+	return "ambush"
+
+func _elite_trait_label(trait_name: String) -> String:
+	match trait_name:
+		"ambush": return "ЗАСАДА · тяжёлый выпад каждый 3-й ход"
+		"bulwark": return "БАСТИОН · усиленная защита каждый 3-й ход"
+		"hex": return "ПОРЧА · ослабление игрока каждый 3-й ход"
+		"spores": return "СПОРЫ · яд игроку каждый 3-й ход"
+	return "ЭЛИТНАЯ СПОСОБНОСТЬ"
+
+# Элитные враги получают одну читаемую особую способность по своему архетипу.
+# Базовые HP/урон и обычные враги остаются без изменений.
+func _make_enemy_from_name(nm: String, elite := false) -> Dictionary:
+	var def: Dictionary = {}
+	for candidate in _game.ENEMY_DEFS:
+		if str(candidate["name"]) == nm:
+			def = candidate
+			break
+	if def.is_empty():
+		for candidate in _game.ADDITIONAL_ENEMIES:
+			if str(candidate["name"]) == nm:
+				def = candidate
+				break
+	if def.is_empty(): def = _game.ENEMY_DEFS[0]
+	_game._mark_enemy_seen(nm)
+	var map_key = str(def["map"])
+	var colors: Dictionary = _game.ENEMY_ART[map_key]["colors"].duplicate()
+	var biome_scale = 1.0 + float(_game.biome_index()) * 0.065
+	var local_step = float(_game.floor_in_biome() - 1)
+	# Более жёсткая кривая: у обычных противников выросли и здоровье, и урон.
+	# В режиме «Лошпедус» вся кривая, включая рост по этажам, действительно ослабляется.
+	var is_loshpedus = _game.difficulty <= 0.4
+	var hp_floor = 5 if is_loshpedus else 22
+	var dmg_floor = 1 if is_loshpedus else 3
+	var hp = maxi(hp_floor, int((float(def["hp"]) * biome_scale * 2.65 + local_step * 7.4) * _game.difficulty))
+	var dmg = maxi(dmg_floor, int((float(def["dmg"]) * (1.80 + float(_game.biome_index()) * 0.07) + local_step * 1.45) * _game.difficulty + 0.5))
+	if elite:
+		hp = int(float(hp) * 1.5)
+		dmg += 2
+		if _game.ENEMY_ELITE_COLORS.has(map_key): colors = _game.ENEMY_ELITE_COLORS[map_key]
+	var enemy = {
+		"name": ("Элитный " if elite else "") + nm, "original_name": nm,
+		"hp": hp, "max_hp": hp, "dmg": dmg, "style": str(def["style"]),
+		"map": map_key, "colors": colors, "block": 0, "poison": 0,
+		"bleed": 0, "burn": 0, "frozen": 0, "vuln": 0, "turn": 0,
+		"freeze_resist_turns": 0, "freeze_resist_pending": false, "freeze_weak_turns": 0,
+		"intent_block": false, "intent_heal": false, "next": 0, "mutated": false,
+		"is_elite": elite, "elite_trait": _game._elite_trait_for_style(str(def["style"])) if elite else "",
+		"intent_elite_ambush": false, "intent_elite_weak": false, "intent_elite_poison": false
+	}
+	var mut_chance = 0.06 + float(_game.biome_index()) * 0.004
+	if is_loshpedus: mut_chance *= 0.15
+	elif is_equal_approx(_game.difficulty, 0.8): mut_chance *= 0.65
+	elif _game.difficulty >= 1.3: mut_chance += 0.04
+	if randf() < mut_chance:
+		enemy["mutated"] = true
+		enemy["name"] = "Мутировавший " + str(enemy["name"])
+		enemy["hp"] = int(float(enemy["hp"]) * 1.15)
+		enemy["max_hp"] = enemy["hp"]
+		enemy["dmg"] = int(float(enemy["dmg"]) * 1.10)
+		var mutations: Array = ["poison", "burn", "weak", "vuln", "frost"]
+		var mutation_type = str(mutations[randi() % mutations.size()])
+		enemy["mutation_type"] = mutation_type
+		var mutation_title = str(_game.MUTATION_DEFS.get(mutation_type, {}).get("title", "Мутировавший"))
+		enemy["mutation_name"] = mutation_title
+		enemy["mutation_desc"] = str(_game.MUTATION_DEFS.get(mutation_type, {}).get("desc", "Изменённый противник"))
+		enemy["name"] = ("Элитный " if elite else "") + mutation_title + " " + nm
+		# Запоминаем конкретные обнаруженные мутации этого существа для бестиария.
+		var mutation_book: Dictionary = _game.meta.get("enemy_mutations_seen", {})
+		var recorded: Array = mutation_book.get(nm, [])
+		if not mutation_type in recorded:
+			recorded.append(mutation_type)
+			mutation_book[nm] = recorded
+			_game.meta["enemy_mutations_seen"] = mutation_book
+			_game.save_meta()
+	return enemy
+
+func new_enemy() -> void:
+	if _game.run_finished: return
+	_game._close_battle_potion_bag()
+	_game._set_battle_hud_visible(true)
+	if _game.energy_panel != null and is_instance_valid(_game.energy_panel): _game.energy_panel.visible = true
+	if _game.energy_orb != null and is_instance_valid(_game.energy_orb): _game.energy_orb.visible = true
+	if _game.energy_label != null and is_instance_valid(_game.energy_label): _game.energy_label.visible = true
+	_game.player_block_damage = 0
+	_game.player_hp_drain_per_turn = 0
+	_game.hand_box.visible = true
+	_game.potion_box.visible = true
+	_game.end_btn.visible = true
+	# show_map() disables the end-turn control while nodes are selected.
+	# Every fresh battle must re-enable it before the first player turn.
+	_game.end_btn.disabled = false
+	_game._clear_enemy_visuals()
+	# БАЙТ-СКОУП: снимаем слепок боевых статов (таланты/реликвии остаются в базовой линии),
+	# карточные баффы (сила, энергия/ход, блок/ход, реген и т.д.) живут только один бой
+	var battle_start_max_hp = _game.player_max_hp
+	if _game._resume_battle_baseline_pending:
+		battle_start_max_hp = maxi(1, _game._resume_battle_base_max_hp)
+		_game._resume_battle_baseline_pending = false
+		_game._resume_battle_base_max_hp = -1
+	_game._battle_baseline = {
+		"max_hp": battle_start_max_hp, "strength": _game.player_strength, "stone": _game.stone_armor, "thorns": _game.player_thorns,
+		"regen": _game.player_regen, "lifesteal": _game.player_lifesteal,
+		"atk_poison": _game.player_attack_poison, "atk_burn": _game.player_attack_burn,
+		"freeze": _game.player_freeze_chance, "flat_dmg": _game.player_flat_dmg,
+		"double_dmg": _game.player_double_dmg, "energy_turn": _game.player_energy_per_turn,
+		"draw_turn": _game.player_draw_per_turn, "dodge": _game.player_dodge,
+		"damage_cap": _game.player_damage_cap, "berserk": _game.player_berserk,
+		"crit": _game.player_crit_chance, "max_energy": _game.max_energy,
+		"block_next": _game.player_block_next, "next_free": _game.next_card_free,
+		"all_free": _game.all_cards_free, "hp_drain": _game.player_hp_drain_per_turn}
+	_game.battle_strength = 0
+	_game.class_combo = 0
+	_game.last_card_class = ""
+	_game.enemy_burn = 0
+	_game.enemy_bleed = 0
+	_game.enemy_block = 0
+	_game.enemy_poison = 0
+	_game.enemy_frozen = 0
+	_game.enemy_turn = 0
+	_game.boss_ability_disabled = false
+	_game.boss_turn_counter = 0
+	_game.player_frozen = 0
+	_game.player_freeze_resist_turns = 0
+	_game.player_freeze_resist_pending = false
+	_game.player_freeze_skip_turn_pending = false
+	_game.race_crown_card_used = false
+	_game.race_crown_guard_used = false
+	_game.race_crown_revive_used = false
+	_game.first_attack_done = false
+	_game._floor_won_guard = false
+	_game.enemies.clear()
+	var is_boss = _game.floor_in_biome() == _game.FLOORS_PER_BIOME and not _game.event_battle_active
+	var was_elite = _game.map_force_elite
+	_game.enter_castle_anim = true
+	var b: Dictionary = _game.biome()
+	if is_boss:
+		var e = _game._make_enemy_from_name(str(b["boss"]))
+		e["name"] = str(b["boss"])
+		e["max_hp"] = maxi(20, int((180 + 35 * _game.biome_index() + 6 * _game.floor_in_biome()) * _game.difficulty))
+		e["hp"] = e["max_hp"]
+		e["dmg"] = maxi(2, int((17 + 2.35 * _game.biome_index()) * _game.difficulty))
+		e["style"] = "golem"
+		e["map"] = str(b.get("boss_map", "golem"))
+		e["colors"] = _game.BOSS_COLORS[_game.biome_index() % _game.BOSS_COLORS.size()]
+		e["is_boss"] = true
+		e["mutated"] = false # Боссы не мутируют
+		_game.enemies.append(e)
+	else:
+		var pool: Array = _game.ENCOUNTERS.get(_game.biome_index(), [["Крыса-тень"]]).duplicate(true)
+		# 24 дополнительных моба распределены по подходящим биомам и добавлены в случайные встречи.
+		for extra_enemy in _game.ADDITIONAL_ENEMIES:
+			if int(extra_enemy.get("biome", -1)) == _game.biome_index():
+				pool.append([str(extra_enemy["name"])])
+		var group: Array = pool[randi() % pool.size()]
+		var group_size = mini(group.size(), 2)
+		for i in range(group_size):
+			var pick_name = str(group[i % group.size()])
+			var e2 = _game._make_enemy_from_name(pick_name, was_elite and i == 0)
+			if group_size > 1:
+				# Группы остаются опасными, но в паре враги заметно мягче по HP и урону.
+				var hp_scale = 0.86 if group_size == 2 else 0.94
+				var dmg_scale = 0.76 if group_size == 2 else 0.90
+				e2["max_hp"] = maxi(1, int(float(e2["max_hp"]) * hp_scale))
+				e2["hp"] = e2["max_hp"]
+				e2["dmg"] = maxi(1, int(float(e2["dmg"]) * dmg_scale))
+			_game.enemies.append(e2)
+	_game.energy = _game._energy_capacity()
+	if _game.relics.has("Ключ вселенной"): _game.all_cards_free = true
+	if _game.enemies.is_empty(): _game.enemies.append(_game._make_enemy_from_name("Крыса-тень"))
+	_game._build_enemy_visuals()
+	if _game.bg_rect and is_instance_valid(_game.bg_rect):
+		_game.bg_rect.texture = _game._battle_background_texture()
+		_game.bg_rect.modulate = _game._battle_background_modulate()
+	_game._refresh_zone_theme()
+	_game.refresh_companions_visual()
+	if is_boss or was_elite: # ПУНКТ 12: боевая тема + реплика Руни на элите/боссе
+		_game.switch_music("battle")
+		var eline: String = _game.BOSS_RUNI_LINE if is_boss else _game.ELITE_RUNI_LINES[randi() % _game.ELITE_RUNI_LINES.size()]
+		_game._show_dialogue(eline, 3.0, Color(1.0, 0.75, 0.4))
+	else:
+		_game.switch_music("explore")
+	_game.update_ui()
+func _on_enemy_target_button_pressed(enemy_index: int) -> void:
+	if not _game._target_selection_active or enemy_index < 0 or enemy_index >= _game.enemies.size():
+		return
+	if int(_game.enemies[enemy_index].get("hp", 0)) <= 0:
+		return
+	_game.enemy_target_selected.emit(enemy_index)
+
+func _on_enemy_target_cancel_pressed() -> void:
+	if _game._target_selection_active:
+		_game.enemy_target_selected.emit(-1)
+
+func _request_enemy_target(card_name: String) -> int:
+	var living_indices: Array[int] = []
+	for idx in _game.enemies.size():
+		if int(_game.enemies[idx].get("hp", 0)) > 0:
+			living_indices.append(idx)
+	if living_indices.is_empty():
+		return -1
+	if living_indices.size() == 1:
+		return living_indices[0]
+	if _game.enemy_ui_layer == null or not is_instance_valid(_game.enemy_ui_layer):
+		return living_indices[0]
+	_game._target_selection_active = true
+	_game._target_selection_card_name = card_name
+	_game.busy = true
+	if _game.end_btn != null and is_instance_valid(_game.end_btn):
+		_game.end_btn.disabled = true
+	if _game.target_prompt_label != null and is_instance_valid(_game.target_prompt_label):
+		_game.target_prompt_label.text = "Выберите врага для карты «%s»" % card_name
+		_game.target_prompt_label.visible = true
+	if _game.target_cancel_button != null and is_instance_valid(_game.target_cancel_button):
+		_game.target_cancel_button.visible = true
+	for idx in _game.enemies.size():
+		var target_btn = _game.enemies[idx].get("target_button")
+		if target_btn is Button and is_instance_valid(target_btn):
+			var can_target = int(_game.enemies[idx].get("hp", 0)) > 0
+			target_btn.visible = can_target
+			target_btn.disabled = not can_target
+			target_btn.text = "ЦЕЛЬ" if can_target else ""
+			target_btn.tooltip_text = "Выбрать %s целью карты" % str(_game.enemies[idx].get("name", "врага")) if can_target else ""
+			target_btn.modulate = Color.WHITE if can_target else Color(1.0, 1.0, 1.0, 0.01)
+			_game._set_enemy_hud_hover(idx, can_target)
+	_game.refresh_hand()
+	_game.update_ui()
+	var chosen_index: int = await _game.enemy_target_selected
+	_game._target_selection_active = false
+	_game._target_selection_card_name = ""
+	if _game.target_prompt_label != null and is_instance_valid(_game.target_prompt_label):
+		_game.target_prompt_label.visible = false
+	if _game.target_cancel_button != null and is_instance_valid(_game.target_cancel_button):
+		_game.target_cancel_button.visible = false
+	for enemy_index in _game.enemies.size():
+		var enemy: Dictionary = _game.enemies[enemy_index]
+		var target_btn = enemy.get("target_button")
+		if target_btn is Button and is_instance_valid(target_btn):
+			target_btn.visible = true
+			target_btn.disabled = false
+			target_btn.text = ""
+			target_btn.tooltip_text = ""
+			target_btn.modulate = Color(1.0, 1.0, 1.0, 0.01)
+		_game._set_enemy_hud_hover(enemy_index, false)
+	_game.busy = false
+	if _game.end_btn != null and is_instance_valid(_game.end_btn):
+		_game.end_btn.disabled = false
+	_game.refresh_hand()
+	_game.update_ui()
+	if chosen_index < 0 or chosen_index >= _game.enemies.size() or int(_game.enemies[chosen_index].get("hp", 0)) <= 0:
+		return -1
+	return chosen_index
+
+func _restore_battle_baseline() -> void:
+	_game.player_block_damage = 0
+	# Возврат временных боевых статов к базовой линии.
+	# Временный максимум HP, полученный в бою картой «Дар жизни», возвращается к базовому значению.
+	if _game._battle_baseline.is_empty(): return
+	_game.player_max_hp = maxi(1, int(_game._battle_baseline.get("max_hp", _game.player_max_hp)))
+	_game.player_hp = mini(_game.player_hp, _game.player_max_hp)
+	_game.player_strength = int(_game._battle_baseline["strength"])
+	_game.stone_armor = int(_game._battle_baseline["stone"])
+	_game.player_thorns = int(_game._battle_baseline["thorns"])
+	_game.player_regen = int(_game._battle_baseline["regen"])
+	_game.player_lifesteal = int(_game._battle_baseline["lifesteal"])
+	_game.player_attack_poison = int(_game._battle_baseline["atk_poison"])
+	_game.player_attack_burn = int(_game._battle_baseline["atk_burn"])
+	_game.player_freeze_chance = float(_game._battle_baseline["freeze"])
+	_game.player_flat_dmg = int(_game._battle_baseline["flat_dmg"])
+	_game.player_double_dmg = bool(_game._battle_baseline["double_dmg"])
+	_game.player_energy_per_turn = int(_game._battle_baseline["energy_turn"])
+	_game.player_draw_per_turn = int(_game._battle_baseline["draw_turn"])
+	_game.player_dodge = float(_game._battle_baseline["dodge"])
+	_game.player_damage_cap = int(_game._battle_baseline["damage_cap"])
+	_game.player_berserk = float(_game._battle_baseline["berserk"])
+	_game.player_crit_chance = float(_game._battle_baseline["crit"])
+	_game.max_energy = int(_game._battle_baseline["max_energy"])
+	_game.player_block_next = int(_game._battle_baseline["block_next"])
+	_game.next_card_free = bool(_game._battle_baseline["next_free"])
+	_game.all_cards_free = bool(_game._battle_baseline["all_free"])
+	_game.player_hp_drain_per_turn = int(_game._battle_baseline.get("hp_drain", 0))
+	_game.player_block = 0
+	_game.player_poison = 0
+	_game.player_burn = 0
+	_game.player_weak = 0
+	_game.player_vuln = 0
+	_game.player_frozen = 0
+	_game.player_freeze_resist_turns = 0
+	_game.player_freeze_resist_pending = false
+	_game.player_freeze_skip_turn_pending = false
+	_game._battle_baseline = {}
+func _effects_text(e: Dictionary) -> String:
+	var parts: Array[String] = []
+	if int(e.get("poison", 0)) > 0: parts.append("ЯД %d" % int(e["poison"]))
+	if int(e.get("burn", 0)) > 0: parts.append("ОЖОГ %d" % int(e["burn"]))
+	if int(e.get("bleed", 0)) > 0: parts.append("КРОВОТЕЧЕНИЕ %d" % int(e["bleed"]))
+	if int(e.get("frozen", 0)) > 0: parts.append("ЗАМОРОЖЕН: ПРОПУСК ХОДА")
+	if int(e.get("freeze_resist_turns", 0)) > 0: parts.append("СОПРОТИВЛЕНИЕ ЛЬДУ %d Х." % int(e.get("freeze_resist_turns", 0)))
+	if int(e.get("freeze_weak_turns", 0)) > 0: parts.append("ОСЛАБЛЕНИЕ ЛЬДОМ: 25%%")
+	if int(e.get("vuln", 0)) > 0: parts.append("УЯЗВИМОСТЬ %d Х." % int(e["vuln"]))
+	if int(e.get("block", 0)) > 0: parts.append("БЛОК %d" % int(e["block"]))
+	if bool(e.get("mutated", false)): parts.append("МУТАЦИЯ: %s" % str(e.get("mutation_name", "БЕЗДНА")))
+	if bool(e.get("is_elite", false)): parts.append("ЭЛИТА: %s" % _game._elite_trait_label(str(e.get("elite_trait", ""))))
+	return " · ".join(parts)
+
+func _format_player_combat_line() -> String:
+	return "%d/%d" % [_game.player_hp, _game.player_max_hp]
+
+func _format_enemy_combat_line(e: Dictionary) -> String:
+	var planned_damage = int(e.get("next", 0))
+	if planned_damage <= 0 and not bool(e.get("intent_block", false)) and not bool(e.get("intent_heal", false)) and int(e.get("hp", 0)) > 0:
+		planned_damage = int(e.get("dmg", 0))
+	var parts: Array[String] = ["%s: HP %d/%d" % [str(e.get("name", "Враг")), maxi(int(e.get("hp", 0)), 0), int(e.get("max_hp", 0))]]
+	if planned_damage > 0: parts.append("Атака: %d" % planned_damage)
+	var current_block = int(e.get("block", 0))
+	if current_block > 0: parts.append("Блок: %d" % current_block)
+	return "\n".join(parts)
+
+func _player_status_badges() -> Array:
+	var entries: Array = []
+	if _game.player_poison > 0: entries.append({"key":"poison", "value":_game.player_poison, "hint":"ЯД: %d" % _game.player_poison})
+	if _game.player_burn > 0: entries.append({"key":"burn", "value":_game.player_burn, "hint":"ОЖОГ: %d" % _game.player_burn})
+	if _game.player_weak > 0: entries.append({"key":"weakness", "value":_game.player_weak, "hint":"СЛАБОСТЬ: %d хода" % _game.player_weak})
+	if _game.player_vuln > 0: entries.append({"key":"vulnerability", "value":_game.player_vuln, "hint":"УЯЗВИМОСТЬ: %d хода" % _game.player_vuln})
+	if _game.player_frozen > 0: entries.append({"key":"frozen", "value":_game.player_frozen, "hint":"ЗАМОРОЗКА: следующий ход пропускается"})
+	if _game.player_freeze_resist_turns > 0: entries.append({"key":"freeze_resistance", "value":_game.player_freeze_resist_turns, "hint":"СОПРОТИВЛЕНИЕ ЗАМОРОЗКЕ: %d хода" % _game.player_freeze_resist_turns})
+	if _game.player_block > 0 or _game.stone_armor > 0: entries.append({"key":"block", "value":_game.player_block + _game.stone_armor, "hint":"БЛОК %d: поглощает входящий урон до HP. Сбрасывается в начале следующего хода Руни." % (_game.player_block + _game.stone_armor)})
+	if _game.player_block_next > 0: entries.append({"key":"next_turn_block", "value":_game.player_block_next, "hint":"БЛОК НА СЛЕДУЮЩИЙ ХОД: %d" % _game.player_block_next})
+	if _game.battle_strength > 0: entries.append({"key":"battle_strength", "value":_game.battle_strength, "hint":"БОЕВАЯ СИЛА: +%d" % _game.battle_strength})
+	if _game.player_regen > 0: entries.append({"key":"regeneration", "value":_game.player_regen, "hint":"РЕГЕНЕРАЦИЯ: +%d HP в начале хода" % _game.player_regen})
+	if _game.player_thorns > 0: entries.append({"key":"thorns", "value":_game.player_thorns, "hint":"ШИПЫ: %d ответного урона" % _game.player_thorns})
+	return entries
+
+func _enemy_status_badges(e: Dictionary) -> Array:
+	var entries: Array = []
+	if int(e.get("poison", 0)) > 0: entries.append({"key":"poison", "value":int(e["poison"]), "hint":"ЯД: %d" % int(e["poison"])})
+	if int(e.get("burn", 0)) > 0: entries.append({"key":"burn", "value":int(e["burn"]), "hint":"ОЖОГ: %d" % int(e["burn"])})
+	if int(e.get("bleed", 0)) > 0: entries.append({"key":"bleed", "value":int(e["bleed"]), "hint":"КРОВОТЕЧЕНИЕ: %d" % int(e["bleed"])})
+	if int(e.get("frozen", 0)) > 0: entries.append({"key":"frozen", "value":int(e["frozen"]), "hint":"ЗАМОРОЖЕН"})
+	if int(e.get("freeze_resist_turns", 0)) > 0: entries.append({"key":"freeze_resistance", "value":int(e["freeze_resist_turns"]), "hint":"СОПРОТИВЛЕНИЕ ЛЬДУ: %d хода" % int(e["freeze_resist_turns"])})
+	if int(e.get("freeze_weak_turns", 0)) > 0: entries.append({"key":"boss_frost_weakening", "value":int(e["freeze_weak_turns"]), "hint":"ЛЕДЯНОЕ ОСЛАБЛЕНИЕ: 25%%"})
+	if int(e.get("vuln", 0)) > 0: entries.append({"key":"vulnerability", "value":int(e["vuln"]), "hint":"УЯЗВИМОСТЬ: %d хода" % int(e["vuln"])})
+	if int(e.get("block", 0)) > 0: entries.append({"key":"block", "value":int(e["block"]), "hint":"БЛОК %d: поглощает урон. Обнуляется в начале хода врага." % int(e["block"])})
+	if bool(e.get("intent_block", false)) and int(e.get("block_intent_amount", 0)) > 0: entries.append({"key":"next_turn_block", "value":int(e["block_intent_amount"]), "hint":"ПЛАНИРУЕМЫЙ БЛОК: +%d" % int(e["block_intent_amount"])})
+	if bool(e.get("mutated", false)): entries.append({"key":"abyss_mutation", "value":0, "hint":"МУТАЦИЯ БЕЗДНЫ: %s" % str(e.get("mutation_name", "неизвестный тип"))})
+	if bool(e.get("is_elite", false)):
+		var trait_name = str(e.get("elite_trait", ""))
+		var trait_key = "elite_ambush"
+		if trait_name == "bulwark": trait_key = "elite_bastion"
+		elif trait_name == "hex": trait_key = "elite_corruption"
+		elif trait_name == "spores": trait_key = "elite_spores"
+		entries.append({"key":trait_key, "value":0, "hint":"ЭЛИТНАЯ СПОСОБНОСТЬ: %s" % _game._elite_trait_label(trait_name)})
+	return entries
+
+func _intent_text_single(e: Dictionary) -> String:
+	if int(e.get("hp", 0)) <= 0: return "повержен"
+	if int(e.get("frozen", 0)) > 0: return "заморожен: пропуск 1 хода"
+	if bool(e.get("intent_elite_ambush", false)):
+		return "засада: тяжёлая атака %d урона" % int(e.get("next", 0))
+	if bool(e.get("intent_elite_weak", false)):
+		return "порча: слабость игроку на 1 ход"
+	if bool(e.get("intent_elite_poison", false)):
+		return "споры: яд игроку 2"
+	if bool(e.get("intent_block", false)):
+		if bool(e.get("is_elite", false)) and str(e.get("elite_trait", "")) == "bulwark":
+			return "бастион: блок +%d" % int(e.get("block_intent_amount", 0))
+		return "защита: блок +%d (сейчас %d)" % [int(e.get("block_intent_amount", 5 + _game.floor_num)), int(e.get("block", 0))]
+	if bool(e.get("intent_heal", false)):
+		return "лечение: +4 HP"
+	var next_damage = int(e.get("next", 0))
+	if next_damage > 0:
+		var style_name = "сильная атака" if next_damage >= int(e.get("dmg", 0)) * 2 else "атака"
+		if bool(e.get("is_boss", false)) and int(e.get("freeze_weak_turns", 0)) > 0:
+			var weakened_damage = maxi(1, int(floor(float(next_damage) * (1.0 - _game.BOSS_FROST_DAMAGE_REDUCTION))))
+			return "ослабленная льдом атака: %d урона (−25%%)" % weakened_damage
+		return "%s: %d урона" % [style_name, next_damage]
+	if bool(e.get("is_boss", false)):
+		var fallback_block = maxi(8, int(e.get("dmg", 6)) + _game.floor_in_biome() + _game.biome_index())
+		e["intent_block"] = true
+		e["block_intent_amount"] = fallback_block
+		return "укрепление брони: +%d блока (сейчас %d)" % [fallback_block, int(e.get("block", 0))]
+	return "выжидает и готовит следующий ход"
+
+func _consume_player_freeze_skip() -> bool:
+	if _game.player_frozen <= 0:
+		return false
+	_game.player_frozen = 0
+	_game.player_freeze_skip_turn_pending = true
+	return true
+
+func _consume_enemy_freeze_skip(enemy_data: Dictionary) -> bool:
+	if int(enemy_data.get("frozen", 0)) <= 0:
+		return false
+	# Даже старый сохранённый счётчик больше единицы не может отнять второй ход.
+	enemy_data["frozen"] = 0
+	return true
+
+func _boss_frost_reduced_damage(base_damage: int) -> int:
+	if base_damage <= 0:
+		return 0
+	return maxi(1, int(floor(float(base_damage) * (1.0 - _game.BOSS_FROST_DAMAGE_REDUCTION))))
+
+func _apply_boss_frost_attack_penalty(enemy_data: Dictionary, base_damage: int) -> int:
+	if base_damage <= 0 or not bool(enemy_data.get("is_boss", false)) or int(enemy_data.get("freeze_weak_turns", 0)) <= 0:
+		return base_damage
+	enemy_data["freeze_weak_turns"] = maxi(0, int(enemy_data.get("freeze_weak_turns", 0)) - 1)
+	return _game._boss_frost_reduced_damage(base_damage)
+
+func _apply_freeze_to_player() -> String:
+	if _game.player_frozen > 0 or _game.player_freeze_resist_turns > 0:
+		if _game.player_visual != null and is_instance_valid(_game.player_visual):
+			_game.float_text(_game.player_visual.position + Vector2(-50, -145), "Сопротивление заморозке", Color(0.65, 0.86, 1.0))
+		return "resisted"
+	_game.player_frozen = 1
+	_game.player_freeze_resist_turns = _game.FREEZE_RESISTANCE_TURNS
+	_game.player_freeze_resist_pending = true
+	if _game.player_visual != null and is_instance_valid(_game.player_visual):
+		_game.float_text(_game.player_visual.position + Vector2(-50, -170), "Заморожен · пропуск 1 хода", Color(0.6, 0.9, 1.0))
+	_game.update_ui()
+	return "frozen"
+
+func _apply_freeze_to_enemy(enemy_index: int) -> String:
+	if enemy_index < 0 or enemy_index >= _game.enemies.size(): return "invalid"
+	var target: Dictionary = _game.enemies[enemy_index]
+	if int(target.get("hp", 0)) <= 0: return "dead"
+	if int(target.get("frozen", 0)) > 0 or int(target.get("freeze_resist_turns", 0)) > 0:
+		if target.has("visual") and is_instance_valid(target.get("visual")):
+			_game.float_text(target["visual"].position + Vector2(-40, -135), "Сопротивление заморозке", Color(0.65, 0.86, 1.0))
+		return "resisted"
+	target["freeze_resist_turns"] = _game.FREEZE_RESISTANCE_TURNS
+	target["freeze_resist_pending"] = true
+	if bool(target.get("is_boss", false)):
+		target["freeze_weak_turns"] = maxi(int(target.get("freeze_weak_turns", 0)), 1)
+		_game.enemies[enemy_index] = target
+		if target.has("visual") and is_instance_valid(target.get("visual")):
+			_game.float_text(target["visual"].position + Vector2(-40, -145), "Ослаблен льдом · атака −25%", Color(0.65, 0.86, 1.0))
+		return "boss_weakened"
+	target["frozen"] = 1
+	_game.enemies[enemy_index] = target
+	if target.has("visual") and is_instance_valid(target.get("visual")):
+		_game.float_text(target["visual"].position + Vector2(-40, -145), "Заморожен · пропуск 1 хода", Color(0.65, 0.86, 1.0))
+	_game.update_ui()
+	return "frozen"
+
+func _tick_freeze_resistance_timers() -> void:
+	# Первый тик после наложения только снимает pending-флаг; два полных цикла сопротивления остаются активны.
+	if _game.player_freeze_resist_turns > 0:
+		if _game.player_freeze_skip_turn_pending:
+			# Сам пропущенный ход не расходует два защитных хода сопротивления.
+			_game.player_freeze_skip_turn_pending = false
+		elif _game.player_freeze_resist_pending:
+			_game.player_freeze_resist_pending = false
+		else:
+			_game.player_freeze_resist_turns = maxi(0, _game.player_freeze_resist_turns - 1)
+	for enemy_index in _game.enemies.size():
+		var target: Dictionary = _game.enemies[enemy_index]
+		var resist_turns = int(target.get("freeze_resist_turns", 0))
+		if resist_turns <= 0: continue
+		if bool(target.get("freeze_resist_pending", false)):
+			target["freeze_resist_pending"] = false
+		else:
+			target["freeze_resist_turns"] = maxi(0, resist_turns - 1)
+		_game.enemies[enemy_index] = target
+
+func start_turn() -> void:
+	if not _game.is_inside_tree(): return
+	if _game._consume_player_freeze_skip():
+		_game.float_text(_game.player_visual.position + Vector2(-50, -170), "Заморожен! Пропуск 1 хода", Color(0.6, 0.9, 1.0))
+		_game.busy = true
+		if _game.end_btn: _game.end_btn.disabled = true
+		await _game.get_tree().create_timer(1.0).timeout
+		if not _game.is_inside_tree(): return
+		_game.busy = false
+		_game._on_end_turn()
+		return
+	_game.hand_box.visible = true
+	_game.potion_box.visible = true
+	_game.end_btn.visible = true
+	# Энергия задаётся до добора: «Проклятие хаоса» может сразу её уменьшить.
+	_game.energy = _game._energy_capacity()
+	_game.discard.append_array(_game.hand)
+	_game.hand.clear()
+	_game.draw_cards(5 + _game.player_draw_per_turn + int(_game._equipment_bonus("draw")))
+	_game._apply_curse_upkeep()
+	if _game.player_hp_drain_per_turn > 0:
+		_game.player_hp -= _game.player_hp_drain_per_turn
+		_game.float_text(_game.player_visual.position + Vector2(-50, -150), "Истощение: -%d HP" % _game.player_hp_drain_per_turn, Color(0.85, 0.45, 0.55))
+
+	# ПУНКТ 4: Тик дебаффов на игроке
+	if _game.player_poison > 0:
+		var poison_tick = _game.player_poison
+		_game.player_hp -= poison_tick
+		_game.player_poison -= 1
+		_game.float_text(_game.player_visual.position + Vector2(-50, -150), "Яд -%d" % poison_tick, Color(0.5, 0.9, 0.3))
+	if _game.player_burn > 0:
+		var burn_tick = _game.player_burn
+		_game.player_hp -= burn_tick
+		_game.player_burn -= 1
+		_game.float_text(_game.player_visual.position + Vector2(-50, -150), "Поджог -%d" % burn_tick, Color(1, 0.6, 0.2))
+	if _game.player_weak > 0: _game.player_weak -= 1
+	if _game.player_vuln > 0: _game.player_vuln -= 1
+	_game.player_block += _game.armor_per_turn()
+	for npc in _game.companions:
+		if not _game.NPC_DEFS.has(npc): continue
+		var def: Dictionary = _game.NPC_DEFS[npc]
+		match str(def["eff"]):
+			"block": _game.player_block += int(def["val"])
+			"heal": _game.player_hp = mini(_game.player_hp + int(def["val"]), _game.player_max_hp)
+			"atk":
+				var alive = _game._alive_enemies()
+				if not alive.is_empty():
+					var tgt: Dictionary = alive[randi() % alive.size()]
+					tgt["hp"] = int(tgt["hp"]) - int(def["val"])
+			"energy": _game.energy += int(def["val"])
+			"rage":
+				pass # «Берсерк» спутника считается в attack_bonus(): условный бонус, а не накопление каждый ход
+
+	# A companion's passive attack can finish the last enemy before the player
+	# gets control. Resolve that kill here instead of leaving a dead, unfinishable
+	# encounter on screen with no reward or route transition.
+	if _game._all_enemies_dead():
+		_game.busy = false
+		_game.win_floor()
+		return
+
+	if not _game.companions.is_empty() and randf() < 0.3:
+		var npc2: String = _game.companions[randi() % _game.companions.size()]
+		if _game.NPC_DEFS.has(npc2) and _game.NPC_DEFS[npc2].has("battle_lines"):
+			var lines: Array = _game.NPC_DEFS[npc2]["battle_lines"]
+			_game._show_dialogue(str(lines[randi() % lines.size()]), 3.0, Color(0.7, 1.0, 0.9))
+	if randf() < 0.28:
+		_game._show_dialogue(str(_game.HERO_BATTLE_LINES[randi() % _game.HERO_BATTLE_LINES.size()]), 2.5, Color(0.9, 0.9, 1.0))
+	for r in _game.relics:
+		if not _game.RELICS.has(r): continue
+		var rdef: Dictionary = _game.RELICS[r]
+		match str(rdef["eff"]):
+			"fedor_gear":
+				# +1 энергия уже учтена в _energy_capacity(); здесь выдаём блок.
+				_game.player_block += 4
+			"energy_per_turn": _game.energy += int(rdef["val"])
+			"draw": _game.draw_cards(int(rdef["val"]))
+			"stone": _game.player_block += int(rdef["val"])
+			"risky_energy":
+				_game.player_hp = maxi(1, _game.player_hp - 2)
+	_game.energy = mini(_game.energy, _game._energy_capacity())
+	_game.player_block += _game.player_block_next
+	_game.player_block_next = 0
+	var total_regen = _game.player_regen + int(_game._equipment_bonus("regen"))
+	if total_regen > 0: _game.player_hp = mini(_game.player_hp + total_regen, _game.player_max_hp)
+	if _game.stone_armor > 0: _game.player_block += _game.stone_armor
+	if _game.player_hp <= 0:
+		var curse_revived = _game._try_race_crown_survival()
+		if not curse_revived: curse_revived = _game._try_relic_revive()
+		if not curse_revived:
+			_game.game_over()
+			return
+
+	for idx in _game.enemies.size():
+		var e: Dictionary = _game.enemies[idx]
+		if int(e["hp"]) <= 0: continue
+		e["turn"] = int(e.get("turn", 0)) + 1
+		e["intent_block"] = false
+		e["intent_heal"] = false
+		e["block_intent_amount"] = 0
+		var et = int(e["turn"])
+		e["intent_elite_ambush"] = false
+		e["intent_elite_weak"] = false
+		e["intent_elite_poison"] = false
+		match str(e["style"]):
+			"fast": e["next"] = maxi(1, int(e["dmg"]) + randi_range(-1, 1))
+			"guard":
+				if et % 2 == 0:
+					e["next"] = 0
+					e["intent_block"] = true
+					e["block_intent_amount"] = maxi(6, int(e["dmg"]) + _game.floor_in_biome())
+				else: e["next"] = int(e["dmg"])
+			"eye":
+				if et % 3 == 0: e["next"] = int(e["dmg"]) * 2
+				else: e["next"] = maxi(1, int(e["dmg"]) - 1)
+			"golem":
+				if et % 2 == 0:
+					e["next"] = 0
+					e["intent_block"] = true
+					e["block_intent_amount"] = maxi(8, int(e["dmg"]) + _game.floor_in_biome() + _game.biome_index())
+				else: e["next"] = int(e["dmg"]) + 2
+			"shroom":
+				if et % 3 == 0: e["next"] = 0; e["intent_heal"] = true
+				else: e["next"] = int(e["dmg"])
+			"shaman":
+				if et % 3 == 0:
+					e["next"] = 0
+					e["intent_block"] = true
+					e["block_intent_amount"] = maxi(5, int(e["dmg"]) + 2)
+				elif et % 3 == 1: e["next"] = maxi(1, int(e["dmg"]) - 1)
+				else: e["next"] = int(e["dmg"]) * 2
+		# Каждая элита заранее показывает особое действие; оно заменяет обычный ход, а не добавляется поверх него.
+		if bool(e.get("is_elite", false)) and et % 3 == 0:
+			match str(e.get("elite_trait", "ambush")):
+				"ambush":
+					e["next"] = maxi(int(e["dmg"]) + 1, int(ceil(float(e["dmg"]) * 1.5)))
+					e["intent_elite_ambush"] = true
+				"bulwark":
+					e["next"] = 0
+					e["intent_heal"] = false
+					e["intent_block"] = true
+					e["block_intent_amount"] = maxi(int(e.get("block_intent_amount", 0)), int(e["dmg"]) + _game.floor_in_biome() + 4)
+				"hex":
+					e["next"] = 0
+					e["intent_block"] = false
+					e["intent_heal"] = false
+					e["intent_elite_weak"] = true
+				"spores":
+					e["next"] = 0
+					e["intent_block"] = false
+					e["intent_heal"] = false
+					e["intent_elite_poison"] = true
+		_game.enemies[idx] = e
+	_game.busy = false
+	if _game.end_btn: _game.end_btn.disabled = false
+	_game.update_ui()
+func _alive_enemies() -> Array:
+	var res: Array = []
+	for e in _game.enemies:
+		if int(e["hp"]) > 0: res.append(e)
+	return res
+func deal_damage_to(e_idx: int, dmg: int, ignore_block := false) -> void:
+	if e_idx < 0 or e_idx >= _game.enemies.size(): return
+	var e: Dictionary = _game.enemies[e_idx]
+	if int(e["hp"]) <= 0: return
+	var was_alive = int(e["hp"]) > 0
+	# Отрицательный итоговый урон не должен лечить врага или увеличивать его блок.
+	var real = maxi(0, dmg)
+	if int(e.get("vuln", 0)) > 0: real = int(ceil(real * 1.5))
+	if not ignore_block and int(e.get("block", 0)) > 0:
+		var absorbed = mini(int(e["block"]), real)
+		e["block"] = int(e["block"]) - absorbed
+		real -= absorbed
+	e["hp"] = int(e["hp"]) - real
+	if was_alive and int(e["hp"]) <= 0:
+		if _game.player_crown_kill_heal > 0:
+			_game.player_hp = mini(_game.player_hp + _game.player_crown_kill_heal, _game.player_max_hp)
+			_game.float_text(_game.player_visual.position + Vector2(-50, -150), "+%d HP за убийство" % _game.player_crown_kill_heal, Color(0.9, 0.35, 0.55))
+		var kill_gold = int(_game._equipment_bonus("gold_kill"))
+		if kill_gold > 0:
+			_game.gold += kill_gold
+			_game.quest_counters["gold"] = int(_game.quest_counters.get("gold", 0)) + kill_gold
+	_game.quest_counters["dmg_dealt"] = int(_game.quest_counters.get("dmg_dealt", 0)) + real
+	_game.play_sfx(_game.sfx_hit)
+	if e.has("visual") and is_instance_valid(e["visual"]):
+		_game.flash(e["visual"], 1.0)
+		if real > 0: _game.float_text(_game._enemy_text_pos(e, Vector2(-40, -140)), "-%d" % real, Color(1, 0.55, 0.4))
+		else: _game.float_text(_game._enemy_text_pos(e, Vector2(-40, -140)), "Блок!", Color(0.6, 0.8, 1))
+	_game.shake(6.0)
+	_game.enemies[e_idx] = e
+	_game.check_quests()
+	_game.update_ui()
+func _all_enemies_dead() -> bool:
+	for e in _game.enemies:
+		if int(e["hp"]) > 0: return false
+	return true
+func _on_end_turn() -> void:
+	if _game.busy: return
+	_game._close_battle_potion_bag()
+	_game.busy = true
+	if _game.end_btn: _game.end_btn.disabled = true
+	_game.all_cards_free = false
+	_game.next_card_free = false
+	_game.player_pierce_charges = 0
+	for idx in _game.enemies.size():
+		var e: Dictionary = _game.enemies[idx]
+		if int(e["hp"]) <= 0: continue
+		if int(e.get("burn", 0)) > 0: e["hp"] = int(e["hp"]) - int(e["burn"]); e["burn"] = maxi(0, int(e["burn"]) - 1)
+		if int(e.get("poison", 0)) > 0: e["hp"] = int(e["hp"]) - int(e.get("poison", 0)); e["poison"] = maxi(0, int(e.get("poison", 0)) - 1)
+		if int(e.get("bleed", 0)) > 0: e["hp"] = int(e["hp"]) - int(e["bleed"]); e["bleed"] = maxi(0, int(e.get("bleed", 0)) - 1)
+		if int(e.get("vuln", 0)) > 0: e["vuln"] = maxi(0, int(e["vuln"]) - 1)
+		_game.enemies[idx] = e
+	_game.update_ui()
+	if _game._all_enemies_dead(): _game.win_floor(); return
+	# ПУНКТ v6: Способности боссов работают в бою
+	_game.boss_turn_counter += 1
+	for idx2 in _game.enemies.size():
+		var eb: Dictionary = _game.enemies[idx2]
+		if int(eb["hp"]) <= 0: continue
+		if not bool(eb.get("is_boss", false)): continue
+		if _game.boss_ability_disabled:
+			_game.float_text(_game._enemy_text_pos(eb, Vector2(-40, -160)), "Скован", Color(0.7, 0.7, 1.0))
+			continue
+		var abname = str(_game.biome()["boss"])
+		if not _game.BOSS_ABILITIES.has(abname): continue
+		var ab_eff = str(_game.BOSS_ABILITIES[abname]["eff"])
+		var abt = int(eb.get("abil_turn", 0)) + 1
+		eb["abil_turn"] = abt
+		var acted = false
+		match ab_eff:
+			"dark_feast":
+				if abt % 3 == 0:
+					acted = true
+					eb["hp"] = mini(int(eb["hp"]) + 10, int(eb["max_hp"]))
+					_game.player_poison += 3
+					_game.float_text(_game._enemy_text_pos(eb, Vector2(-40, -150)), "+10 HP", Color(0.5, 1.0, 0.5))
+					_game.float_text(_game.player_visual.position + Vector2(-50, -130), "Яд +3", Color(0.5, 0.9, 0.3))
+			"summon_spore":
+				if abt % 4 == 0 and _game.enemies.size() < 4:
+					acted = true
+					var spore = _game._make_enemy_from_name("Спорный призрак")
+					spore["max_hp"] = maxi(4, int(spore["max_hp"] * 0.6))
+					spore["hp"] = spore["max_hp"]
+					spore["mutated"] = false
+					_game.enemies.append(spore)
+					_game._clear_enemy_visuals()
+					_game._build_enemy_visuals()
+					_game.update_ui()
+					_game.float_text(_game.player_visual.position + Vector2(-50, -110), "Спор зовёт спорщика!", Color(0.6, 1.0, 0.6))
+					_game._play_boss_summon_voice()
+			"bone_call":
+				if abt % 3 == 0 and _game.enemies.size() < 4:
+					acted = true
+					var bone_guard = _game._make_enemy_from_name("Костяной страж")
+					bone_guard["max_hp"] = maxi(5, int(bone_guard["max_hp"] * 0.65))
+					bone_guard["hp"] = bone_guard["max_hp"]
+					_game.enemies.append(bone_guard)
+					_game._clear_enemy_visuals()
+					_game._build_enemy_visuals()
+					_game.update_ui()
+					_game.float_text(_game.player_visual.position + Vector2(-50, -110), "Кости встают из пола!", Color("d8d0b8"))
+					_game._play_boss_summon_voice()
+			"freeze_player":
+				if abt % 3 == 0:
+					acted = true
+					_game._apply_freeze_to_player()
+			"furnace":
+				if abt % 2 == 0:
+					acted = true
+					_game.player_hp -= 6
+					_game.player_burn += 2
+					_game.float_text(_game.player_visual.position + Vector2(-50, -140), "Горн: -6, поджог 2", Color(1.0, 0.5, 0.2))
+			"crystal_shield":
+				if abt % 2 == 0:
+					acted = true
+					eb["block"] = int(eb.get("block", 0)) + 12
+					_game.float_text(_game._enemy_text_pos(eb, Vector2(-40, -150)), "+12 блока", Color(0.6, 0.8, 1.0))
+			"witch_curse":
+				if abt % 3 == 0:
+					acted = true
+					_game.player_poison += 3
+					_game.player_hp -= 3
+					_game.float_text(_game.player_visual.position + Vector2(-50, -140), "Проклятие плоти: яд 3, -3 HP", Color(0.7, 0.9, 0.4))
+			"divine_judgment":
+				if abt % 3 == 0:
+					acted = true
+					_game.player_hp -= 12
+					_game.float_text(_game.player_visual.position + Vector2(-50, -140), "Божественный суд: -12", Color(1.0, 0.9, 0.5))
+			"omniscient":
+				if abt % 4 == 0:
+					acted = true
+					eb["next"] = int(eb.get("next", 0)) * 2
+					_game.float_text(_game._enemy_text_pos(eb, Vector2(-40, -150)), "Всевидение: двойной удар!", Color(1.0, 0.7, 0.7))
+			"rewind":
+				if abt % 5 == 0:
+					acted = true
+					var heal_amt = int(int(eb["max_hp"]) * 0.2)
+					eb["hp"] = mini(int(eb["hp"]) + heal_amt, int(eb["max_hp"]))
+					_game.float_text(_game._enemy_text_pos(eb, Vector2(-40, -150)), "Откат: +%d HP" % heal_amt, Color(0.9, 0.7, 1.0))
+			"absolute_dark":
+				if abt % 3 == 0:
+					acted = true
+					_game.player_hp -= 10
+					_game.energy = maxi(0, _game.energy - 1)
+					_game.float_text(_game.player_visual.position + Vector2(-50, -140), "Абсолютная тьма: -10, -1 энергия", Color(1.0, 0.4, 0.4))
+		if acted:
+			if eb.has("visual") and is_instance_valid(eb["visual"]):
+				_game.flash(eb["visual"], 1.0)
+			_game.shake(4.0)
+			_game.play_sfx(_game.sfx_hurt)
+			var abline = str(_game.BOSS_DIALOGUES.get(abname, {}).get("ability_line", ""))
+			if abline != "": _game._show_dialogue(abline, 2.5, Color(1.0, 0.55, 0.55))
+		# Не даём следующей способности босса сработать после смертельного эффекта.
+		if _game.player_hp <= 0:
+			break
+	if _game.player_hp <= 0:
+		if _game._try_race_crown_survival():
+			pass
+		elif _game._try_relic_revive():
+			pass
+		else:
+			_game.game_over()
+			return
+	_game.update_ui()
+	for idx in _game.enemies.size():
+		var e: Dictionary = _game.enemies[idx]
+		if int(e["hp"]) <= 0: continue
+		if _game._consume_enemy_freeze_skip(e):
+			_game.enemies[idx] = e
+			continue
+		if bool(e.get("intent_elite_weak", false)):
+			_game.player_weak = maxi(_game.player_weak, 2)
+			_game.float_text(_game.player_visual.position + Vector2(-50, -150), "Порча элиты: слабость", Color(0.78, 0.55, 0.92))
+		elif bool(e.get("intent_elite_poison", false)):
+			_game.player_poison += 2
+			_game.float_text(_game.player_visual.position + Vector2(-50, -150), "Ядовитые споры: яд 2", Color(0.5, 0.9, 0.3))
+		elif bool(e.get("intent_block", false)):
+			e["block"] = int(e.get("block", 0)) + int(e.get("block_intent_amount", 4 + _game.floor_num))
+			_game.float_text(_game._enemy_text_pos(e, Vector2(-40, -150)), "+%d БЛОКА" % int(e.get("block_intent_amount", 4 + _game.floor_num)), Color("61b7ff"))
+		elif bool(e.get("intent_heal", false)): e["hp"] = mini(int(e["hp"]) + 4, int(e["max_hp"]))
+		else:
+			var atk_base = int(e.get("next", 0))
+			var atk = _game._apply_boss_frost_attack_penalty(e, atk_base)
+			if atk < atk_base:
+				_game.float_text(_game.player_visual.position + Vector2(-50, -175), "Ледяное ослабление: атака босса −25%", Color(0.6, 0.9, 1.0))
+			if atk > 0:
+				var enemy_attack_visual = e.get("visual")
+				if enemy_attack_visual is Node2D and is_instance_valid(enemy_attack_visual):
+					var attack_from_x = float(enemy_attack_visual.position.x)
+					var attack_dir = -1.0 if _game.player_visual != null and _game.player_visual.position.x < attack_from_x else 1.0
+					var attack_tween = _game.create_tween()
+					attack_tween.tween_property(enemy_attack_visual, "position:x", attack_from_x + attack_dir * 54.0, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+					attack_tween.tween_property(enemy_attack_visual, "position:x", attack_from_x, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+					if enemy_attack_visual.get_child_count() > 0 and enemy_attack_visual.get_child(0) is Sprite2D:
+						var enemy_body_sprite = enemy_attack_visual.get_child(0) as Sprite2D
+						enemy_body_sprite.modulate = Color("ffaaaa")
+						var enemy_flash = _game.create_tween()
+						enemy_flash.tween_property(enemy_body_sprite, "modulate", Color.WHITE, 0.22)
+					await attack_tween.finished
+				var block_total: int = _game.player_block
+				var absorbed_block = mini(block_total, atk)
+				var dmg = maxi(0, atk - block_total)
+				_game.player_block = 0
+				var effective_dodge = clampf(_game.player_dodge + _game._equipment_bonus("dodge"), 0.0, 0.80)
+				if effective_dodge > 0.0 and randf() < effective_dodge: dmg = 0
+				if _game.player_damage_cap > 0: dmg = mini(dmg, _game.player_damage_cap)
+				if _game.player_vuln > 0: dmg = int(dmg * 1.5)
+				var effective_thorns = _game.player_thorns + int(_game._equipment_bonus("thorns"))
+				if effective_thorns > 0 and dmg > 0: e["hp"] = int(e["hp"]) - effective_thorns
+				if absorbed_block > 0 and _game.player_block_damage > 0 and int(e["hp"]) > 0:
+					e["hp"] = int(e["hp"]) - _game.player_block_damage
+					_game.float_text(_game._enemy_text_pos(e, Vector2(-40, -120)), "Ответ -%d" % _game.player_block_damage, Color(1.0, 0.62, 0.35))
+				if dmg > 0:
+					_game.player_hp -= dmg
+					_game.total_floor_damage += dmg
+					_game.floor_no_damage = false
+					_game.play_sfx(_game.sfx_hurt)
+					_game._set_runi_animation("hurt")
+					_game.flash(_game.player_visual, -1.0, false)
+					_game.shake(10.0)
+					_game.float_text(_game.player_visual.position + Vector2(-50, -150), "-%d" % dmg, Color(1, 0.4, 0.4))
+
+					# Применение эффекта мутации
+					if e.get("mutated", false):
+						match str(e.get("mutation_type", "")):
+							"poison": _game.player_poison += 3; _game.float_text(_game.player_visual.position + Vector2(-50, -120), "Отравлен!", Color(0.5, 0.9, 0.3))
+							"burn": _game.player_burn += 3; _game.float_text(_game.player_visual.position + Vector2(-50, -120), "Горит!", Color(1, 0.6, 0.2))
+							"weak": _game.player_weak = 2; _game.float_text(_game.player_visual.position + Vector2(-50, -120), "Слабость!", Color(0.8, 0.8, 0.3))
+							"vuln": _game.player_vuln = 2; _game.float_text(_game.player_visual.position + Vector2(-50, -120), "Уязвим!", Color(0.9, 0.5, 0.5))
+							"frost": _game._apply_freeze_to_player()
+
+				elif _game.player_block == 0: _game.float_text(_game.player_visual.position + Vector2(-50, -150), "Блок!", Color(0.6, 0.8, 1))
+			e["block"] = 0
+		_game.enemies[idx] = e
+		# Смерть/срабатывание воскрешения обрабатывается до следующего врага.
+		if _game.player_hp <= 0:
+			break
+	if _game.player_hp <= 0:
+		var revived = _game._try_race_crown_survival()
+		if not revived: revived = _game._try_relic_revive()
+		if not revived: _game.game_over(); return
+	_game._tick_freeze_resistance_timers()
+	await _game.get_tree().create_timer(0.3).timeout
+	if not _game.is_inside_tree(): return
+	_game.start_turn()
+func intent_text() -> String:
+	if not _game.enemies.is_empty(): return _game._intent_text_single(_game.enemies[0])
+	return "—"
+# ============================ ЗВУК ============================

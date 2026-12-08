@@ -1,0 +1,120 @@
+--- /tmp/mr_original/node_2d.gd	2026-12-08 10:31:07.628893028 +0000
++++ node_2d.gd	2026-12-08 10:36:26.946575827 +0000
+@@ -2384,6 +2384,7 @@
+ 	_quick_reset_elapsed = 0.0
+ 	_quick_reset_triggered = false
+ 	run_finished = false
++	auto_upgrades.clear()
+ 	resume_battle_on_continue = false
+ 	# Новый забег всегда начинается с чистого древа наследия.
+ 	# Для продолжения активного забега сохранённое древо загрузится из RUN_PATH.
+@@ -2539,6 +2540,7 @@
+ 	for k in active_quests: qser[k] = active_quests[k]
+ 	var data := {"floor":floor_num,"hp":player_hp,"max_hp":player_max_hp,"gold":gold,"max_energy":max_energy,
+ 		"deck":deck,"hand":hand,"discard":discard,"exhaust_pile":exhaust_pile,"starter_deck_seeded":starter_deck_seeded,
++		"auto_upgrades":auto_upgrades,
+ 		"equipment":equipment,"potions":potions,"companions":companions,"relics":relics,
+ 		"difficulty":difficulty,"block":player_block,"quests":qser,"quest_counters":quest_counters,
+ 		"av_quests":available_quests, "strength":player_strength,"flat_dmg":player_flat_dmg,"stone":stone_armor,
+@@ -2615,6 +2617,13 @@
+ 	discard = _load_card_pile(data.get("discard", []))
+ 	exhaust_pile = _load_card_pile(data.get("exhaust_pile", []))
+ 	starter_deck_seeded = bool(data.get("starter_deck_seeded", not (deck + hand + discard + exhaust_pile).is_empty()))
++	auto_upgrades.clear()
++	var saved_auto_upgrades = data.get("auto_upgrades", {})
++	if saved_auto_upgrades is Dictionary:
++		for upgrade_name in saved_auto_upgrades:
++			var upgrade_values = saved_auto_upgrades[upgrade_name]
++			if upgrade_values is Dictionary:
++				auto_upgrades[str(upgrade_name)] = upgrade_values.duplicate(true)
+ 	equipment = {}; var eq = data.get("equipment", {})
+ 	if eq is Dictionary:
+ 		for k in eq:
+@@ -7272,6 +7281,17 @@
+ 	busy = false
+ 	if end_btn: end_btn.disabled = false
+ 	update_ui()
++func _resolve_battle_player_death() -> bool:
++	if player_hp > 0:
++		return false
++	if _try_race_crown_survival():
++		return false
++	if _try_relic_revive():
++		return false
++	busy = false
++	game_over()
++	return true
++
+ func draw_cards(n: int) -> void:
+ 	for i in n:
+ 		if deck.is_empty():
+@@ -7354,7 +7374,8 @@
+ 	var e: Dictionary = enemies[e_idx]
+ 	if int(e["hp"]) <= 0: return
+ 	var was_alive := int(e["hp"]) > 0
+-	var real := dmg
++	# Отрицательный итоговый урон не должен лечить врага или увеличивать его блок.
++	var real := maxi(0, dmg)
+ 	if int(e.get("vuln", 0)) > 0: real = int(ceil(real * 1.5))
+ 	if not ignore_block and int(e.get("block", 0)) > 0:
+ 		var absorbed := mini(int(e["block"]), real)
+@@ -7877,7 +7898,9 @@
+ 	if info.has("blood_pact"): player_flat_dmg += int(info["blood_pact"]); player_hp = maxi(1, player_hp - 1) # КАРТЫ: «Кровавый пакт»
+ 	if bool(info.get("double_dmg", false)): player_double_dmg = true
+ 	if info.has("energy_per_turn"): player_energy_per_turn += int(info["energy_per_turn"])
+-	if info.has("draw"): draw_cards(int(info["draw"]))
++	if info.has("draw"):
++		draw_cards(int(info["draw"]))
++		if _resolve_battle_player_death(): return
+ 	if info.has("discard"):
+ 		await _choose_discard_cards(int(info["discard"]))
+ 	if bool(info.get("free_next", false)): next_card_free = true
+@@ -7973,6 +7996,7 @@
+ 			player_hp += fortify_heal
+ 			quest_counters["heal_total"] = int(quest_counters.get("heal_total", 0)) + fortify_heal
+ 			player_block += value
++	if _resolve_battle_player_death(): return
+ 	play_sfx(sfx_heal)
+ 	_show_dialogue("Зелье использовано: %s · одноразовый предмет" % potion_name, 1.8, Color("bce9c7"))
+ 	refresh_potions()
+@@ -8099,6 +8123,9 @@
+ 			play_sfx(sfx_hurt)
+ 			var abline := str(BOSS_DIALOGUES.get(abname, {}).get("ability_line", ""))
+ 			if abline != "": _show_dialogue(abline, 2.5, Color(1.0, 0.55, 0.55))
++		# Не даём следующей способности босса сработать после смертельного эффекта.
++		if player_hp <= 0:
++			break
+ 	if player_hp <= 0:
+ 		if _try_race_crown_survival():
+ 			pass
+@@ -8178,6 +8205,9 @@
+ 				elif player_block == 0: float_text(player_visual.position + Vector2(-50, -150), "Блок!", Color(0.6, 0.8, 1))
+ 			e["block"] = 0
+ 		enemies[idx] = e
++		# Смерть/срабатывание воскрешения обрабатывается до следующего врага.
++		if player_hp <= 0:
++			break
+ 	if player_hp <= 0:
+ 		var revived := _try_race_crown_survival()
+ 		if not revived: revived = _try_relic_revive()
+@@ -12044,6 +12074,9 @@
+ 	if eff.has("draw"):
+ 		var draw_now := maxi(0, int(eff["draw"]))
+ 		draw_cards(draw_now)
++		if player_hp <= 0:
++			game_over()
++			return
+ 		lines.append("Добрано карт: %d." % draw_now)
+ 	if eff.has("draw_per_turn"):
+ 		var draw_gain := int(eff["draw_per_turn"])
+@@ -13180,6 +13213,10 @@
+ 		if CARD_UPGRADES.has(base):
+ 			for k in CARD_UPGRADES[base]: info2[k] = CARD_UPGRADES[base][k]
+ 			info2["is_up"] = true
++		elif not auto_upgrades.has(cname):
++			# Совместимость со старыми сохранениями: восстанавливаем динамическое
++			# улучшение по той же формуле, если старый сейв не хранил его значения.
++			auto_upgrades[cname] = _generated_card_upgrade_values(info2)
+ 		if auto_upgrades.has(cname):
+ 			for k2 in auto_upgrades[cname]: info2[k2] = auto_upgrades[cname][k2]
+ 			info2["is_up"] = true

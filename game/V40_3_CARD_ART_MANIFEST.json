@@ -1,0 +1,402 @@
+[
+  {
+    "number": 1,
+    "card": "Удар",
+    "file": "runi_basic_strike.png",
+    "asset_key": "runi_basic_strike",
+    "theme": "Базовая атака",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "5 урона"
+  },
+  {
+    "number": 2,
+    "card": "Огненный шар",
+    "file": "runi_fireball_cast.png",
+    "asset_key": "runi_fireball_cast",
+    "theme": "Огненное заклинание",
+    "cost": "2",
+    "rarity": "rare",
+    "original_description": "12 урона"
+  },
+  {
+    "number": 3,
+    "card": "Двойной удар",
+    "file": "runi_double_strike.png",
+    "asset_key": "runi_double_strike",
+    "theme": "Два последовательных удара",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "4 урона дважды"
+  },
+  {
+    "number": 4,
+    "card": "Вихрь клинков",
+    "file": "runi_blade_vortex.png",
+    "asset_key": "runi_blade_vortex",
+    "theme": "Многократная атака",
+    "cost": "2",
+    "rarity": "rare",
+    "original_description": "3 удара по 3"
+  },
+  {
+    "number": 5,
+    "card": "Взрывная волна",
+    "file": "runi_explosive_wave.png",
+    "asset_key": "runi_explosive_wave",
+    "theme": "Массовый взрыв и разрушение блока",
+    "cost": "2",
+    "rarity": "common",
+    "original_description": "6 урона всем, ломает блок"
+  },
+  {
+    "number": 6,
+    "card": "Молния",
+    "file": "runi_lightning_spell.png",
+    "asset_key": "runi_lightning_spell",
+    "theme": "Электрическая атака",
+    "cost": "2",
+    "rarity": "rare",
+    "original_description": "8 урона, ломает блок"
+  },
+  {
+    "number": 7,
+    "card": "Гроза",
+    "file": "runi_thunderstorm.png",
+    "asset_key": "runi_thunderstorm",
+    "theme": "Грозовой разряд",
+    "cost": "2",
+    "rarity": "rare",
+    "original_description": "9 урона, снимает блок"
+  },
+  {
+    "number": 8,
+    "card": "Ледяная игла",
+    "file": "runi_ice_needle.png",
+    "asset_key": "runi_ice_needle",
+    "theme": "Ледяная атака и заморозка",
+    "cost": "1",
+    "rarity": "rare",
+    "original_description": "4 урона; обычная цель пропускает 1 ход, босс ослабляется"
+  },
+  {
+    "number": 9,
+    "card": "Пробивание",
+    "file": "runi_piercing_thrust.png",
+    "asset_key": "runi_piercing_thrust",
+    "theme": "Пробивающий удар",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "5 урона, игнор. блок"
+  },
+  {
+    "number": 10,
+    "card": "Щит",
+    "file": "runi_guard_shield.png",
+    "asset_key": "runi_guard_shield",
+    "theme": "Базовая защита",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "7 блока"
+  },
+  {
+    "number": 11,
+    "card": "Большой щит",
+    "file": "runi_tower_shield.png",
+    "asset_key": "runi_tower_shield",
+    "theme": "Усиленная защита",
+    "cost": "2",
+    "rarity": "rare",
+    "original_description": "14 блока"
+  },
+  {
+    "number": 12,
+    "card": "Каменная кожа",
+    "file": "runi_stone_skin.png",
+    "asset_key": "runi_stone_skin",
+    "theme": "Постоянная каменная броня",
+    "cost": "1",
+    "rarity": "rare",
+    "original_description": "+4 блока/ход"
+  },
+  {
+    "number": 13,
+    "card": "Второе дыхание",
+    "file": "runi_second_breath.png",
+    "asset_key": "runi_second_breath",
+    "theme": "Лечение и блок",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "+8 HP и +4 блока"
+  },
+  {
+    "number": 14,
+    "card": "Зелье",
+    "file": "runi_health_potion.png",
+    "asset_key": "runi_health_potion",
+    "theme": "Восстановление здоровья",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "+6 здоровья"
+  },
+  {
+    "number": 15,
+    "card": "Кража жизни",
+    "file": "runi_life_drain.png",
+    "asset_key": "runi_life_drain",
+    "theme": "Урон и вампиризм",
+    "cost": "2",
+    "rarity": "rare",
+    "original_description": "6 урона и +4 HP"
+  },
+  {
+    "number": 16,
+    "card": "Ядовитый клинок",
+    "file": "runi_venom_blade.png",
+    "asset_key": "runi_venom_blade",
+    "theme": "Клинок с ядом",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "3 урона и 3 яда"
+  },
+  {
+    "number": 17,
+    "card": "Кровавый договор",
+    "file": "runi_blood_oath.png",
+    "asset_key": "runi_blood_oath",
+    "theme": "Обмен здоровья на энергию",
+    "cost": "0",
+    "rarity": "rare",
+    "original_description": "+1 энергии, −3 HP"
+  },
+  {
+    "number": 18,
+    "card": "Тренировка",
+    "file": "runi_strength_training.png",
+    "asset_key": "runi_strength_training",
+    "theme": "Усиление силы",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "+2 силы"
+  },
+  {
+    "number": 19,
+    "card": "Ослабление",
+    "file": "runi_weaken_mark.png",
+    "asset_key": "runi_weaken_mark",
+    "theme": "Уязвимость противника",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "+50% урона врагу (3 х.)"
+  },
+  {
+    "number": 20,
+    "card": "Ярость",
+    "file": "runi_rage_surge.png",
+    "asset_key": "runi_rage_surge",
+    "theme": "Всплеск энергии",
+    "cost": "0",
+    "rarity": "common",
+    "original_description": "+1 энергии"
+  },
+  {
+    "number": 21,
+    "card": "Пинок",
+    "file": "runi_kick_strike.png",
+    "asset_key": "runi_kick_strike",
+    "theme": "Ближний удар ногой",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "6 урона."
+  },
+  {
+    "number": 22,
+    "card": "Порез",
+    "file": "runi_bleeding_slash.png",
+    "asset_key": "runi_bleeding_slash",
+    "theme": "Ранение и кровотечение",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "4 урона и 2 кровотечения."
+  },
+  {
+    "number": 23,
+    "card": "Тычок",
+    "file": "runi_quick_jab.png",
+    "asset_key": "runi_quick_jab",
+    "theme": "Быстрый укол и добор",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "5 урона. Добор 1."
+  },
+  {
+    "number": 24,
+    "card": "Серия",
+    "file": "runi_combo_series.png",
+    "asset_key": "runi_combo_series",
+    "theme": "Комбо из нескольких ударов",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "3 урона дважды."
+  },
+  {
+    "number": 25,
+    "card": "Удар щитом",
+    "file": "runi_shield_bash.png",
+    "asset_key": "runi_shield_bash",
+    "theme": "Защитный удар",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "5 урона и 3 блока."
+  },
+  {
+    "number": 26,
+    "card": "Дробящий",
+    "file": "runi_crushing_blow.png",
+    "asset_key": "runi_crushing_blow",
+    "theme": "Тяжёлый сокрушительный удар",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "6 урона и 1 уязв."
+  },
+  {
+    "number": 27,
+    "card": "Гвоздь",
+    "file": "runi_nail_dart.png",
+    "asset_key": "runi_nail_dart",
+    "theme": "Быстрый метательный снаряд",
+    "cost": "0",
+    "rarity": "common",
+    "original_description": "2 урона. Добор 1."
+  },
+  {
+    "number": 28,
+    "card": "Клинок ветра",
+    "file": "runi_wind_blade.png",
+    "asset_key": "runi_wind_blade",
+    "theme": "Воздушный клинок",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "4 урона дважды."
+  },
+  {
+    "number": 29,
+    "card": "Удар в спину",
+    "file": "runi_backstab.png",
+    "asset_key": "runi_backstab",
+    "theme": "Скрытая атака со спины",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "8 урона."
+  },
+  {
+    "number": 30,
+    "card": "Рывок",
+    "file": "runi_dash_attack.png",
+    "asset_key": "runi_dash_attack",
+    "theme": "Стремительная атака",
+    "cost": "1",
+    "rarity": "common",
+    "original_description": "5 урона. Добор 1."
+  },
+  {
+    "number": 31,
+    "card": "Отсечение",
+    "file": "runi_severing_strike.png",
+    "asset_key": "runi_severing_strike",
+    "theme": "Мощный рубящий удар",
+    "cost": "2",
+    "rarity": "common",
+    "original_description": "12 урона."
+  },
+  {
+    "number": 32,
+    "card": "Смертельный удар",
+    "file": "runi_deadly_blow.png",
+    "asset_key": "runi_deadly_blow",
+    "theme": "Тяжёлая завершающая атака",
+    "cost": "2",
+    "rarity": "rare",
+    "original_description": "15 урона."
+  },
+  {
+    "number": 33,
+    "card": "Рассечение",
+    "file": "runi_cleave.png",
+    "asset_key": "runi_cleave",
+    "theme": "Размашистый разрез",
+    "cost": "2",
+    "rarity": "rare",
+    "original_description": "6 урона дважды."
+  },
+  {
+    "number": 34,
+    "card": "Танец клинков",
+    "file": "runi_blade_dance.png",
+    "asset_key": "runi_blade_dance",
+    "theme": "Три стремительных удара",
+    "cost": "2",
+    "rarity": "rare",
+    "original_description": "4 урона трижды."
+  },
+  {
+    "number": 35,
+    "card": "Ядовитый укус",
+    "file": "runi_venom_bite.png",
+    "asset_key": "runi_venom_bite",
+    "theme": "Ядовитая атака с образом змея",
+    "cost": "1",
+    "rarity": "rare",
+    "original_description": "3 урона и 5 яда."
+  },
+  {
+    "number": 36,
+    "card": "Огненный вихрь",
+    "file": "runi_fire_whirl.png",
+    "asset_key": "runi_fire_whirl",
+    "theme": "Огненная спираль",
+    "cost": "2",
+    "rarity": "rare",
+    "original_description": "6 урона и 2 поджога."
+  },
+  {
+    "number": 37,
+    "card": "Кровавый ритуал",
+    "file": "runi_blood_ritual.png",
+    "asset_key": "runi_blood_ritual",
+    "theme": "Ритуал с потерей здоровья",
+    "cost": "0",
+    "rarity": "rare",
+    "original_description": "8 урона. −3 HP."
+  },
+  {
+    "number": 38,
+    "card": "Разлом",
+    "file": "runi_spatial_rift.png",
+    "asset_key": "runi_spatial_rift",
+    "theme": "Пространственный портал",
+    "cost": "2",
+    "rarity": "rare",
+    "original_description": "8 урона, игнор. блок."
+  },
+  {
+    "number": 39,
+    "card": "Удар грома",
+    "file": "runi_thunder_strike.png",
+    "asset_key": "runi_thunder_strike",
+    "theme": "Оглушающий громовой удар",
+    "cost": "2",
+    "rarity": "rare",
+    "original_description": "10 урона, 15% оглушить."
+  },
+  {
+    "number": 40,
+    "card": "Адское пламя",
+    "file": "runi_hellfire.png",
+    "asset_key": "runi_hellfire",
+    "theme": "Сильная атака огнём",
+    "cost": "3",
+    "rarity": "epic",
+    "original_description": "25 урона и 3 поджога."
+  }
+]

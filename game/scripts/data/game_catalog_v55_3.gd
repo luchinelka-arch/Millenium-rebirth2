@@ -1,0 +1,1875 @@
+extends RefCounted
+
+## Unified V55.3 content and asset catalogue.
+## All values originate from the V55.3 monolith; only legacy architecture compatibility constants are appended.
+
+const EquipmentIconLibrary = preload("res://assets/equipment/equipment_icons.gd")
+
+const RaceIconLibrary = preload("res://assets/races/race_icons.gd")
+
+const RaceHeritageRegistry = preload("res://assets/races/race_heritage_v43.gd")
+
+const RaceChooserPresenterScript = preload("res://scripts/ui/race_chooser_presenter.gd")
+
+const RelicIconLibrary = preload("res://assets/relics/relic_icons.gd")
+
+const PotionArt = preload("res://potion_art_library.gd")
+
+const BATTLE_ARENA_ART = preload("res://assets/scene_art/battle_arena.png")
+
+const EVENT_RUINS_ART = preload("res://assets/scene_art/event_ruins_violet.png")
+
+const EVENT_BANNER_PORTRAIT_ART = preload("res://assets/scene_art/event_banner_portrait.png")
+
+const CAMPFIRE_REFUGE_ART = preload("res://assets/scene_art/campfire_refuge.png")
+
+const SHOP_BACKGROUND_ART = preload("res://assets/scene_art/shopkeeper_market.png")
+
+const TITLE_BACKGROUND_ART = preload("res://assets/scene_art/title_millenium_rebirth.png")
+
+const TITLE_LOGO_GLOW_SOFT_ART: Texture2D = preload("res://assets/scene_art/title_logo_glow_soft.png")
+
+const TITLE_LOGO_GLOW_CORE_ART: Texture2D = preload("res://assets/scene_art/title_logo_glow_core.png")
+
+const CUSTOM_COIN_ART: Texture2D = preload("res://assets/ui/custom/coin_asset_sheet.png")
+
+const CUSTOM_HP_ART: Texture2D = preload("res://assets/ui/custom/hp_heart_ui.png")
+
+const HUD_HEART_ART: Texture2D = preload("res://assets/ui/custom/hp_heart_ui.png")
+
+const HUD_SHIELD_ART: Texture2D = preload("res://assets/ui/custom/hud_shield.png")
+
+const HUD_SWORD_ART: Texture2D = preload("res://assets/ui/custom/hud_sword.png")
+
+const CUSTOM_ENERGY_ART: Texture2D = preload("res://assets/ui/map_v40_19/ui_energy_crystal.png")
+
+const MAP_SETTINGS_GEAR_ART: Texture2D = preload("res://assets/ui/map_v40_19/ui_settings_gear.png")
+
+const MAP_RARITY_ICON_ART := {
+	"common": preload("res://assets/ui/map_v40_19/rarity_common.png"),
+	"rare": preload("res://assets/ui/map_v40_19/rarity_rare.png"),
+	"epic": preload("res://assets/ui/map_v40_19/rarity_epic.png"),
+	"legendary": preload("res://assets/ui/map_v40_19/rarity_legendary.png")
+}
+
+const CUSTOM_TALENT_TREE_ART: Texture2D = preload("res://assets/ui/custom/talent_tree.png")
+
+const TALENT_TREE_CORNER_TL: Texture2D = preload("res://assets/ui/race_arcane/corner_ornament.png")
+
+const TALENT_TREE_CORNER_TR: Texture2D = preload("res://assets/ui/race_arcane/corner_ornament_tr.png")
+
+const TALENT_TREE_CORNER_BL: Texture2D = preload("res://assets/ui/race_arcane/corner_ornament_bl.png")
+
+const TALENT_TREE_CORNER_BR: Texture2D = preload("res://assets/ui/race_arcane/corner_ornament_br.png")
+
+const TALENT_TREE_ORNATE_DIVIDER: Texture2D = preload("res://assets/ui/race_arcane/ornate_divider.png")
+
+const TALENT_TREE_MINI_DIVIDER: Texture2D = preload("res://assets/ui/race_arcane/mini_rune_divider.png")
+
+const TALENT_TREE_PORTRAIT_VIGNETTE: Texture2D = preload("res://assets/ui/race_arcane/portrait_vignette_v2.png")
+
+const TALENT_TREE_DETAIL_SURFACE: Texture2D = preload("res://assets/ui/race_arcane/velvet_detail_surface_v6.png")
+
+const TALENT_TREE_BACKDROP_ART: Texture2D = preload("res://assets/ui/runi_v55/race_castle_background.png")
+
+const CUSTOM_CHEST_ART: Texture2D = preload("res://assets/ui/custom/treasure_chest.png")
+
+const CUSTOM_CHEST_BACKGROUND_ART: Texture2D = preload("res://assets/ui/custom/chest_background.png")
+
+const CUSTOM_UPGRADE_BUTTON_ART: Texture2D = preload("res://assets/ui/custom/button_upgrade.png")
+
+const CUSTOM_REMOVE_BUTTON_ART: Texture2D = preload("res://assets/ui/custom/button_remove.png")
+
+const RACE_CHOICE_FRAME_ART = preload("res://assets/races/race_choice_frame.png")
+
+const AUDIO_NEED_MORE_GOLD_PATH := "res://assets/audio/need_more_gold.mp3"
+
+const AUDIO_FEDOR_READY_PATH := "res://assets/audio/fedor_ready_work.mp3"
+
+const AUDIO_FEDOR_AGAIN_PATH := "res://assets/audio/fedor_again_work.mp3"
+
+const AUDIO_ENDING_THEME_PATH := "res://assets/audio/ending_theme.mp3"
+
+const PROLOGUE_MANGA_PAGES := [
+	"res://assets/story_comics/prologue/page_01.png",
+	"res://assets/story_comics/prologue/page_02.png",
+	"res://assets/story_comics/prologue/page_03.png",
+	"res://assets/story_comics/prologue/page_04.png",
+	"res://assets/story_comics/prologue/page_05.png",
+]
+
+const ENDING_MANGA_PAGES := {
+	"good": [
+		"res://assets/story_comics/endings/good/page_01.png",
+		"res://assets/story_comics/endings/good/page_02.png",
+		"res://assets/story_comics/endings/good/page_03.png",
+		"res://assets/story_comics/endings/good/page_04.png",
+		"res://assets/story_comics/endings/good/page_05.png",
+	],
+	"neutral": [
+		"res://assets/story_comics/endings/neutral/page_01.png",
+		"res://assets/story_comics/endings/neutral/page_02.png",
+		"res://assets/story_comics/endings/neutral/page_03.png",
+		"res://assets/story_comics/endings/neutral/page_04.png",
+		"res://assets/story_comics/endings/neutral/page_05.png",
+	],
+	"bad": [
+		"res://assets/story_comics/endings/bad/page_01.png",
+		"res://assets/story_comics/endings/bad/page_02.png",
+		"res://assets/story_comics/endings/bad/page_03.png",
+		"res://assets/story_comics/endings/bad/page_04.png",
+		"res://assets/story_comics/endings/bad/page_05.png",
+	],
+	"true": [
+		"res://assets/story_comics/endings/true/page_01.png",
+		"res://assets/story_comics/endings/true/page_02.png",
+		"res://assets/story_comics/endings/true/page_03.png",
+		"res://assets/story_comics/endings/true/page_04.png",
+		"res://assets/story_comics/endings/true/page_05.png",
+	],
+	"dark": [
+		"res://assets/story_comics/endings/dark/page_01.png",
+		"res://assets/story_comics/endings/dark/page_02.png",
+		"res://assets/story_comics/endings/dark/page_03.png",
+		"res://assets/story_comics/endings/dark/page_04.png",
+		"res://assets/story_comics/endings/dark/page_05.png",
+	],
+}
+
+const ENDING_MANGA_TITLES := {
+	"good": "СВЕТ ВО ТЬМЕ",
+	"neutral": "ТЕНЬ НА ГРАНИ",
+	"bad": "ПАДЕНИЕ ЗАМКА",
+	"true": "ИСТИННОЕ СИЯНИЕ ЯНДЕКСА",
+	"dark": "ПУЧИНА ТЬМЫ",
+}
+
+const POTION_ICON_TEXTURES := {
+	"poison": preload("res://assets/potions/potion_poison.png"),
+	"bolt": preload("res://assets/potions/potion_energy.png"),
+	"heart": preload("res://assets/potions/potion_healing.png"),
+	"rage": preload("res://assets/potions/potion_strength.png"),
+	"weak": preload("res://assets/potions/potion_smoke.png"),
+	"shield": preload("res://assets/potions/potion_shield.png"),
+	"shield2": preload("res://assets/potions/potion_shield2.png"),
+	"dagger": preload("res://assets/potions/potion_dagger.png"),
+	"flame": preload("res://assets/potions/potion_fire.png"),
+	"sword": preload("res://assets/potions/potion_sword.png"),
+	"ice": preload("res://assets/potions/potion_ice.png"),
+	"pierce": preload("res://assets/potions/potion_pierce.png"),
+}
+
+const BATTLE_POTION_BAG_ART: Texture2D = preload("res://assets/ui/status_effects/alchemist_satchel_icon.png")
+
+const BATTLE_HUD_FRAME_V512: Texture2D = preload("res://assets/ui/custom/battle_hud_frame_v512.png")
+
+const NAV_ICON_ART := {
+    "journal": preload("res://assets/ui/nav_icons/journal.png"),
+    "talents": preload("res://assets/ui/nav_icons/talents.png"),
+    "inventory": preload("res://assets/ui/nav_icons/inventory.png"),
+    "relics": preload("res://assets/ui/nav_icons/relics.png"),
+    "deck": preload("res://assets/ui/nav_icons/deck.png"),
+    "potions": preload("res://assets/ui/nav_icons/potions.png"),
+    "companions": preload("res://assets/ui/nav_icons/companions.png"),
+    "bestiary": preload("res://assets/ui/nav_icons/bestiary.png"),
+    "achievements": preload("res://assets/ui/achievements/achievement_01.png")
+}
+
+const STATUS_EFFECT_ICON_TEXTURES := {
+	"poison": preload("res://assets/ui/status_effects/poison.png"),
+	"burn": preload("res://assets/ui/status_effects/burn.png"),
+	"bleed": preload("res://assets/ui/status_effects/bleed.png"),
+	"weakness": preload("res://assets/ui/status_effects/weakness.png"),
+	"vulnerability": preload("res://assets/ui/status_effects/vulnerability.png"),
+	"frozen": preload("res://assets/ui/status_effects/frozen.png"),
+	"freeze_resistance": preload("res://assets/ui/status_effects/freeze_resistance.png"),
+	"boss_frost_weakening": preload("res://assets/ui/status_effects/boss_frost_weakening.png"),
+	"block": preload("res://assets/ui/status_effects/block.png"),
+	"next_turn_block": preload("res://assets/ui/status_effects/next_turn_block.png"),
+	"battle_strength": preload("res://assets/ui/status_effects/battle_strength.png"),
+	"regeneration": preload("res://assets/ui/status_effects/regeneration.png"),
+	"thorns": preload("res://assets/ui/status_effects/thorns.png"),
+	"abyss_mutation": preload("res://assets/ui/status_effects/abyss_mutation.png"),
+	"elite_ambush": preload("res://assets/ui/status_effects/elite_ambush.png"),
+	"elite_bastion": preload("res://assets/ui/status_effects/elite_bastion.png"),
+	"elite_corruption": preload("res://assets/ui/status_effects/elite_corruption.png"),
+	"elite_spores": preload("res://assets/ui/status_effects/elite_spores.png"),
+}
+
+const MUSIC_SETTINGS_PATH := "user://music_preferences.cfg"
+
+const DISPLAY_RESOLUTIONS := [
+    {"label":"1280 × 720 · HD", "size":Vector2i(1280, 720)},
+    {"label":"1600 × 900", "size":Vector2i(1600, 900)},
+    {"label":"1920 × 1080 · Full HD", "size":Vector2i(1920, 1080)},
+    {"label":"2560 × 1440 · QHD", "size":Vector2i(2560, 1440)}
+]
+
+const RADIO_TRACKS := [
+	{"name":"Спокойный джингл", "path":"res://assets/music/calm_jingle.mp3"},
+	{"name":"Обычная музыка", "path":"res://assets/music/ambient.mp3"},
+	{"name":"Костёр и магазин", "path":"res://assets/music/campfire_shop.mp3"},
+	{"name":"Ещё эпичнее", "path":"res://assets/music/epic.mp3"},
+	{"name":"Файт", "path":"res://assets/music/fight.mp3"}
+]
+
+const CAMP_ACTION_ICONS := {
+	"rest": preload("res://assets/ui/camp/rest.png"),
+	"meditate": preload("res://assets/ui/camp/meditate.png"),
+	"forge": preload("res://assets/ui/camp/forge.png"),
+	"cleanse": preload("res://assets/ui/camp/cleanse.png")
+}
+
+const UI_PANEL_FRAME_ART = preload("res://assets/ui/panels/gothic_frame.png")
+
+const ITEM_FRAME_COMMON: Texture2D = preload("res://assets/ui/item_frames/common.png")
+
+const ITEM_FRAME_RARE: Texture2D = preload("res://assets/ui/item_frames/rare.png")
+
+const ITEM_FRAME_EPIC: Texture2D = preload("res://assets/ui/item_frames/epic.png")
+
+const ITEM_FRAME_LEGENDARY: Texture2D = preload("res://assets/ui/item_frames/legendary.png")
+
+const ITEM_ARCHIVE_FRAME_COMMON: Texture2D = preload("res://assets/ui/item_frames/archive_common.png")
+
+const ITEM_ARCHIVE_FRAME_RARE: Texture2D = preload("res://assets/ui/item_frames/archive_rare.png")
+
+const ITEM_ARCHIVE_FRAME_EPIC: Texture2D = preload("res://assets/ui/item_frames/archive_epic.png")
+
+const ITEM_ARCHIVE_FRAME_LEGENDARY: Texture2D = preload("res://assets/ui/item_frames/archive_legendary.png")
+
+const UI_BUTTON_FRAME_ART = preload("res://assets/ui/buttons/dark_fantasy_button.png")
+
+const SHOPKEEPER_ART = preload("res://assets/scene_art/shopkeeper_interior.png")
+
+const POTIONS_BACKGROUND_ART = preload("res://assets/scene_art/potions_scene_backdrop.png")
+
+const POTIONS_PANEL_FRAME_ART: Texture2D = preload("res://assets/ui/custom/potions_panel_bg.png")
+
+const V38_MAP_BACKGROUND_ART: Texture2D = preload("res://assets/ui/map_v38/parchment_map_background.png")
+
+const V40_7_VERTICAL_MAP_BACKGROUND_ART: Texture2D = preload("res://assets/ui/map_v40_19/map_background_gothic_parchment.png")
+
+const V40_19_MAP_SIDEBAR_ART: Texture2D = preload("res://assets/ui/map_v40_19/map_sidebar_velvet.png")
+
+const V40_19_MAP_NODE_AURA_ART: Texture2D = preload("res://assets/ui/map_v40_19/node_available_aura.png")
+
+const V40_19_MAP_STORY_ART: Texture2D = preload("res://assets/ui/map_v40_19/room_story.png")
+
+const V40_19_MAP_PORTAL_ART: Texture2D = preload("res://assets/ui/map_v40_19/room_portal.png")
+
+const V40_21_MAP_NODE_MEDALLION_ART: Texture2D = preload("res://assets/ui/map_v40_21/map_node_medallion.png")
+
+const V40_6_RUNI_MAP_HERO_ART: Texture2D = preload("res://Runi_hero.png")
+
+const V38_POTION_SHELF_ART: Texture2D = preload("res://assets/ui/potions_v38/gothic_potion_shelf.png")
+
+const V38_MAP_NODE_ART := {
+    # Room icons use the nine sprites from the user's labeled pixel-art sheet.
+    "battle": preload("res://assets/ui/map_v40_19/room_battle.png"),
+    "elite": preload("res://assets/ui/map_v40_19/room_elite.png"),
+    "chest": preload("res://assets/ui/map_v40_19/room_treasure.png"),
+    "fire": preload("res://assets/ui/map_v40_19/room_campfire.png"),
+    "shop": preload("res://assets/ui/map_v40_19/room_shop.png"),
+    "event": preload("res://assets/ui/map_v40_19/room_event.png"),
+    "boss": preload("res://assets/ui/map_v40_19/room_boss.png"),
+    "start": preload("res://assets/ui/map_v40_19/room_portal.png"),
+    "battle_hover": preload("res://assets/ui/map_v40_19/room_battle.png"),
+    "battle_disabled": preload("res://assets/ui/map_v40_19/room_battle.png"),
+    "cleared": preload("res://assets/ui/map_v38/node_cleared.png")
+}
+
+const SETTINGS_CLOSE_MEDALLION_ART: Texture2D = preload("res://assets/ui/settings_archive/buttons/button_close_medallion_clean.png")
+
+const V38_PATH_CLEARED_BADGE: Texture2D = preload("res://assets/ui/map_v38/path_cleared_badge.png")
+
+const V38_MAP_ROUTE_PAINTER_SCRIPT: Script = preload("res://scripts/v38_map_route_painter.gd")
+
+const BIOME_BATTLE_ART_PATHS := [
+	"res://assets/scene_art/biomes/00_catacombs.png",
+	"res://assets/scene_art/biomes/01_fungal_grottos.png",
+	"res://assets/scene_art/biomes/02_ice_caves.png",
+	"res://assets/scene_art/biomes/03_abyss_forge.png",
+	"res://assets/scene_art/biomes/04_crystal_mines.png",
+	"res://assets/scene_art/biomes/05_cursed_swamp.png",
+	"res://assets/scene_art/biomes/06_sky_fortress.png",
+	"res://assets/scene_art/biomes/07_divine_sanctuary.png",
+	"res://assets/scene_art/biomes/08_time_rift.png",
+	"res://assets/scene_art/biomes/09_abyss_throne.png",
+]
+# RUNI 2.0 — V37 баланс маршрута, героя и карточной энергии
+# =============================== КАРТЫ ===============================
+
+const CARDS := {
+"Удар":{"cost":1,"desc":"5 урона","dmg":5,"rarity":"common","color":Color("d84438"),"icon":"sword"},
+"Теневой клинок":{"cost":1,"desc":"7 урона","dmg":7,"rarity":"common","color":Color("9a5adf"),"icon":"dagger"},
+"Огненный шар":{"cost":2,"desc":"12 урона","dmg":12,"rarity":"rare","color":Color("ff8c3a"),"icon":"flame"},
+"Двойной удар":{"cost":1,"desc":"4 урона дважды","dmg":4,"hits":2,"rarity":"common","color":Color("e0705a"),"icon":"double"},
+"Вихрь клинков":{"cost":2,"desc":"3 удара по 3","dmg":3,"hits":3,"rarity":"rare","color":Color("c85adf"),"icon":"vortex"},
+"Метеор":{"cost":3,"desc":"20 урона","dmg":20,"rarity":"epic","color":Color("ff5a2a"),"icon":"meteor"},
+"Молния":{"cost":2,"desc":"8 урона, ломает блок","dmg":8,"breaks_block":true,"rarity":"rare","color":Color("f2e14a"),"icon":"bolt"},
+"Гроза":{"cost":2,"desc":"9 урона, снимает блок","dmg":9,"breaks_block":true,"rarity":"rare","color":Color("ffd84a"),"icon":"bolt"},
+"Ледяная игла":{"cost":1,"desc":"4 урона; обычная цель пропускает 1 ход, босс ослабляется","dmg":4,"freeze":true,"rarity":"rare","color":Color("6fd8ff"),"icon":"ice"},
+"Пробивание":{"cost":1,"desc":"5 урона, игнор. блок","dmg":5,"pierce":true,"rarity":"common","color":Color("c8a850"),"icon":"pierce"},
+"Щит":{"cost":1,"desc":"7 блока","block":7,"rarity":"common","color":Color("5aa8d8"),"icon":"shield"},
+"Большой щит":{"cost":2,"desc":"14 блока","block":14,"rarity":"rare","color":Color("3f7fb8"),"icon":"shield2"},
+"Каменная кожа":{"cost":1,"desc":"+4 блока/ход","stone":4,"rarity":"rare","color":Color("9a9aa8"),"icon":"shield2"},
+"Второе дыхание":{"cost":1,"desc":"+8 HP и +4 блока","heal":8,"block":4,"rarity":"common","color":Color("3fbf7f"),"icon":"heart"},
+"Зелье":{"cost":1,"desc":"+6 здоровья","heal":6,"rarity":"common","color":Color("5ec27a"),"icon":"potion"},
+"Кража жизни":{"cost":2,"desc":"6 урона и +4 HP","dmg":6,"heal":4,"rarity":"rare","color":Color("c24a8a"),"icon":"heart"},
+"Ядовитый клинок":{"cost":1,"desc":"3 урона и 3 яда","dmg":3,"poison":3,"rarity":"common","color":Color("7ac74f"),"icon":"poison"},
+"Кровавый договор":{"cost":0,"desc":"+1 энергии, −3 HP","energy_gain":1,"self_damage":3,"rarity":"rare","color":Color("c22a4a"),"icon":"poison"},
+"Тренировка":{"cost":1,"desc":"+2 силы","strength":2,"rarity":"common","color":Color("e8a03a"),"icon":"rage"},
+"Ослабление":{"cost":1,"desc":"+50% урона врагу (3 х.)","vuln":3,"rarity":"common","color":Color("b8b83a"),"icon":"weak"},
+"Ярость":{"cost":0,"desc":"+1 энергии","energy_gain":1,"exhaust":true,"rarity":"common","color":Color("e8483f"),"icon":"rage"},
+"Проклятие":{"cost":0,"desc":"Нельзя разыграть","curse":true,"rarity":"common","color":Color("4a0a1a"),"icon":"poison"},
+"Тяжкое проклятие":{"cost":0,"desc":"Нельзя. −1 HP при доборе","curse":true,"draw_damage":1,"rarity":"common","color":Color("2a0410"),"icon":"poison"},
+"Быстрый удар":{"cost":0,"desc":"3 урона. Добор 1.","dmg":3,"draw":1,"rarity":"common","color":Color("b04030"),"icon":"sword"},
+"Пинок":{"cost":1,"desc":"6 урона.","dmg":6,"rarity":"common","color":Color("b04030"),"icon":"sword"},
+"Порез":{"cost":1,"desc":"4 урона и 2 кровотечения.","dmg":4,"bleed":2,"rarity":"common","color":Color("b04030"),"icon":"dagger"},
+"Тычок":{"cost":1,"desc":"5 урона. Добор 1.","dmg":5,"draw":1,"rarity":"common","color":Color("b04030"),"icon":"dagger"},
+"Серия":{"cost":1,"desc":"3 урона дважды.","dmg":3,"hits":2,"rarity":"common","color":Color("b04030"),"icon":"double"},
+"Копьё":{"cost":1,"desc":"7 урона.","dmg":7,"rarity":"common","color":Color("b04030"),"icon":"pierce"},
+"Топор":{"cost":2,"desc":"10 урона.","dmg":10,"rarity":"common","color":Color("b04030"),"icon":"sword"},
+"Стрела":{"cost":1,"desc":"5 урона, игнор. блок.","dmg":5,"pierce":true,"rarity":"common","color":Color("b04030"),"icon":"pierce"},
+"Удар щитом":{"cost":1,"desc":"5 урона и 3 блока.","dmg":5,"block":3,"rarity":"common","color":Color("b04030"),"icon":"shield"},
+"Дробящий":{"cost":1,"desc":"6 урона и 1 уязв.","dmg":6,"vuln":1,"rarity":"common","color":Color("b04030"),"icon":"weak"},
+"Гвоздь":{"cost":0,"desc":"2 урона. Добор 1.","dmg":2,"draw":1,"rarity":"common","color":Color("b04030"),"icon":"dagger"},
+"Клинок ветра":{"cost":1,"desc":"4 урона дважды.","dmg":4,"hits":2,"rarity":"common","color":Color("b04030"),"icon":"double"},
+"Удар в спину":{"cost":1,"desc":"8 урона.","dmg":8,"rarity":"common","color":Color("b04030"),"icon":"dagger"},
+"Рывок":{"cost":1,"desc":"5 урона. Добор 1.","dmg":5,"draw":1,"rarity":"common","color":Color("b04030"),"icon":"sword"},
+"Отсечение":{"cost":2,"desc":"12 урона.","dmg":12,"rarity":"common","color":Color("b04030"),"icon":"sword"},
+"Смертельный удар":{"cost":2,"desc":"15 урона.","dmg":15,"rarity":"rare","color":Color("5aa8ff"),"icon":"sword"},
+"Рассечение":{"cost":2,"desc":"6 урона дважды.","dmg":6,"hits":2,"rarity":"rare","color":Color("5aa8ff"),"icon":"double"},
+"Казнь":{"cost":3,"desc":"20 урона, добив. HP<20%.","dmg":20,"execute":0.2,"rarity":"rare","color":Color("5aa8ff"),"icon":"sword"},
+"Танец клинков":{"cost":2,"desc":"4 урона трижды.","dmg":4,"hits":3,"rarity":"rare","color":Color("5aa8ff"),"icon":"vortex"},
+"Ядовитый укус":{"cost":1,"desc":"3 урона и 5 яда.","dmg":3,"poison":5,"rarity":"rare","color":Color("5aa8ff"),"icon":"poison"},
+"Огненный вихрь":{"cost":2,"desc":"6 урона и 2 поджога.","dmg":6,"burn":2,"rarity":"rare","color":Color("5aa8ff"),"icon":"flame"},
+"Ледяной шип":{"cost":1,"desc":"5 урона, 25% шанс заморозить обычную цель на 1 ход; боссу ослабляет атаку","dmg":5,"stun":0.25,"rarity":"rare","color":Color("5aa8ff"),"icon":"ice"},
+"Кровавый ритуал":{"cost":0,"desc":"8 урона. −3 HP.","dmg":8,"self_damage":3,"rarity":"rare","color":Color("5aa8ff"),"icon":"heart"},
+"Разлом":{"cost":2,"desc":"8 урона, игнор. блок.","dmg":8,"pierce":true,"rarity":"rare","color":Color("5aa8ff"),"icon":"pierce"},
+"Удар грома":{"cost":2,"desc":"10 урона, 15% оглушить.","dmg":10,"stun":0.15,"rarity":"rare","color":Color("5aa8ff"),"icon":"bolt"},
+"Адское пламя":{"cost":3,"desc":"25 урона и 3 поджога.","dmg":25,"burn":3,"rarity":"epic","color":Color("c45adf"),"icon":"flame"},
+"Удар судьбы":{"cost":2,"desc":"18 урона. Крит 50%.","dmg":18,"crit":0.5,"rarity":"epic","color":Color("c45adf"),"icon":"sword"},
+"Смерч":{"cost":3,"desc":"5 урона четырежды.","dmg":5,"hits":4,"rarity":"epic","color":Color("c45adf"),"icon":"vortex"},
+"Коса смерти":{"cost":3,"desc":"20 урона, +5 HP<50%.","dmg":20,"scaling":5,"rarity":"epic","color":Color("c45adf"),"icon":"dagger"},
+"Молния богов":{"cost":3,"desc":"15 урона, игнор. блок.","dmg":15,"pierce":true,"rarity":"epic","color":Color("c45adf"),"icon":"bolt"},
+"Разрушение":{"cost":3,"desc":"25 урона, −3 урона врага.","dmg":25,"weaken_dmg":3,"rarity":"epic","color":Color("c45adf"),"icon":"sword"},
+"Удар вампира":{"cost":2,"desc":"10 урона и +5 HP.","dmg":10,"heal":5,"rarity":"epic","color":Color("c45adf"),"icon":"heart"},
+"Сокрушение":{"cost":4,"desc":"30 урона.","dmg":30,"rarity":"epic","color":Color("c45adf"),"icon":"sword"},
+"Армагеддон":{"cost":5,"desc":"40 урона всем.","dmg":40,"multi":true,"rarity":"legendary","color":Color("ffa030"),"icon":"meteor"},
+"Удар богов":{"cost":4,"desc":"30 урона. Крит 100%.","dmg":30,"crit":1.0,"rarity":"legendary","color":Color("ffa030"),"icon":"sword"},
+"Клинок судьбы":{"cost":4,"desc":"20 урона, добив. HP<25%.","dmg":20,"execute":0.25,"rarity":"legendary","color":Color("ffa030"),"icon":"dagger"},
+"Взрыв сверхновой":{"cost":4,"desc":"15 урона дважды, игнор. блок.","dmg":15,"hits":2,"pierce":true,"rarity":"legendary","color":Color("ffa030"),"icon":"flame"},
+"Ярость дракона":{"cost":3,"desc":"15 урона, +15 при HP<50%.","dmg":15,"scaling":15,"rarity":"legendary","color":Color("ffa030"),"icon":"flame"},
+"Уклонение":{"cost":1,"desc":"5 блока. Добор 1.","block":5,"draw":1,"rarity":"common","color":Color("5aa8d8"),"icon":"shield"},
+"Стойка":{"cost":1,"desc":"8 блока.","block":8,"rarity":"common","color":Color("5aa8d8"),"icon":"shield"},
+"Парирование":{"cost":1,"desc":"6 блока. −3 урона врага.","block":6,"weaken_dmg":3,"rarity":"common","color":Color("5aa8d8"),"icon":"shield"},
+"Укрепление":{"cost":2,"desc":"10 блока.","block":10,"rarity":"common","color":Color("5aa8d8"),"icon":"shield2"},
+"Разведка":{"cost":1,"desc":"Добор 2.","draw":2,"rarity":"common","color":Color("5aa8d8"),"icon":"sword"},
+"Концентрация":{"cost":0,"desc":"+1 энергии.","energy_gain":1,"exhaust":true,"rarity":"common","color":Color("5aa8d8"),"icon":"bolt"},
+"Подготовка":{"cost":1,"desc":"Добор 2. Сброс 1.","draw":2,"discard":1,"rarity":"common","color":Color("5aa8d8"),"icon":"sword"},
+"Щит-башня":{"cost":2,"desc":"15 блока.","block":15,"rarity":"common","color":Color("5aa8d8"),"icon":"shield2"},
+"Лечение":{"cost":1,"desc":"+8 HP.","heal":8,"rarity":"common","color":Color("5aa8d8"),"icon":"heart"},
+"Перевязка":{"cost":1,"desc":"+5 HP и 3 блока.","heal":5,"block":3,"rarity":"common","color":Color("5aa8d8"),"icon":"heart"},
+"Тактика":{"cost":2,"desc":"Добор 3.","draw":3,"rarity":"common","color":Color("5aa8d8"),"icon":"sword"},
+"Защита":{"cost":1,"desc":"7 блока и 1 шип.","block":7,"thorns":1,"rarity":"common","color":Color("5aa8d8"),"icon":"shield"},
+"Второй шанс":{"cost":0,"desc":"+4 HP.","heal":4,"rarity":"common","color":Color("5aa8d8"),"icon":"heart"},
+"Вдохновение":{"cost":0,"desc":"+1 энергии.","energy_gain":1,"exhaust":true,"rarity":"rare","color":Color("5aa8d8"),"icon":"bolt"},
+"Прицел":{"cost":1,"desc":"+3 силы.","strength":3,"rarity":"common","color":Color("5aa8d8"),"icon":"rage"},
+"Неуязвимость":{"cost":2,"desc":"10 сейчас и 10 в след.","block":10,"block_next":10,"rarity":"rare","color":Color("5aa8ff"),"icon":"shield2"},
+"Медитация":{"cost":1,"desc":"+10 HP.","heal":10,"rarity":"rare","color":Color("5aa8ff"),"icon":"heart"},
+"Интуиция":{"cost":1,"desc":"Добор 3.","draw":3,"rarity":"rare","color":Color("5aa8ff"),"icon":"sword"},
+"Барьер":{"cost":2,"desc":"12 блока и +3 блока/ход.","block":12,"stone":3,"rarity":"rare","color":Color("5aa8ff"),"icon":"shield2"},
+"Готовность":{"cost":1,"desc":"+2 энергии. Добор 1.","energy_gain":2,"draw":1,"exhaust":true,"rarity":"rare","color":Color("5aa8ff"),"icon":"bolt"},
+"Исцеление":{"cost":2,"desc":"+15 HP.","heal":15,"rarity":"rare","color":Color("5aa8ff"),"icon":"heart"},
+"Ускорение":{"cost":2,"desc":"+1 энергии/ход.","energy_per_turn":1,"rarity":"rare","color":Color("5aa8ff"),"icon":"bolt"},
+"Анализ":{"cost":0,"desc":"Добор 2. След. карта 0.","draw":2,"free_next":true,"rarity":"rare","color":Color("5aa8ff"),"icon":"sword"},
+"Возмездие":{"cost":2,"desc":"8 блока + урон блока.","block":8,"retaliate":true,"rarity":"rare","color":Color("5aa8ff"),"icon":"shield"},
+"Просветление":{"cost":3,"desc":"Добор 4 и +2 энергии.","draw":4,"energy_gain":2,"exhaust":true,"rarity":"rare","color":Color("5aa8ff"),"icon":"bolt"},
+"Абсолютная защита":{"cost":3,"desc":"25 блока.","block":25,"rarity":"epic","color":Color("c45adf"),"icon":"shield2"},
+"Божественное исц":{"cost":3,"desc":"+30 HP.","heal":30,"rarity":"epic","color":Color("c45adf"),"icon":"heart"},
+"Мастерство":{"cost":3,"desc":"+1 энергии/ход.","energy_per_turn":1,"rarity":"epic","color":Color("c45adf"),"icon":"bolt"},
+"Предвидение":{"cost":2,"desc":"Добор 5.","draw":5,"rarity":"epic","color":Color("c45adf"),"icon":"sword"},
+"Дар жизни":{"cost":4,"desc":"+20 HP и +20 макс. HP до конца боя.","heal":20,"battle_max_hp":20,"rarity":"epic","color":Color("c45adf"),"icon":"heart"},
+"Бессмертие":{"cost":5,"desc":"Полное лечение.","heal_full":true,"rarity":"legendary","color":Color("ffa030"),"icon":"heart","exhaust":true},
+"Время":{"cost":4,"desc":"+3 энергии и добор 3.","energy_gain":3,"draw":3,"exhaust":true,"rarity":"legendary","color":Color("ffa030"),"icon":"bolt"},
+"Совершенство":{"cost":3,"desc":"Карты в руке 0.","free_hand":true,"rarity":"legendary","color":Color("ffa030"),"icon":"sword","exhaust":true},
+"Дар богов":{"cost":4,"desc":"+5 силы и +5 блока/ход.","strength":5,"stone":5,"rarity":"legendary","color":Color("ffa030"),"icon":"rage"},
+"Гнев":{"cost":1,"desc":"+2 силы.","strength":2,"rarity":"common","color":Color("e8a03a"),"icon":"rage"},
+"Стойкость":{"cost":1,"desc":"+5 к максимальному HP до конца текущего боя.","battle_max_hp":5,"rarity":"common","color":Color("e8a03a"),"icon":"heart"},
+"Толстая кожа":{"cost":1,"desc":"+3 блока/ход.","stone":3,"rarity":"common","color":Color("e8a03a"),"icon":"shield2"},
+"Кровожадность":{"cost":1,"desc":"Атаки лечат 1 HP.","lifesteal":1,"rarity":"common","color":Color("e8a03a"),"icon":"heart"},
+"Отрава":{"cost":1,"desc":"Атаки +1 яд.","attack_poison":1,"rarity":"common","color":Color("e8a03a"),"icon":"poison"},
+"Укрепление силы":{"cost":1,"desc":"+3 силы.","strength":3,"rarity":"common","color":Color("e8a03a"),"icon":"rage"},
+"Прилив":{"cost":2,"desc":"+1 энергии/ход.","energy_per_turn":1,"rarity":"common","color":Color("e8a03a"),"icon":"bolt"},
+"Стальная воля":{"cost":1,"desc":"+6 к максимальному HP до конца текущего боя.","battle_max_hp":6,"rarity":"common","color":Color("e8a03a"),"icon":"heart"},
+"Ученик клинка":{"cost":2,"desc":"+3 силы.","strength":3,"rarity":"common","color":Color("e8a03a"),"icon":"rage"},
+"Несокрушимость":{"cost":2,"desc":"+5 блока/ход.","stone":5,"rarity":"rare","color":Color("5aa8ff"),"icon":"shield2"},
+"Берсерк":{"cost":2,"desc":"+4 силы, −3 HP/ход.","strength":4,"hp_drain":3,"rarity":"rare","color":Color("5aa8ff"),"icon":"rage"},
+"Регенерация":{"cost":2,"desc":"+3 HP/ход.","regen":3,"rarity":"rare","color":Color("5aa8ff"),"icon":"heart"},
+"Ядовитый клинок+":{"cost":2,"desc":"Атаки +3 яда.","attack_poison":3,"rarity":"rare","color":Color("5aa8ff"),"icon":"poison"},
+"Ледяная аура":{"cost":2,"desc":"20% шанс заморозить обычную цель на 1 ход; на босса действует как ослабление","freeze_chance":0.2,"rarity":"rare","color":Color("5aa8ff"),"icon":"ice"},
+"Огненная аура":{"cost":2,"desc":"Атаки +3 поджога.","attack_burn":3,"rarity":"rare","color":Color("5aa8ff"),"icon":"flame"},
+"Мастер клинка":{"cost":2,"desc":"+3 силы и +1 урона.","strength":3,"flat_dmg":1,"rarity":"rare","color":Color("5aa8ff"),"icon":"rage"},
+"Кровавый пакт":{"cost":1,"desc":"Атаки +5, −1 HP.","blood_pact":5,"rarity":"rare","color":Color("5aa8ff"),"icon":"heart"},
+"Демоническая форма":{"cost":3,"desc":"+8 силы, −2 HP/ход.","strength":8,"hp_drain":2,"rarity":"epic","color":Color("c45adf"),"icon":"rage"},
+"Ангельская защита":{"cost":3,"desc":"+8 блока/ход.","stone":8,"rarity":"epic","color":Color("c45adf"),"icon":"shield2"},
+"Вампиризм":{"cost":3,"desc":"Атаки лечат 3 HP.","lifesteal":3,"rarity":"epic","color":Color("c45adf"),"icon":"heart"},
+"Божественная сила":{"cost":3,"desc":"+6 силы.","strength":6,"rarity":"epic","color":Color("c45adf"),"icon":"rage"},
+"Барьер душ":{"cost":3,"desc":"+4 блока и +3 HP/ход.","stone":4,"regen":3,"rarity":"epic","color":Color("c45adf"),"icon":"shield2"},
+"Божественность":{"cost":5,"desc":"+10 силы и +10 блока/ход.","strength":10,"stone":10,"rarity":"legendary","color":Color("ffa030"),"icon":"rage"},
+"Абсолютная мощь":{"cost":4,"desc":"Двойной урон атак.","double_dmg":true,"rarity":"legendary","color":Color("ffa030"),"icon":"sword"},
+"Владыка":{"cost":4,"desc":"+1 энергии и +3 силы/ход.","energy_per_turn":1,"strength":3,"rarity":"legendary","color":Color("ffa030"),"icon":"bolt"},
+"Взгляд":{"cost":0,"desc":"Добор 1.","draw":1,"rarity":"common","color":Color("7ac74f"),"icon":"sword"},
+"Смекалка":{"cost":1,"desc":"Добор 2.","draw":2,"rarity":"common","color":Color("7ac74f"),"icon":"sword"},
+"Дар":{"cost":0,"desc":"+1 энергии и добор 1.","energy_gain":1,"draw":1,"exhaust":true,"rarity":"common","color":Color("7ac74f"),"icon":"bolt"},
+"Хитрость":{"cost":0,"desc":"Добор 1 и +1 энергии.","draw":1,"energy_gain":1,"exhaust":true,"rarity":"common","color":Color("7ac74f"),"icon":"bolt"},
+"Сосредоточение":{"cost":2,"desc":"Добор 3.","draw":3,"rarity":"common","color":Color("7ac74f"),"icon":"sword"},
+"Мудрость":{"cost":1,"desc":"+1 энергии и добор 2.","energy_gain":1,"draw":2,"exhaust":true,"rarity":"rare","color":Color("5aa8ff"),"icon":"bolt"},
+"Озарение":{"cost":1,"desc":"Добор 3, сброс 1.","draw":3,"discard":1,"rarity":"rare","color":Color("5aa8ff"),"icon":"sword"},
+"Талант":{"cost":0,"desc":"+2 энергии.","energy_gain":2,"exhaust":true,"rarity":"rare","color":Color("5aa8ff"),"icon":"bolt"},
+"Изучение":{"cost":0,"desc":"Добор 2. Сброс 1.","draw":2,"discard":1,"rarity":"rare","color":Color("5aa8ff"),"icon":"sword"},
+"Проклятие боли":{"cost":0,"desc":"−1 HP/ход.","curse":true,"curse_hp_per_turn":1,"rarity":"common","color":Color("4a0a1a"),"icon":"poison"},
+"Проклятие слабости":{"cost":0,"desc":"−1 силы/ход.","curse":true,"curse_str_per_turn":1,"rarity":"common","color":Color("4a0a1a"),"icon":"poison"},
+"Проклятие тьмы":{"cost":0,"desc":"−1 энергии/ход.","curse":true,"curse_energy_per_turn":1,"rarity":"common","color":Color("4a0a1a"),"icon":"poison"},
+"Проклятие крови":{"cost":0,"desc":"−2 HP при доборе.","curse":true,"draw_damage":2,"rarity":"common","color":Color("4a0a1a"),"icon":"poison"},
+"Проклятие хаоса":{"cost":0,"desc":"Случайный негатив при доборе.","curse":true,"chaos":true,"rarity":"common","color":Color("4a0a1a"),"icon":"poison"},
+"Проклятие жажды":{"cost":0,"desc":"−2 HP в начале каждого хода.","curse":true,"curse_hp_per_turn":2,"rarity":"common","color":Color("4a0a1a"),"icon":"poison"},
+"Проклятие ржавчины":{"cost":0,"desc":"−2 силы в начале каждого хода.","curse":true,"curse_str_per_turn":2,"rarity":"common","color":Color("4a0a1a"),"icon":"poison"},
+"Проклятие истощения":{"cost":0,"desc":"−2 энергии каждый ход.","curse":true,"curse_energy_per_turn":2,"rarity":"common","color":Color("4a0a1a"),"icon":"poison"},
+"Проклятие клейма":{"cost":0,"desc":"−3 HP при доборе.","curse":true,"draw_damage":3,"rarity":"common","color":Color("4a0a1a"),"icon":"poison"},
+"Проклятие шепота":{"cost":0,"desc":"Случайный негатив при доборе.","curse":true,"chaos":true,"rarity":"common","color":Color("4a0a1a"),"icon":"poison"},
+"Проклятие расплаты":{"cost":0,"desc":"−1 HP и −1 энергия в начале хода.","curse":true,"curse_hp_per_turn":1,"curse_energy_per_turn":1,"rarity":"common","color":Color("4a0a1a"),"icon":"poison"},
+"Проклятие забвения":{"cost":0,"desc":"−1 силы и −1 HP при доборе.","curse":true,"curse_str_per_turn":1,"draw_damage":1,"rarity":"common","color":Color("4a0a1a"),"icon":"poison"},
+"Проклятие пепла":{"cost":0,"desc":"−1 HP и −1 энергия в начале хода.","curse":true,"curse_hp_per_turn":1,"curse_energy_per_turn":1,"rarity":"common","color":Color("3a1c17"),"icon":"flame"},
+"Проклятие цепей":{"cost":0,"desc":"−1 сила и −1 HP в начале хода.","curse":true,"curse_str_per_turn":1,"curse_hp_per_turn":1,"rarity":"common","color":Color("2b2535"),"icon":"shield2"},
+"Проклятие пустоты":{"cost":0,"desc":"−2 энергии в начале хода.","curse":true,"curse_energy_per_turn":2,"rarity":"common","color":Color("17172e"),"icon":"vortex"},
+"Проклятие эха":{"cost":0,"desc":"−2 HP при доборе и случайный негативный эффект.","curse":true,"draw_damage":2,"chaos":true,"rarity":"common","color":Color("302039"),"icon":"poison"},
+# --- 20 новых карт массового урона (multi: урон всем врагам) ---
+"Землетрясение":{"cost":2,"desc":"6 урона всем","dmg":6,"multi":true,"rarity":"common","color":Color("9a8a6a"),"icon":"shield2"},
+"Снежная буря":{"cost":2,"desc":"5 урона всем; 15% шанс заморозить обычную цель на 1 ход, босса ослабляет","dmg":5,"multi":true,"stun":0.15,"rarity":"common","color":Color("8fd8ff"),"icon":"ice"},
+"Град клинков":{"cost":2,"desc":"6 урона всем","dmg":6,"multi":true,"rarity":"common","color":Color("c8d0e0"),"icon":"double"},
+"Цепная молния":{"cost":1,"desc":"5 урона всем","dmg":5,"multi":true,"rarity":"common","color":Color("f2e14a"),"icon":"bolt"},
+"Кольцо огня":{"cost":2,"desc":"7 урона всем","dmg":7,"multi":true,"rarity":"common","color":Color("ff8c3a"),"icon":"flame"},
+"Взрывная волна":{"cost":2,"desc":"6 урона всем, ломает блок","dmg":6,"multi":true,"breaks_block":true,"rarity":"common","color":Color("ffa050"),"icon":"vortex"},
+"Чумной туман":{"cost":1,"desc":"3 урона всем и 3 яда","dmg":3,"poison":3,"multi":true,"rarity":"common","color":Color("7ac74f"),"icon":"poison"},
+"Ледяное эхо":{"cost":1,"desc":"4 урона всем","dmg":4,"multi":true,"rarity":"common","color":Color("aef2ff"),"icon":"ice"},
+"Шквал стрел":{"cost":1,"desc":"3 урона всем","dmg":3,"multi":true,"rarity":"common","color":Color("d8c8a0"),"icon":"pierce"},
+"Песчаный вихрь":{"cost":1,"desc":"4 урона всем","dmg":4,"multi":true,"rarity":"common","color":Color("d8b878"),"icon":"vortex"},
+"Огненный шторм":{"cost":3,"desc":"12 урона всем и 2 поджога","dmg":12,"burn":2,"multi":true,"rarity":"rare","color":Color("ff6a2a"),"icon":"flame"},
+"Морозный взрыв":{"cost":2,"desc":"9 урона всем; 25% шанс заморозить обычную цель на 1 ход, босса ослабляет","dmg":9,"stun":0.25,"multi":true,"rarity":"rare","color":Color("6fd8ff"),"icon":"ice"},
+"Грозовой фронт":{"cost":3,"desc":"11 урона всем","dmg":11,"multi":true,"rarity":"rare","color":Color("ffd84a"),"icon":"bolt"},
+"Кислотный дождь":{"cost":2,"desc":"8 урона всем и 4 яда","dmg":8,"poison":4,"multi":true,"rarity":"rare","color":Color("9adf4f"),"icon":"poison"},
+"Камнепад":{"cost":3,"desc":"12 урона всем","dmg":12,"multi":true,"rarity":"rare","color":Color("8a8a9a"),"icon":"meteor"},
+"Клинковая метель":{"cost":3,"desc":"10 урона всем","dmg":10,"multi":true,"rarity":"rare","color":Color("c85adf"),"icon":"vortex"},
+"Стихия хаоса":{"cost":4,"desc":"18 урона всем","dmg":18,"multi":true,"rarity":"epic","color":Color("c45adf"),"icon":"vortex"},
+"Метеоритный дождь":{"cost":4,"desc":"20 урона всем","dmg":20,"multi":true,"rarity":"epic","color":Color("ff5a2a"),"icon":"meteor"},
+"Пепельный шквал":{"cost":3,"desc":"15 урона всем","dmg":15,"multi":true,"rarity":"epic","color":Color("b09080"),"icon":"flame"},
+"Разлом мира":{"cost":4,"desc":"25 урона всем","dmg":25,"multi":true,"rarity":"legendary","color":Color("ffa030"),"icon":"meteor"},
+
+"Когти ночи":{"cost":1,"desc":"6 урона и 3 яда. Карта Наследия ночи.","dmg":6,"poison":3,"rarity":"rare","color":Color("7854a8"),"icon":"poison"},
+"Лесной залп":{"cost":1,"desc":"5 урона и добор 1. Карта Наследия эльфов.","dmg":5,"draw":1,"rarity":"rare","color":Color("4d9b6b"),"icon":"pierce"},
+"Удар когтями":{"cost":1,"desc":"7 урона. Карта Наследия монстров.","dmg":7,"rarity":"common","color":Color("bb633e"),"icon":"dagger"},
+"Горный заслон":{"cost":1,"desc":"8 блока и 2 шипа. Карта Наследия гор.","block":8,"thorns":2,"rarity":"rare","color":Color("9a9588"),"icon":"shield2"},
+"Пламя дракона":{"cost":2,"desc":"9 урона и 3 поджога. Карта Наследия драконов.","dmg":9,"burn":3,"rarity":"rare","color":Color("df7437"),"icon":"flame"},
+"Стойкость крови":{"cost":1,"desc":"6 блока и +4 HP. Карта человеческого наследия.","block":6,"heal":4,"rarity":"common","color":Color("b95055"),"icon":"heart"},
+"Страж рубежа":{"cost":1,"desc":"9 блока и 3 шипа. Карта Крови людей.","block":9,"thorns":3,"rarity":"rare","color":Color("b95055"),"icon":"shield2"},
+"Солдатский выпад":{"cost":1,"desc":"8 урона и 3 блока. Карта Крови людей.","dmg":8,"block":3,"rarity":"common","color":Color("b95055"),"icon":"sword"},
+"Верность караула":{"cost":1,"desc":"5 блока и 5 лечения. Карта Крови людей.","block":5,"heal":5,"rarity":"rare","color":Color("b95055"),"icon":"heart"},
+"Последний приказ":{"cost":2,"desc":"14 урона, игнорирует блок. Карта Крови людей.","dmg":14,"pierce":true,"rarity":"epic","color":Color("b95055"),"icon":"sword"},
+"Стрела ядовитых листьев":{"cost":1,"desc":"6 урона и 4 яда. Карта Наследия эльфов.","dmg":6,"poison":4,"rarity":"rare","color":Color("4d9b6b"),"icon":"poison"},
+"Шаг между ветвей":{"cost":0,"desc":"4 урона и добор 2. Карта Наследия эльфов.","dmg":4,"draw":2,"rarity":"common","color":Color("4d9b6b"),"icon":"pierce"},
+"Зелёный заслон":{"cost":1,"desc":"8 блока и 2 HP/ход в этом бою. Карта Наследия эльфов.","block":8,"regen":2,"rarity":"rare","color":Color("4d9b6b"),"icon":"heart"},
+"Корни-ловушка":{"cost":1,"desc":"5 урона и уязвимость 2. Карта Наследия эльфов.","dmg":5,"vuln":2,"rarity":"rare","color":Color("4d9b6b"),"icon":"vortex"},
+"Охотничий обет":{"cost":2,"desc":"10 урона и добор 1. Карта Наследия эльфов.","dmg":10,"draw":1,"rarity":"epic","color":Color("4d9b6b"),"icon":"pierce"},
+"Пир кровавой луны":{"cost":1,"desc":"7 урона и лечение 5. Карта Наследия ночи.","dmg":7,"heal":5,"rarity":"rare","color":Color("7854a8"),"icon":"heart"},
+"Шёпот могилы":{"cost":1,"desc":"6 блока и 2 вампиризма в этом бою. Карта Наследия ночи.","block":6,"lifesteal":2,"rarity":"rare","color":Color("7854a8"),"icon":"poison"},
+"Кровавая жатва":{"cost":2,"desc":"10 урона и 3 кровотечения. Карта Наследия ночи.","dmg":10,"bleed":3,"rarity":"epic","color":Color("7854a8"),"icon":"dagger"},
+"Тень бессмертия":{"cost":2,"desc":"8 лечения и 5 блока. Карта Наследия ночи.","heal":8,"block":5,"rarity":"rare","color":Color("7854a8"),"icon":"heart"},
+"Голодный клинок":{"cost":1,"desc":"8 урона и 2 лечения за атаку. Карта Наследия ночи.","dmg":8,"lifesteal":2,"rarity":"rare","color":Color("7854a8"),"icon":"dagger"},
+"Рёв орды":{"cost":1,"desc":"9 урона и +2 силы в этом бою. Карта Наследия орды.","dmg":9,"strength":2,"rarity":"rare","color":Color("bb633e"),"icon":"rage"},
+"Крушитель костей":{"cost":2,"desc":"13 урона. Карта Наследия орды.","dmg":13,"rarity":"rare","color":Color("bb633e"),"icon":"hammer"},
+"Боевой натиск":{"cost":1,"desc":"Два удара по 5 урона. Карта Наследия орды.","dmg":5,"hits":2,"rarity":"common","color":Color("bb633e"),"icon":"double"},
+"Бешеный разгон":{"cost":2,"desc":"10 урона и +3 силы в этом бою. Карта Наследия орды.","dmg":10,"strength":3,"rarity":"epic","color":Color("bb633e"),"icon":"rage"},
+"Грубая стойка":{"cost":1,"desc":"9 блока и 3 шипа. Карта Наследия орды.","block":9,"thorns":3,"rarity":"rare","color":Color("bb633e"),"icon":"shield2"},
+"Каменный отклик":{"cost":1,"desc":"9 блока и 3 блока/ход в этом бою. Карта Наследия гор.","block":9,"stone":3,"rarity":"rare","color":Color("9a9588"),"icon":"shield2"},
+"Горный обвал":{"cost":2,"desc":"14 урона всем врагам. Карта Наследия гор.","dmg":14,"multi":true,"rarity":"epic","color":Color("9a9588"),"icon":"meteor"},
+"Скальный панцирь":{"cost":1,"desc":"10 блока и 2 шипа. Карта Наследия гор.","block":10,"thorns":2,"rarity":"rare","color":Color("9a9588"),"icon":"shield2"},
+"Резонанс руды":{"cost":1,"desc":"7 урона и добор 1. Карта Наследия гор.","dmg":7,"draw":1,"rarity":"common","color":Color("9a9588"),"icon":"meteor"},
+"Несокрушимый уступ":{"cost":2,"desc":"16 блока. Карта Наследия гор.","block":16,"rarity":"epic","color":Color("9a9588"),"icon":"shield2"},
+"Чешуя пламени":{"cost":1,"desc":"7 урона и 4 поджога. Карта Наследия драконов.","dmg":7,"burn":4,"rarity":"rare","color":Color("df7437"),"icon":"flame"},
+"Крылья катастрофы":{"cost":2,"desc":"12 урона всем врагам. Карта Наследия драконов.","dmg":12,"multi":true,"rarity":"epic","color":Color("df7437"),"icon":"flame"},
+"Сердце дракона":{"cost":2,"desc":"8 лечения и +3 силы в этом бою. Карта Наследия драконов.","heal":8,"strength":3,"rarity":"epic","color":Color("df7437"),"icon":"heart"},
+"Пепельный вздох":{"cost":1,"desc":"6 урона и 3 поджога всем врагам. Карта Наследия драконов.","dmg":6,"burn":3,"multi":true,"rarity":"rare","color":Color("df7437"),"icon":"flame"},
+"Драконья чешуя":{"cost":1,"desc":"8 блока и 2 шипа. Карта Наследия драконов.","block":8,"thorns":2,"rarity":"rare","color":Color("df7437"),"icon":"shield2"},
+"Клыки хищника":{"cost":1,"desc":"8 урона и 2 кровотечения. Карта Наследия монстров.","dmg":8,"bleed":2,"rarity":"rare","color":Color("bb633e"),"icon":"dagger"},
+"Живучая плоть":{"cost":1,"desc":"7 лечения и 4 блока. Карта Наследия монстров.","heal":7,"block":4,"rarity":"common","color":Color("bb633e"),"icon":"heart"},
+"Рывок чудовища":{"cost":1,"desc":"Два удара по 6 урона. Карта Наследия монстров.","dmg":6,"hits":2,"rarity":"rare","color":Color("bb633e"),"icon":"double"},
+"Рёв из глубин":{"cost":2,"desc":"11 урона и 2 яда. Карта Наследия монстров.","dmg":11,"poison":2,"rarity":"epic","color":Color("bb633e"),"icon":"poison"},
+"Звериная ярость":{"cost":2,"desc":"+4 силы и 4 шипа в этом бою. Карта Наследия монстров.","strength":4,"thorns":4,"rarity":"epic","color":Color("bb633e"),"icon":"rage"},
+}
+
+
+const HERITAGE_CARD_SETS := {
+	"Кровь людей": ["Стойкость крови", "Страж рубежа", "Солдатский выпад", "Верность караула", "Последний приказ"],
+	"Наследие эльфов": ["Лесной залп", "Стрела ядовитых листьев", "Шаг между ветвей", "Зелёный заслон", "Корни-ловушка"],
+	"Наследие ночи": ["Когти ночи", "Пир кровавой луны", "Шёпот могилы", "Кровавая жатва", "Тень бессмертия"],
+	"Наследие орды": ["Рёв орды", "Крушитель костей", "Боевой натиск", "Бешеный разгон", "Грубая стойка"],
+	"Наследие гор": ["Горный заслон", "Каменный отклик", "Горный обвал", "Скальный панцирь", "Резонанс руды"],
+	"Наследие драконов": ["Пламя дракона", "Чешуя пламени", "Крылья катастрофы", "Сердце дракона", "Пепельный вздох"],
+	"Наследие монстров": ["Удар когтями", "Клыки хищника", "Живучая плоть", "Рывок чудовища", "Рёв из глубин"]
+}
+# Дополнительные наследственные карты не входят в стартовую пятёрку, но остаются эксклюзивными в наградах.
+
+const HERITAGE_EXTRA_CARD_OWNERS := {
+	"Охотничий обет": "Наследие эльфов",
+	"Голодный клинок": "Наследие ночи",
+	"Несокрушимый уступ": "Наследие гор",
+	"Драконья чешуя": "Наследие драконов",
+	"Звериная ярость": "Наследие монстров"
+}
+
+const FREEZE_RESISTANCE_TURNS := 2
+
+const BOSS_FROST_DAMAGE_REDUCTION := 0.25
+
+const MUTATION_DEFS := {
+	"poison": {"title":"Ядовитый", "desc":"Удар накладывает 3 яда на героя."},
+	"burn": {"title":"Пламенный", "desc":"Удар накладывает 3 поджога на героя."},
+	"weak": {"title":"Истощающий", "desc":"Удар ослабляет силу героя на 2 хода."},
+	"vuln": {"title":"Клеймёный", "desc":"Удар делает героя уязвимым на 2 хода."},
+	"frost": {"title":"Обледенелый", "desc":"Удар может заморозить героя на 1 ход; после этого герой сопротивляется заморозке 2 хода."}
+}
+
+const CARD_UPGRADES := {
+"Удар":{"dmg":8},"Теневой клинок":{"dmg":10},"Огненный шар":{"dmg":18},"Двойной удар":{"dmg":6},
+"Вихрь клинков":{"dmg":5},"Метеор":{"dmg":28},"Молния":{"dmg":12},"Гроза":{"dmg":14},
+"Ледяная игла":{"dmg":7},"Пробивание":{"dmg":8},"Щит":{"block":11},"Большой щит":{"block":22},
+"Каменная кожа":{"stone":7},"Второе дыхание":{"heal":16,"block":8},"Зелье":{"heal":10},
+"Кража жизни":{"dmg":9,"heal":6},"Ядовитый клинок":{"dmg":5,"poison":5},
+"Кровавый договор":{"energy_gain":2,"self_damage":2},"Тренировка":{"strength":3},
+"Ослабление":{"vuln":4},"Пинок":{"dmg":9},"Порез":{"dmg":6,"bleed":3},
+"Тычок":{"dmg":8},"Серия":{"dmg":5},"Копьё":{"dmg":10},"Топор":{"dmg":15},"Стрела":{"dmg":8},
+"Удар щитом":{"dmg":8,"block":4},"Смертельный удар":{"dmg":22},"Казнь":{"dmg":30},
+"Танец клинков":{"dmg":6},"Адское пламя":{"dmg":35,"burn":4},"Удар судьбы":{"dmg":25,"crit":0.75},
+"Армагеддон":{"dmg":52},"Удар богов":{"dmg":40},"Клинок судьбы":{"dmg":30},
+"Мастерство":{"energy_per_turn":2},"Владыка":{"energy_per_turn":1,"strength":4},"Ангельская защита":{"stone":10},"Барьер душ":{"stone":5,"regen":4},
+"Стойка":{"block":12},"Укрепление":{"block":16},"Щит-башня":{"block":22},"Лечение":{"heal":12},
+"Медитация":{"heal":18},"Исцеление":{"heal":22},"Интуиция":{"draw":4},"Просветление":{"draw":5,"energy_gain":3},
+"Предвидение":{"draw":7},"Гнев":{"strength":3},"Несокрушимость":{"stone":8},"Вампиризм":{"lifesteal":5},
+"Абсолютная защита":{"block":30},
+}
+# ============================ СНАРЯЖЕНИЕ ============================
+
+const EQUIP_DEFS := {
+"Меч бродяги":{"slot":"weapon","val":2,"desc":"+2 урона","rarity":"common"},
+"Клинок бездны":{"slot":"weapon","val":4,"desc":"+4 урона","rarity":"epic"},
+"Кольчуга":{"slot":"armor","val":3,"desc":"+3 блока/ход","rarity":"rare"},
+"Рунная броня":{"slot":"armor","val":6,"desc":"+6 блока/ход","rarity":"epic"},
+"Амулет жизни":{"slot":"amulet","val":10,"desc":"+10 макс. HP","rarity":"rare"},
+"Кольцо ярости":{"slot":"ring","val":1,"desc":"+1 энергии каждый ход","rarity":"rare"},
+"Руна огня":{"slot":"rune","val":1,"desc":"+1 урона","rarity":"common"},
+"Руна льда":{"slot":"rune","val":20,"desc":"20% заморозки","rarity":"rare"},
+"Руна крови":{"slot":"rune","val":1,"desc":"+1 HP/ход","rarity":"rare"},
+"Руна мощи":{"slot":"rune","val":3,"desc":"+1 энергии каждый ход","rarity":"epic"},
+"Ржавый меч":{"slot":"weapon","val":1,"desc":"+1 урона","rarity":"common"},
+"Деревянный посох":{"slot":"weapon","val":1,"desc":"+1 урона и +1 блока","rarity":"common"},
+"Кинжал":{"slot":"weapon","val":1,"desc":"+1 урона атаки","rarity":"common"},
+"Стальной меч":{"slot":"weapon","val":2,"desc":"+2 урона","rarity":"rare"},
+"Боевой топор":{"slot":"weapon","val":3,"desc":"+3 урона атаки","rarity":"rare"},
+"Копьё охотника":{"slot":"weapon","val":2,"desc":"+2 урона, pierce","rarity":"rare"},
+"Посох огня":{"slot":"weapon","val":2,"desc":"+2 урона атаки и +2 поджога при попадании","rarity":"rare"},
+"Меч короля":{"slot":"weapon","val":5,"desc":"+5 урона","rarity":"epic"},
+"Коса жнеца":{"slot":"weapon","val":4,"desc":"+4 урона атаки и лечение на 2 HP при попадании","rarity":"epic"},
+"Экскалибур":{"slot":"weapon","val":6,"desc":"+6 урона и +5 макс. HP","rarity":"legendary"},
+"Клинок богов":{"slot":"weapon","val":6,"desc":"+6 урона, крит 12%","rarity":"legendary"},
+"Кожаная куртка":{"slot":"armor","val":2,"desc":"+2 блока/ход","rarity":"common"},
+"Тканевая роба":{"slot":"armor","val":1,"desc":"+1 блока и +1 добора","rarity":"common"},
+"Чешуйчатый доспех":{"slot":"armor","val":4,"desc":"+4 блока/ход","rarity":"rare"},
+"Мантия мага":{"slot":"armor","val":2,"desc":"+2 блока и +1 добора","rarity":"rare"},
+"Доспех титана":{"slot":"armor","val":6,"desc":"+6 блока/ход","rarity":"epic"},
+"Броня дракона":{"slot":"armor","val":6,"desc":"+6 блока и +2 макс. HP","rarity":"epic"},
+"Броня богов":{"slot":"armor","val":8,"desc":"+8 блока и +5 макс. HP","rarity":"legendary"},
+"Доспех абсолютной защиты":{"slot":"armor","val":9,"desc":"+9 блока/ход","rarity":"legendary"},
+"Броня вечности":{"slot":"armor","val":6,"desc":"+6 блока и +1 HP/ход","rarity":"legendary"},
+"Плащ тени":{"slot":"armor","val":3,"desc":"+3 блока и 10% уклонения","rarity":"rare"},
+"Амулет удачи":{"slot":"amulet","val":1,"desc":"+1 золота за убийство","rarity":"common"},
+"Оберег":{"slot":"amulet","val":2,"desc":"+2 макс. HP","rarity":"common"},
+"Амулет силы":{"slot":"amulet","val":2,"desc":"+2 силы","rarity":"rare"},
+"Амулет мудрости":{"slot":"amulet","val":1,"desc":"+1 добора/ход","rarity":"rare"},
+"Амулет бессмертия":{"slot":"amulet","val":15,"desc":"+15 макс. HP","rarity":"epic"},
+"Амулет ярости":{"slot":"amulet","val":3,"desc":"+3 силы","rarity":"epic"},
+"Амулет провидца":{"slot":"amulet","val":1,"desc":"+1 добора/ход","rarity":"epic"},
+"Амулет богов":{"slot":"amulet","val":15,"desc":"+15 макс. HP и +3 силы","rarity":"legendary"},
+"Амулет Сердце бездны":{"slot":"amulet","val":1,"desc":"+1 энергии/ход","rarity":"legendary"},
+"Медное кольцо":{"slot":"ring","val":1,"desc":"+1 золота за победу","rarity":"common"},
+"Кольцо удачи":{"slot":"ring","val":5,"desc":"+5% крит","rarity":"common"},
+"Кольцо силы":{"slot":"ring","val":2,"desc":"+2 силы","rarity":"rare"},
+"Кольцо защиты":{"slot":"ring","val":2,"desc":"+2 блока/ход","rarity":"rare"},
+"Кольцо мастера":{"slot":"ring","val":3,"desc":"+3 силы и +3 блока","rarity":"epic"},
+"Кольцо жизни":{"slot":"ring","val":2,"desc":"+2 HP/ход","rarity":"epic"},
+"Перстень огня":{"slot":"ring","val":3,"desc":"Атаки +3 поджога","rarity":"epic"},
+"Кольцо богов":{"slot":"ring","val":5,"desc":"+5 силы","rarity":"legendary"},
+"Кольцо вечности":{"slot":"ring","val":2,"desc":"+2 HP/ход и +1 энергии/ход","rarity":"legendary"},
+"Руна земли":{"slot":"rune","val":1,"desc":"+1 блока/ход","rarity":"common"},
+"Руна молнии":{"slot":"rune","val":2,"desc":"Критический урон ×2,25 вместо ×2","rarity":"rare"},
+"Руна смерти":{"slot":"rune","val":5,"desc":"+5 урона по врагам с 25% HP или меньше","rarity":"epic"},
+"Руна защиты":{"slot":"rune","val":3,"desc":"+3 блока/ход","rarity":"epic"},
+"Руна богов":{"slot":"rune","val":5,"desc":"+5 урона и +5 блока","rarity":"legendary"},
+"Руна вечности":{"slot":"rune","val":1,"desc":"+1 энергии/ход","rarity":"legendary"},
+"Проклятый кинжал":{"slot":"weapon","val":4,"desc":"+4 к урону. Проклятая покупка добавляет в колоду случайное проклятие.","rarity":"epic","cursed":true},
+"Клинок шепота":{"slot":"weapon","val":5,"desc":"+5 к урону. Проклятая покупка добавляет случайное проклятие.","rarity":"epic","cursed":true},
+"Доспех пепла":{"slot":"armor","val":7,"desc":"+7 блока/ход. Проклятая покупка добавляет случайное проклятие.","rarity":"epic","cursed":true},
+"Амулет забвения":{"slot":"amulet","val":12,"desc":"+12 макс. HP. Проклятая покупка добавляет случайное проклятие.","rarity":"epic","cursed":true},
+"Кольцо голода":{"slot":"ring","val":4,"desc":"+4 силы. Проклятая покупка добавляет случайное проклятие.","rarity":"epic","cursed":true},
+"Руна трещины":{"slot":"rune","val":4,"desc":"+4 к урону и +2 блока/ход. Проклятая покупка добавляет случайное проклятие.","rarity":"epic","cursed":true},
+}
+
+const EQUIP_COLORS := {"weapon":Color("e0563f"),"armor":Color("5aa8d8"),"amulet":Color("5ec27a"),"ring":Color("d8a83a"),"rune":Color("b45adf")}
+
+const RARITY_COLORS := {"common":Color("a8a8a8"),"uncommon":Color("5ec27a"),"rare":Color("5aa8ff"),"epic":Color("c45adf"),"legendary":Color("ffa030")}
+
+const RARITY_NAMES := {"common":"Обычная","uncommon":"Необычная","rare":"Редкая","epic":"Эпическая","legendary":"Легендарная"}
+
+const RUNE_ICONS := {"Руна огня":"flame","Руна льда":"ice","Руна крови":"poison","Руна мощи":"bolt","Руна земли":"shield","Руна молнии":"bolt","Руна смерти":"sword","Руна защиты":"shield2","Руна богов":"flame","Руна вечности":"vortex"}
+
+const EQUIP_PASSIVES := {
+	"Меч бродяги":{"attack":2}, "Клинок бездны":{"attack":4}, "Ржавый меч":{"attack":1}, "Деревянный посох":{"attack":1,"block":1},
+	"Кинжал":{"attack":1}, "Стальной меч":{"attack":2}, "Боевой топор":{"attack":3}, "Копьё охотника":{"attack":2,"pierce":1},
+	"Посох огня":{"attack":2,"burn":2}, "Меч короля":{"attack":5}, "Коса жнеца":{"attack":4,"lifesteal":2}, "Экскалибур":{"attack":6,"max_hp":5}, "Клинок богов":{"attack":6,"crit":0.12},
+	"Кольчуга":{"block":3}, "Рунная броня":{"block":6}, "Кожаная куртка":{"block":2}, "Тканевая роба":{"block":1,"draw":1},
+	"Чешуйчатый доспех":{"block":4}, "Мантия мага":{"block":2,"draw":1}, "Доспех титана":{"block":6}, "Броня дракона":{"block":6,"max_hp":2},
+	"Броня богов":{"block":8,"max_hp":5}, "Доспех абсолютной защиты":{"block":9}, "Броня вечности":{"block":6,"regen":1}, "Плащ тени":{"block":3,"dodge":0.10},
+	"Амулет жизни":{"max_hp":10}, "Амулет удачи":{"gold_kill":1}, "Оберег":{"max_hp":2}, "Амулет силы":{"strength":2}, "Амулет мудрости":{"draw":1},
+	"Амулет бессмертия":{"max_hp":15}, "Амулет ярости":{"strength":3}, "Амулет провидца":{"draw":1}, "Амулет богов":{"max_hp":15,"strength":3}, "Амулет Сердце бездны":{"energy":1},
+	"Кольцо ярости":{"energy":1}, "Медное кольцо":{"gold_win":1}, "Кольцо удачи":{"crit":0.05}, "Кольцо силы":{"strength":2}, "Кольцо защиты":{"block":2},
+	"Кольцо мастера":{"strength":3,"block":3}, "Кольцо жизни":{"regen":2}, "Перстень огня":{"burn":3}, "Кольцо богов":{"strength":5}, "Кольцо вечности":{"regen":2,"energy":1},
+	"Руна огня":{"attack":1}, "Руна льда":{"freeze":0.20}, "Руна крови":{"regen":1}, "Руна мощи":{"energy":1}, "Руна земли":{"block":1},
+	"Руна молнии":{"crit_damage":0.25}, "Руна смерти":{"execute":5}, "Руна защиты":{"block":3}, "Руна богов":{"attack":5,"block":5}, "Руна вечности":{"energy":1},
+	"Проклятый кинжал":{"attack":4}, "Клинок шепота":{"attack":5}, "Доспех пепла":{"block":7},
+	"Амулет забвения":{"max_hp":12}, "Кольцо голода":{"strength":4}, "Руна трещины":{"attack":4,"block":2}
+}
+
+const EQUIP_SLOTS_ORDER := ["weapon","armor","amulet","ring","rune"]
+
+const EQUIP_SLOT_NAMES := {"weapon":"Оружие","armor":"Броня","amulet":"Амулет","ring":"Кольцо","rune":"Руна"}
+# ============================ ЗЕЛЬЯ ============================
+
+const POTION_DEFS := {
+"Ядовитая склянка":{"icon":"poison","color":Color("7ac74f"),"desc":"6 яда врагу","eff":"poison","val":6},
+"«Я»-энергетик":{"icon":"bolt","color":Color("ffd84a"),"desc":"+2 энергии","eff":"energy","val":2},
+"Эликсир второй жизни":{"icon":"heart","color":Color("ff5a8a"),"desc":"+20 HP","eff":"heal","val":20},
+"Зелье силы":{"icon":"rage","color":Color("e8483f"),"desc":"+3 силы","eff":"strength","val":3},
+"Дымовая бомба":{"icon":"weak","color":Color("9a9aa8"),"desc":"Обычные враги пропускают 1 ход; боссы ослабляются","eff":"freeze","val":1},
+
+"Малое зелье жизни":{"icon":"heart","color":Color("e56b79"),"desc":"Восстановить 30% макс. HP","eff":"heal_percent","val":0.30},
+"Большое зелье жизни":{"icon":"heart","color":Color("f08a9b"),"desc":"Восстановить 50% макс. HP","eff":"heal_percent","val":0.50},
+"Каменная настойка":{"icon":"shield2","color":Color("9b9ba8"),"desc":"+15 блока в этом бою","eff":"block","val":15},
+"Настой шипов":{"icon":"shield","color":Color("a9b36b"),"desc":"+5 шипов в этом бою","eff":"thorns","val":5},
+"Слеза очищения":{"icon":"heart","color":Color("83d9d2"),"desc":"Снимает яд, ожог и слабость","eff":"cleanse","val":1},
+"Бомба слизи":{"icon":"poison","color":Color("7ac74f"),"desc":"Наложить 8 яда всем врагам","eff":"poison_all","val":8},
+"Огненная бомба":{"icon":"flame","color":Color("ff8c3a"),"desc":"Наложить 6 поджога всем врагам","eff":"burn_all","val":6},
+"Кровавая игла":{"icon":"dagger","color":Color("bd405a"),"desc":"Наложить 6 кровотечения всем врагам","eff":"bleed_all","val":6},
+"Эликсир концентрации":{"icon":"bolt","color":Color("ffd84a"),"desc":"Добрать 3 карты","eff":"draw","val":3},
+"Зелье точности":{"icon":"rage","color":Color("d5b45a"),"desc":"+25% крит. шанса в этом бою","eff":"crit","val":0.25},
+"Зелье тени":{"icon":"weak","color":Color("8984c8"),"desc":"+25% уклонения в этом бою","eff":"dodge","val":0.25},
+"Эликсир вампира":{"icon":"heart","color":Color("b84e70"),"desc":"Атаки лечат 4 HP в этом бою","eff":"lifesteal","val":4},
+"Настой регенерации":{"icon":"heart","color":Color("5ec27a"),"desc":"+5 HP в начале хода в этом бою","eff":"regen","val":5},
+"Зелье ярости":{"icon":"rage","color":Color("e8483f"),"desc":"+6 силы в этом бою","eff":"strength","val":6},
+"Эликсир разрушения":{"icon":"sword","color":Color("d66a4f"),"desc":"Двойной урон до конца боя","eff":"double_damage","val":1},
+"Пыль уязвимости":{"icon":"weak","color":Color("b8b83a"),"desc":"Все враги получают уязвимость на 2 хода","eff":"vulnerability","val":2},
+"Ледяная фляга":{"icon":"ice","color":Color("6fd8ff"),"desc":"Обычные враги пропускают 1 ход; боссы ослабляются","eff":"freeze","val":1},
+"Слабительный дым":{"icon":"weak","color":Color("a3a3b6"),"desc":"Урон врагов -3 до конца боя","eff":"weaken","val":3},
+"Кровавый эликсир":{"icon":"heart","color":Color("b33d55"),"desc":"+10 макс. HP и восстановить 10 HP","eff":"max_hp","val":10},
+"Настой маны":{"icon":"bolt","color":Color("6db7ed"),"desc":"+2 энергии сейчас","eff":"energy","val":2},
+"Зелье прорыва":{"icon":"pierce","color":Color("c8a850"),"desc":"Следующие 3 атаки игнорируют блок","eff":"pierce","val":3},
+"Зелье охотника":{"icon":"dagger","color":Color("d27b54"),"desc":"Нанести 12 урона самому слабому врагу","eff":"execute","val":12},
+"Эликсир выносливости":{"icon":"shield2","color":Color("8ba2b0"),"desc":"+1 максимальная энергия на этот бой","eff":"max_energy","val":1},
+"Зелье отражения":{"icon":"shield","color":Color("82b6c8"),"desc":"+8 шипов в этом бою","eff":"thorns","val":8},
+"Эликсир ясности":{"icon":"bolt","color":Color("c6d9f0"),"desc":"Сбросить слабость и добрать 2 карты","eff":"clarity","val":2},
+"Гранатовый настой":{"icon":"flame","color":Color("bd7548"),"desc":"Наложить 4 поджога всем врагам и получить 4 блока","eff":"burn_block","val":4},
+"Грозовая колба":{"icon":"bolt","color":Color("f2d85a"),"desc":"Нанести 8 урона всем врагам","eff":"damage_all","val":8},
+"Настой бастиона":{"icon":"shield2","color":Color("8ba2b0"),"desc":"Получить 10 блока и 4 шипа","eff":"guard","val":10,"extra":4},
+"Эликсир импульса":{"icon":"bolt","color":Color("75c8e8"),"desc":"Получить 2 энергии и добрать 2 карты","eff":"energy_draw","val":2},
+"Зелье крепкой крови":{"icon":"heart","color":Color("a83d56"),"desc":"Восстановить 8 HP и получить 8 блока","eff":"fortify","val":8},
+}
+
+const MAX_POTIONS := 5
+
+const RELICS := {
+"Шестерня Фёдора":{"desc":"В начале каждого хода +1 энергия и +4 блока. Шестерня наконец-то работает.","rarity":"epic","eff":"fedor_gear","val":1,"obtain":"Механик лифтов Фёдор"},
+"Сердце бездны":{"desc":"+10 макс. HP","rarity":"common","eff":"max_hp","val":10,"obtain":"Боссы и Сундуки"},
+"Кровавый камень":{"desc":"Восстанавливает 4 HP после каждого боя","rarity":"common","eff":"end_heal","val":4,"obtain":"События"},
+"Проклятая монета":{"desc":"+8 золота за победу","rarity":"common","eff":"gold","val":8,"obtain":"События"},
+"Амулет охотника":{"desc":"Первый удар в бою наносит +10 урона","rarity":"common","eff":"first_hit","val":10,"obtain":"Сундуки"},
+"Пепел феникса":{"desc":"1 раз за забег: возрождение с 50% HP","rarity":"rare","eff":"revive","val":50,"obtain":"Элитные враги"},
+"Око бездны":{"desc":"Даёт +10% к шансу критического удара","rarity":"rare","eff":"crit","val":10,"obtain":"Магазин"},
+"Клинок жертвы":{"desc":"Атаки +20%, но вы теряете 2 HP за атаку","rarity":"rare","eff":"risk_dmg","val":20,"obtain":"События"},
+"Зеркало душ":{"desc":"Возвращает 3 урона атакующему","rarity":"rare","eff":"thorns","val":3,"obtain":"Магазин"},
+"Корона мученика":{"desc":"+1 энергии каждый ход, но −2 HP/ход","rarity":"epic","eff":"risky_energy","val":1,"obtain":"Боссы"},
+"Сердце дракона":{"desc":"+20 макс. HP","rarity":"epic","eff":"max_hp","val":20,"obtain":"Боссы"},
+"Слеза богини":{"desc":"Восстанавливает 15 HP после боя","rarity":"epic","eff":"end_heal","val":15,"obtain":"События"},
+"Кольцо власти":{"desc":"+1 энергии в начале каждого хода","rarity":"epic","eff":"energy_per_turn","val":1,"obtain":"Боссы"},
+"Книга тайн":{"desc":"+1 карта в начале каждого хода","rarity":"epic","eff":"draw","val":1,"obtain":"Боссы"},
+"Меч короля Артура":{"desc":"Атаки наносят +7 урона","rarity":"legendary","eff":"weapon_dmg","val":7,"obtain":"Секретное событие"},
+"Грааль":{"desc":"Восстанавливает 35% максимального HP после каждого этажа","rarity":"legendary","eff":"floor_heal","obtain":"Боссы"},
+"Венец тьмы":{"desc":"+5 силы, но −10 макс. HP","rarity":"legendary","eff":"dark_crown","obtain":"События"},
+"Скипетр богов":{"desc":"+2 энергии в начале хода","rarity":"legendary","eff":"energy_per_turn","val":2,"obtain":"Финальный босс"},
+"Щит Ахиллеса":{"desc":"+8 блока в начале хода","rarity":"legendary","eff":"stone","val":8,"obtain":"Финальный босс"},
+"Перчатка титана":{"desc":"Атаки наносят +5 урона","rarity":"legendary","eff":"weapon_dmg","val":5,"obtain":"Секретное событие"},
+"Ключ вселенной":{"desc":"Все карты стоят 0 (1 раз/бой)","rarity":"legendary","eff":"free_turn","obtain":"Секретное событие"},
+
+"Сердце лесного духа":{"desc":"+12 к максимальному HP","rarity":"common","eff":"max_hp","val":12,"obtain":"События лесного биома"},
+"Маска кровопийцы":{"desc":"+2 HP за каждую успешную атаку","rarity":"rare","eff":"lifesteal","val":2,"obtain":"Элитные враги"},
+"Плащ теней":{"desc":"+8% уклонения от атак","rarity":"rare","eff":"dodge","val":8,"obtain":"Сундуки"},
+"Знак охотника":{"desc":"Первый удар каждого боя наносит +8 урона","rarity":"common","eff":"first_hit","val":8,"obtain":"Обычные бои"},
+"Клык отравителя":{"desc":"Атаки накладывают +2 яда","rarity":"rare","eff":"atk_poison","val":2,"obtain":"События болот"},
+"Угольный оберег":{"desc":"Атаки накладывают +2 поджога","rarity":"rare","eff":"atk_burn","val":2,"obtain":"Сундуки кузни"},
+"Каменная печать":{"desc":"+4 блока в начале каждого хода","rarity":"common","eff":"stone","val":4,"obtain":"Сундуки"},
+"Глаз сокола":{"desc":"+8% к шансу критического удара","rarity":"uncommon","eff":"crit","val":8,"obtain":"Магазин"},
+"Склянка ярости":{"desc":"+4 к урону атак","rarity":"uncommon","eff":"weapon_dmg","val":4,"obtain":"Элитные враги"},
+"Жетон кладоискателя":{"desc":"+6 Я-коинов за каждую победу","rarity":"common","eff":"gold","val":6,"obtain":"События"},
+"Чаша прилива":{"desc":"Восстанавливает 8 HP после каждого боя","rarity":"uncommon","eff":"end_heal","val":8,"obtain":"События воды"},
+"Лист вечности":{"desc":"Восстанавливает 10 HP после каждого боя","rarity":"rare","eff":"end_heal","val":10,"obtain":"Сундуки леса"},
+"Рог ярости":{"desc":"+3 к базовому урону атак","rarity":"rare","eff":"flat_dmg","val":3,"obtain":"Элитные враги"},
+"Зуб титана":{"desc":"Атаки наносят +12% урона, но отнимают 1 HP","rarity":"rare","eff":"risk_dmg","val":12,"obtain":"События гор"},
+"Сапфировая мантия":{"desc":"Получаемый удар не превышает 22 HP","rarity":"epic","eff":"damage_cap","val":22,"obtain":"Боссы"},
+"Звёздный компас":{"desc":"+1 карта в начале каждого хода","rarity":"epic","eff":"draw","val":1,"obtain":"Секретные комнаты"},
+"Аккумулятор древних":{"desc":"+1 энергии в начале каждого хода","rarity":"epic","eff":"energy_per_turn","val":1,"obtain":"Элитные враги"},
+"Камень хранителя":{"desc":"+5 блока в начале каждого хода","rarity":"rare","eff":"stone","val":5,"obtain":"Сундуки"},
+"Медное зеркало":{"desc":"Возвращает 4 урона атакующему","rarity":"rare","eff":"thorns","val":4,"obtain":"Магазин"},
+"Пламенное сердце":{"desc":"+1 HP в начале каждого хода","rarity":"epic","eff":"regen","val":1,"obtain":"Боссы"},
+"Нить судьбы":{"desc":"+12% к шансу критического удара","rarity":"epic","eff":"crit","val":12,"obtain":"Секретные события"},
+"Крыло гарпии":{"desc":"+10% уклонения от атак","rarity":"rare","eff":"dodge","val":10,"obtain":"События небесного биома"},
+"Печать голема":{"desc":"Получаемый удар не превышает 20 HP","rarity":"epic","eff":"damage_cap","val":20,"obtain":"Элитные големы"},
+"Рунный генератор":{"desc":"+1 энергии в начале каждого хода","rarity":"epic","eff":"energy_per_turn","val":1,"obtain":"Магазин"},
+"Книга эха":{"desc":"+1 карта в начале каждого хода","rarity":"epic","eff":"draw","val":1,"obtain":"Архив"},
+"Жемчуг глубин":{"desc":"+18 к максимальному HP","rarity":"epic","eff":"max_hp","val":18,"obtain":"Боссы водных биомов"},
+"Осколок бездны":{"desc":"Атаки наносят +8 урона","rarity":"legendary","eff":"weapon_dmg","val":8,"obtain":"Финальные боссы"},
+"Кровавый договор":{"desc":"+2 HP за каждую успешную атаку","rarity":"epic","eff":"lifesteal","val":2,"obtain":"Алтари крови"},
+"Позолоченный зуб":{"desc":"+20 Я-коинов за каждую победу","rarity":"uncommon","eff":"gold","val":20,"obtain":"Сундуки сокровищ"},
+"Лампа судьи":{"desc":"Первый удар каждого боя наносит +15 урона","rarity":"legendary","eff":"first_hit","val":15,"obtain":"Тронный зал"},
+}
+
+const ACHIEVEMENTS := {
+"first_blood":{"name":"Первая кровь","desc":"Одержать первую победу"},
+"boss_slayer":{"name":"Убийца боссов","desc":"Победить первого босса"},
+"boss_x3":{"name":"Гроза бездны","desc":"Победить 3-х боссов"},
+"rich":{"name":"Богач","desc":"Накопить 300 Я-коинов"},
+"cursed":{"name":"Проклятый","desc":"Взять проклятие у алтаря"},
+"collector":{"name":"Коллекционер","desc":"Собрать полный комплект снаряжения"},
+"friend":{"name":"Не один","desc":"Найти спутника"},
+"upgrader":{"name":"Мастер клинка","desc":"Улучшить карту у костра"},
+"survivor":{"name":"Выживший","desc":"Дойти до 10-го этажа"},
+"clean":{"name":"Чистые руки","desc":"Победить без проклятий в колоде"},
+"story_start":{"name":"Начало пути","desc":"Начать первый забег"},
+"boss_2":{"name":"Второй шаг","desc":"Победить 2-х боссов"},
+"boss_4":{"name":"Покоритель","desc":"Победить 4-х боссов"},
+"boss_8":{"name":"Легенда","desc":"Победить 8 боссов"},
+"floor_100":{"name":"На вершине","desc":"Дойти до 100-го этажа"},
+"ending_good":{"name":"Светлый финал","desc":"Достичь хорошей концовки"},
+"ending_true":{"name":"Истинное сияние","desc":"Открыть истинную концовку Замка Яндекса"},
+"ending_neutral":{"name":"На грани","desc":"Достичь нейтральной концовки"},
+"ending_bad":{"name":"Падение","desc":"Погибнуть в финале"},
+"ending_dark":{"name":"Пучина тьмы","desc":"Погрязнуть в тьме: погибнуть или победить с 5+ проклятиями"},
+"relic_5":{"name":"Собиратель реликвий","desc":"Собрать 5 реликвий"},
+"relic_10":{"name":"Хранитель мощи","desc":"Собрать 10 реликвий"},
+"relic_20":{"name":"Владыка реликвий","desc":"Собрать все 51 реликвию"},
+"companion_1":{"name":"Первый друг","desc":"Найти первого спутника"},
+"companion_3":{"name":"Отряд","desc":"Собрать 3-х спутников"},
+"companion_5":{"name":"Братство","desc":"Собрать всех 5 спутников"},
+"quest_done":{"name":"Верный союзник","desc":"Завершить квест спутника"},
+"quest_3":{"name":"Наставник","desc":"Завершить 3 квеста"},
+"quest_all":{"name":"Легендарный вождь","desc":"Завершить все квесты"},
+"cards_50":{"name":"Картёжник","desc":"Собрать 50 разных карт"},
+"cards_100":{"name":"Мастер карт","desc":"Собрать 100 разных карт"},
+"cards_200":{"name":"Коллекционер карт","desc":"Собрать 200 разных карт"},
+"equip_10":{"name":"Снаряжён","desc":"Собрать 10 предметов"},
+"equip_30":{"name":"Арсенал","desc":"Собрать 30 предметов"},
+"equip_54":{"name":"Оружейник","desc":"Собрать все 61 предмет"},
+"legendary_1":{"name":"Легендарная карта","desc":"Получить первую легендарную карту"},
+"legendary_5":{"name":"Легенды","desc":"Получить 5 легендарных карт"},
+"talent_1":{"name":"Первый талант","desc":"Открыть первый талант"},
+"talent_all":{"name":"Мастер путей","desc":"Открыть все таланты"},
+"floor_15":{"name":"Глубже некуда","desc":"Дойти до 15-го этажа"},
+"floor_20":{"name":"Покоритель глубин","desc":"Дойти до 20-го этажа"},
+"floor_50":{"name":"Хозяин замка","desc":"Дойти до 50-го этажа"},
+"no_damage":{"name":"Неуязвимый","desc":"Пройти этаж без урона"},
+"one_turn":{"name":"Мгновение","desc":"Убить врага за 1 ход"},
+}
+
+const BOSS_BONUSES := {
+"hp":{"name":"Стойкость","desc":"+8 макс. HP сейчас","color":Color("5ec27a")},
+"energy":{"name":"Поток силы","desc":"+1 макс. энергии","color":Color("ffd84a")},
+"gold":{"name":"Кошелёк","desc":"+25 Я-коинов","color":Color("d8a83a")},
+"card":{"name":"Наследие","desc":"+Метеор в колоду","color":Color("ff5a2a")},
+}
+# НПС-СТРАННИКИ: герои на пути рассказывают истории о замке Яндекса
+
+const WANDERERS := [
+{"name":"Старый картограф Яша","map":"skel","story":["Яша: «Я рисовал карты замка Яндекса ещё при старом Мастере. Каждая лестница была подписана его рукой».","Яша: «Когда пришла Бездна, чернила на картах почернели. Но линии остались. Иди по ним, страж».","Яша: «Если карта покажется перевёрнутой — не паникуй. Возможно, это просто я держу её вверх ногами»."],"gift":{"gold":48}},
+{"name":"Бывший стражник Гоша","map":"skel","story":["Гоша: «Я стоял на юго-западной башне. Приказ был: держать свет. Я... отвлёкся на ужин».","Гоша: «Замок простил меня. Я себя — нет. Возьми мой паёк, страж. Доведи дело до конца».","Гоша: «С тех пор я не пропускаю ни одной смены. Даже когда смена — это я сам и больше никого»."],"gift":{"heal":32,"gold":18}},
+{"name":"Хранительница архива Ада","map":"shaman","story":["Ада: «В архивах замка хранились все письма, что когда-либо доходили до Яндекса. Бездна сожгла полки, но не слова».","Ада: «Я спрятала одну страницу под корнем гриба. Она ждёт того, кто дойдёт до трона».","Ада: «И, пожалуйста, не ставь книги на пол. Даже конец света не отменяет библиотечный порядок»."],"gift":{"card_random":"rare","gold":24}},
+{"name":"Певица с крыш Лика","map":"angel","story":["Лика: «Я пела на крыше замка, пока не погасли Я-фонари. Последнюю песню я не допела».","Лика: «Допой её за меня, страж. На троне Бездны. Пусть тьма узнает, как звучит Яндекс».","Лика: «Не волнуйся, если не попадёшь в ноты. Здесь даже стены давно поют фальшиво»."],"gift":{"gold":58}},
+{"name":"Механик лифтов Фёдор","map":"golem","story":["Фёдор: «Я чинил лифты замка. Сто этажей вверх, сто вниз. Бездна застряла между этажами — я выключил свет, чтобы она не нашла кнопку».","Фёдор: «Возьми запасную шестерню. Где-то она заведёт то, что давно стоит».","Фёдор: «И не нажимай красную кнопку. Она не запускает лифт. Она вызывает меня на работу»."],"gift":{"relic":"Шестерня Фёдора","gold":32,"heal":18}},
+]
+
+const STORY_INTRO_SCENES := [
+	{"title":"I. ЗАМОК ЯНДЕКСА","body":"Над землёй возвышается Замок Яндекса. Сто этажей, десятки залов и лестницы, ведущие туда, куда обычному человеку лучше не заглядывать. Когда-то здесь работали кузницы, архивы и караульные палаты. Замок был неприступен — по крайней мере, так считали.","dialogue":"Летописец: «Здесь каждый камень помнит чьи-то шаги».","location":"Пролог · Врата замка"},
+	{"title":"II. ПАДЕНИЕ","body":"Никто не знает, когда появилась Бездна. Сначала пропали служащие, затем замолчали дозорные. На нижних этажах погас свет. Катакомбы наполнились мёртвыми, споры проросли сквозь стены, лёд остановил время, а в кузнях снова заработали молоты — хотя кузнецы давно перестали быть людьми.","dialogue":"Гоша: «Приказ был держать пост. Я думал, у нас ещё будет время».","location":"Пролог · Последние дни караула"},
+	{"title":"III. РУНИ","body":"Ты — Руни, последний известный страж старого караула. Ты помнишь запах оружейной стали, шаги в караульной и голос, который однажды произнёс приказ. Лицо говорившего стёрлось из памяти. Остались только слова и старый фонарь.","dialogue":"Руни: «Держи свет. Даже если однажды забудешь, ради чего».","location":"Пролог · Караульная палата"},
+	{"title":"IV. ДЕСЯТЬ ОБЛАСТЕЙ","body":"Впереди десять областей замка и десять хозяев. Каждый этаж хранит часть прошлого: голоса, имена, ошибки и обещания. Спутники могут помочь тебе, но у каждого своя причина подняться выше. Некоторые знают о Руни больше, чем должны.","dialogue":"Элира: «Не всякая дверь ведёт наружу. Иногда она ведёт к воспоминанию».","location":"Пролог · Карта ста этажей"},
+	{"title":"V. ПОСЛЕДНИЕ СЛОВА","body":"На вершине находится Трон Бездны. Ты не знаешь, кто сидит на нём, кем был Мастер и почему старый караул исчез. Но теперь ты знаешь главное: ни одна история не должна закончиться тем, что её имя стёрли.","dialogue":"Руни: «Сто этажей… И ни одной нормальной лестницы. Ладно. Мастер, надеюсь, ты знал, что делаешь. Я иду».","location":"Пролог · Перед первым шагом"},
+]
+
+const STORY_ARCS := [
+	{"name":"Катакомбы","owner":"Смотритель Сводов","desc":"Старый караул продолжает нести службу даже после смерти. На стенах проступает знак исчезнувшего отряда.","reveal":"Первая зацепка: Руни находит знак старого караула и понимает, что стражи не просто погибли — их память удерживает замок.","from":0,"to":0,"color":Color("667b9e")},
+	{"name":"Грибные гроты","owner":"Мастер Спор","desc":"Споры сохраняют голоса погибших и повторяют слова людей, которых Руни не помнит.","reveal":"Первая подсказка о Мастере: среди спор слышен голос, произносящий приказ «Держи свет», но лицо говорившего остаётся скрытым.","from":1,"to":1,"color":Color("5b9b76")},
+	{"name":"Ледяные пещеры","owner":"Часовщик Мороза","desc":"Лёд удерживает последние мгновения караула. Воспоминания Руни противоречат друг другу.","reveal":"Руни видит две версии одного события: в одной караул отступил, в другой — остался. Обе памяти кажутся настоящими.","from":2,"to":2,"color":Color("78b6d5")},
+	{"name":"Кузня Бездны","owner":"Кузнец Пепла","desc":"Кузни продолжают создавать оружие для Бездны. На наковальнях лежат клейма прежних защитников.","reveal":"Часть чудовищ когда-то была стражами. Их броня и оружие всё ещё носят знаки старого караула.","from":3,"to":3,"color":Color("c36a42")},
+	{"name":"Кристальные шахты","owner":"Сборщик Долгов","desc":"Кристаллы записывают голоса и воспоминания. Некоторые записи старше самой Бездны.","reveal":"Катастрофа началась задолго до появления Бездны: кристаллы хранят первые нарушенные обещания замка.","from":4,"to":4,"color":Color("9b78c7")},
+	{"name":"Проклятое болото","owner":"Хозяйка Топей","desc":"Топь подменяет воспоминания и заставляет путников принимать чужие сожаления за собственные.","reveal":"Руни впервые не уверен, что все его воспоминания принадлежат ему. Болото показывает прошлое, которое он никогда не проживал.","from":5,"to":5,"color":Color("76934f")},
+	{"name":"Небесная крепость","owner":"Командор Небесной Стражи","desc":"В небесных камерах удерживают пленников и пропавших стражей. Здесь переплетаются истории спутников.","reveal":"Следы старого караула ведут к пленникам. Судьба сестры Лиры и других исчезнувших становится частью истории замка.","from":6,"to":6,"color":Color("8da7d9")},
+	{"name":"Обитель богов","owner":"Жрец Золотой Печати","desc":"Даже боги не смогли остановить распад. Под золотыми печатями скрыта часть настоящего имени замка.","reveal":"Элира получает ключ к запретной книге: имя замка нельзя присвоить — оно принадлежит всем, кто называл его домом.","from":7,"to":7,"color":Color("c5a45a")},
+	{"name":"Временной разлом","owner":"Корректор Времени","desc":"Руни встречает отражения себя — тех, кто сделал другой выбор и пришёл к иным исходам.","reveal":"Каждое отражение помнит другой приказ Мастера. Ни одно не раскрывает его личности, но все помнят обещание о свете.","from":8,"to":8,"color":Color("9a73c8")},
+	{"name":"Трон Бездны","owner":"Сам Замок Яндекса","desc":"На вершине раскрывается связь Бездны с забытыми обещаниями стражей. Последняя дверь ведёт к голосу, который Руни так и не может назвать.","reveal":"Бездна — не просто чудовище. Это забытые обещания стражей, включая обещание самого Руни. Истина о Мастере остаётся за последней дверью.","from":9,"to":9,"color":Color("b54e5c")},
+]
+
+const BIOME_OWNERS := [
+	"Смотритель Сводов", "Мастер Спор", "Часовщик Мороза", "Кузнец Пепла", "Сборщик Долгов",
+	"Хозяйка Топей", "Командор Небесной Стражи", "Жрец Золотой Печати", "Корректор Времени", "Сам Замок Яндекса"
+]
+
+const EVENT_STORY_LINES := {
+	"торговец": ["Торговец: «Монеты здесь звенят громче молитв. Не спрашивай, чьи лица чеканят на них».", "Торговец: «На этом этаже даже сдача помнит прежнего владельца»."],
+	"кузнец": ["Кузнец: «Я чинил двери, пока они не начали захлопываться на тех, кто внутри».", "Кузнец: «Металл честнее Замка. Он хотя бы показывает, где сломался»."],
+	"алтарь": ["Алтарь: «Плата принята. Замок всегда берёт чуть больше, чем обещает».", "Алтарь: «Не проси благословения. Здесь даже боги числятся жильцами»."],
+	"знамя": ["Знамя: «Под этими цветами когда-то шли целые отряды. Никто из них не вернулся»." , "Знамя: «Ткань пережила огонь, но помнит каждого, кто держал древко»."],
+	"default": ["Стены шепчут: «Каждый выбор останется в Замке дольше, чем ты».", "Руни: «Это место меняет вывески, но никогда — цену»." ]
+}
+
+const RELIC_LORE := {
+	"Шестерня Фёдора":"Шестерня Фёдора — зубчатое сердце старого лифта. Она заводит механизм каждый ход: подаёт энергию и раскрывает защитный щит.",
+	"Сердце бездны":"Сердце бездны — камень, который продолжал биться после того, как Замок забыл имя своего создателя.",
+	"Кровавый камень":"Кровавый камень — печать лекаря, лечившего стражей ценой собственной крови.",
+	"Проклятая монета":"Проклятая монета — плата за сделку, которую Замок заключил сам с собой.",
+	"Амулет охотника":"Амулет охотника — жетон дозорного, первым заметившего, что стены начали двигаться.",
+	"Пепел феникса":"Пепел феникса — обломок крыла, сгоревшего над самой первой башней.",
+	"Око бездны":"Око бездны — глаз прежнего смотрителя. Он всё ещё видит следующий удар.",
+	"Клинок жертвы":"Клинок жертвы — оружие, которое требует плату за каждый верный замах.",
+	"Зеркало душ":"Зеркало душ — осколок зеркала в покоях торговца. Оно отражает не лицо, а намерение.",
+	"Корона мученика":"Корона мученика — венец стража, который решил, что долг важнее собственной жизни.",
+	"Сердце дракона":"Сердце дракона — тёплый кристалл из печи, где когда-то плавили небесную сталь.",
+	"Слеза богини":"Слеза богини — капля света, упавшая в Архив, когда боги отвернулись.",
+	"Кольцо власти":"Кольцо власти — печать управляющего, открывавшая двери даже после его смерти.",
+	"Книга тайн":"Книга тайн — каталог этажей, которые Замок стёр из всех карт.",
+	"Меч короля Артура":"Меч короля Артура — клинок, который отказался признавать хозяином кого-либо из владельцев Замка.",
+	"Грааль":"Грааль — чаша, из которой последний хранитель поил тех, кто возвращался с нижних этажей.",
+	"Венец тьмы":"Венец тьмы — корона, выросшая из проклятия, которое слишком долго не снимали.",
+	"Скипетр богов":"Скипетр богов — ключ от верхней галереи, где время течёт по приказу.",
+	"Щит Ахиллеса":"Щит Ахиллеса — щит, на котором записаны все удары, пережитые прежними искателями.",
+	"Перчатка титана":"Перчатка титана — часть доспеха лифтового гиганта, державшего башню на плечах.",
+	"Ключ вселенной":"Ключ вселенной — отмычка к двери, которую Замок поклялся никогда не строить.",
+	"Сердце лесного духа":"Сердце лесного духа — семя древнего хранителя грибных гротов. Оно пустило корни в ладони друида, который отказался покинуть лес, когда Замок начал пожирать его тропы.",
+	"Маска кровопийцы":"Маска кровопийцы принадлежала лекарю ночного двора. Он лечил раны искателей, а затем забирал ровно столько крови, чтобы они не помнили его лица.",
+	"Плащ теней":"Плащ теней сшит из сумрака между двумя ударами часов. Смотрители надевали его, когда нужно было пройти мимо дверей, которые умеют замечать живых.",
+	"Знак охотника":"Знак охотника выжжен на жетоне первого дозорного. Его владелец всегда наносил первый удар — не из храбрости, а потому что слишком хорошо знал цену промедлению.",
+	"Клык отравителя":"Клык отравителя извлекли из пасти болотного князя. На его острие до сих пор выступает яд, которым культисты пытались усыпить саму память Замка.",
+	"Угольный оберег":"Угольный оберег — последняя искра кузнеца, пережившего пожар в Пепельной кузне. Он теплится только тогда, когда рядом поднимают оружие.",
+	"Каменная печать":"Каменная печать закрывала ворота шахты, пока рабочие выводили детей наружу. Камень раскололся, но руны всё ещё помнят приказ: «Не пропускать беду за спину».",
+	"Глаз сокола":"Глаз сокола был вставлен в шлем небесного разведчика. Он видел слабое место в доспехе, но никогда не различал, кто стоит по ту сторону прицела.",
+	"Склянка ярости":"Склянка ярости — пробирка алхимика, который смешал собственный гнев с огнём кузни. На стекле выцарапано предупреждение: «Не встряхивать рядом с друзьями».",
+	"Жетон кладоискателя":"Жетон кладоискателя выдавали тем, кто возвращался из сокровищницы с пустыми руками. Он приносит монету за победу, но напоминает: удача любит тех, кто ещё может идти.",
+	"Чаша прилива":"Чаша прилива была найдена в затопленном молитвенном зале. В ней не вода, а отголосок прилива, который когда-то смыл цепи с пленников нижнего этажа.",
+	"Лист вечности":"Лист вечности сорван с дерева, растущего в трещине между временами. Он не вянет, потому что каждый раз, когда его касаются, лес вспоминает ещё один рассвет.",
+	"Рог ярости":"Рог ярости принадлежал капитану гарнизона, который трубил не к атаке, а к отступлению. Его звук до сих пор заставляет клинки искать дорогу вперёд.",
+	"Зуб титана":"Зуб титана — осколок клыка великана, которого Замок заставил держать небесную кузню. Он усиливает удар, но требует маленькую кровавую плату за каждое применение.",
+	"Сапфировая мантия":"Сапфировая мантия соткана из ледяных нитей часового мастера. Она не останавливает рану полностью, зато не позволяет одному удару решить судьбу владельца.",
+	"Звёздный компас":"Звёздный компас указывает не на север, а на следующую мысль, которую Замок ещё не успел стереть. Его стрелка дрожит, когда рядом находится забытый этаж.",
+	"Аккумулятор древних":"Аккумулятор древних питал подъёмник, перевозивший заключённых к трону. После падения смотрителей он сохранил заряд, но больше не признаёт ни одного приказа.",
+	"Камень хранителя":"Камень хранителя лежал в основании бастиона. Стражи передавали его из рук в руки, пока не забыли, кто первым попросил укрыть остальных.",
+	"Медное зеркало":"Медное зеркало отливали для дуэлиста, который не умел уклоняться. Оно возвращает обидчику часть его силы — и каждый раз оставляет на поверхности новую царапину.",
+	"Пламенное сердце":"Пламенное сердце — уголь, в котором заперли последний вздох огненного духа. Он согревает раны, но шепчет, что когда-нибудь потребует вернуться в кузню.",
+	"Нить судьбы":"Нить судьбы была вытянута из плаща прорицательницы, исчезнувшей в часовом разломе. Она связывает случай и выбор, но никогда не показывает, какой из них был первым.",
+	"Крыло гарпии":"Крыло гарпии сняли с ветрового колокола небесной крепости. Оно шуршит перед ударом и будто подсказывает телу, куда не следует вставать.",
+	"Печать голема":"Печать голема — сердечный знак каменного стража, который отказался выполнять последний приказ. Его броня всё ещё принимает на себя то, что должно было достаться хозяину.",
+	"Рунный генератор":"Рунный генератор собирали инженеры лифтовой башни. Он питает один лишний механизм каждый ход, хотя его создатель клялся, что «лишнего» в Замке не бывает.",
+	"Книга эха":"Книга эха записывает не слова, а решения, которые могли быть приняты. Каждая пустая страница — чей-то несостоявшийся путь по коридорам Замка Яндекса.",
+	"Жемчуг глубин":"Жемчуг глубин вырос в раковине, найденной под затопленным тронным залом. Внутри слышно море, которого нет ни на одной карте.",
+	"Осколок бездны":"Осколок бездны — часть чёрного зеркала под последней лестницей. Он усиливает клинок, но отражает не врага, а то, кем владелец может стать.",
+	"Кровавый договор":"Кровавый договор подписали два стража, обещавшие не оставлять друг друга внизу. Один исчез, второй превратил обещание в реликвию, чтобы долг не растворился вместе с памятью.",
+	"Позолоченный зуб":"Позолоченный зуб — зуб старого казначея, который пытался спрятать последнюю монету Замка во рту. С тех пор он звенит после каждой победы и не даёт забыть цену жадности.",
+	"Лампа судьи":"Лампа судьи освещала зал, где решали, кому разрешено подняться наверх. Её пламя вспыхивает перед первым ударом и гаснет только тогда, когда приговор уже исполнен.",
+}
+
+const COMPANION_ARCS := {
+	"Лира":{"why":"Лира ищет сестру, исчезнувшую в небесных покоях.","goal":"На вершине она хочет открыть двери камер, где Замок держит пропавших.","ending":"Если квест Лиры завершён, в светлом финале её сестра выводит освобождённых искателей через открытые врата."},
+	"Бром":{"why":"Бром оставил деревню, чтобы тени больше не могли добраться до неё через Замок.","goal":"Ему нужно сломать механизм, посылающий чудовищ вниз по шахтам.","ending":"Если квест Брома завершён, он удерживает разрушенный лифт и даёт беженцам время уйти."},
+	"Ная":{"why":"Ная ищет способ исцелить стражей, которых Замок превратил в живые печати.","goal":"На вершине она хочет вернуть им имена и свободу воли.","ending":"Если квест Наи завершён, исцелённые хранители помогают разрушить проклятые печати."},
+	"Тор":{"why":"Тор пришёл за честным поединком с чемпионом, которого Замок забрал у него.","goal":"Он хочет доказать, что сила не обязана служить владельцу башни.","ending":"Если квест Тора завершён, он бросает вызов новому владельцу и не даёт ему править без сопротивления."},
+	"Элира":{"why":"Элира ищет запретную книгу, где записано настоящее имя Замка.","goal":"Она хочет переписать последнюю страницу истории башни.","ending":"Если квест Элиры завершён, её знание раскрывает скрытый путь к истинной концовке."},
+}
+
+const COMPANION_BIOME_BANTER := {
+	"Лира":[
+		"Лира: «В этих катакомбах сестра оставила знак. Я узнаю её почерк даже на камне».",
+		"Лира: «Споры цепляются к тетиве. Если лук начнёт чихать, стреляйте без меня».",
+		"Лира: «Лёд хранит следы. Главное — не перепутать их с теми, что ведут в пропасть».",
+		"Лира: «Я слышу звон кузни. Там делали кандалы для моего отряда».",
+		"Лира: «Каждый кристалл отражает меня. Ни один не показывает, насколько я устала».",
+		"Лира: «Туман врёт. Моя сестра всегда пела фальшиво — и это я точно помню».",
+		"Лира: «Небесные камеры близко. Я не уйду, пока не открою каждую».",
+		"Лира: «Если боги знают ответы, пусть хотя бы научатся говорить ясно».",
+		"Лира: «Я вижу другие версии себя. Ни одна не бросила поиски».",
+		"Лира: «В этот раз я не буду искать дверь одна. Мы откроем её вместе».",
+	],
+	"Бром":[
+		"Бром: «Каменные своды напоминают мой дом. Только крыша у нас протекала меньше».",
+		"Бром: «Не ешьте грибы. Особенно те, которые сами просят попробовать».",
+		"Бром: «Я могу согреть отряд. Но растапливать целую пещеру — это уже не щит, а работа кузнеца».",
+		"Бром: «Пахнет железом. Значит, здесь можно найти детали для моего щита».",
+		"Бром: «Кристаллы звенят, когда рядом тени. Деревне пригодился бы такой колокол».",
+		"Бром: «Топь хочет, чтобы мы остались. У меня дома и так дел хватает».",
+		"Бром: «Держим строй. Внизу ждут люди, и я не собираюсь подвести их снова».",
+		"Бром: «Если боги хотели помощи, могли бы прислать лестницу, а не загадку».",
+		"Бром: «Я не доверяю времени. Оно всегда забирает больше, чем обещает вернуть».",
+		"Бром: «Когда всё закончится, я построю ворота, которые нельзя будет закрыть изнутри».",
+	],
+	"Ная":[
+		"Ная: «Даже мёртвые здесь не находят покоя. Я слышу их боль под камнем».",
+		"Ная: «Споры сохраняют голоса. Возможно, они сохраняют и путь к исцелению».",
+		"Ная: «Лёд остановил раны, но не вылечил их. Нам нужно вернуть этим людям движение».",
+		"Ная: «Огонь кузни может очистить печать. Но сначала нужно понять, чья кровь в ней».",
+		"Ная: «Кристаллы удерживают имена. Я попробую вернуть хотя бы одно».",
+		"Ная: «Туман заставляет вспоминать чужую боль. Дышите ровно и держитесь рядом».",
+		"Ная: «Здесь столько пленников. Я не позволю превратить их в ещё одну легенду о пропаже».",
+		"Ная: «Святость не всегда означает милосердие. Я это поняла слишком поздно».",
+		"Ная: «Временные раны тоже болят. Но, может быть, их можно исцелить памятью».",
+		"Ная: «Я слышу имена. Они возвращаются — одно за другим».",
+	],
+	"Тор":[
+		"Тор: «Кости под ногами — плохая публика. Ни разу не похвалили мой удар».",
+		"Тор: «Если гриб хочет поединка, пусть сначала научится держать оружие».",
+		"Тор: «Лёд скользкий. Отлично. Так победа будет выглядеть ещё эффектнее».",
+		"Тор: «Эта кузня сделала много оружия. Ни одного достойного противника».",
+		"Тор: «Кристальный гигант? Наконец-то кто-то моего роста. Почти».",
+		"Тор: «Топь не умеет драться честно. Уже ненавижу её».",
+		"Тор: «Небесный чемпион ждёт меня. На этот раз без уловок и хозяев».",
+		"Тор: «Боги любят испытания. Я люблю, когда они сами выходят на арену».",
+		"Тор: «Я видел себя, который отступил. Не понравился мне этот парень».",
+		"Тор: «Последний бой. И пусть победитель сам убирает обломки трона».",
+	],
+	"Элира":[
+		"Элира: «В катакомбах есть архивные метки. Кто-то очень старательно прятал их под пылью».",
+		"Элира: «Споры повторяют фразы, но не понимают смысла. Похоже на некоторые заседания совета».",
+		"Элира: «Лёд хранит мгновения. Это прекрасный архив и ужасное место для читателя».",
+		"Элира: «Кузнечные клейма старше Бездны. Значит, история началась раньше, чем нам рассказывали».",
+		"Элира: «Эти кристаллы записали голоса до катастрофы. Мы нашли первую страницу правды».",
+		"Элира: «Болото подменяет память. Я буду записывать каждую мысль, пока она ещё моя».",
+		"Элира: «Камеры устроены как главы книги. Ключ к пленникам должен быть в оглавлении».",
+		"Элира: «Запретная книга здесь. Надеюсь, у неё есть индекс — иначе я откажусь считать это библиотекой».",
+		"Элира: «В разломе есть версии истории, где я нашла имя замка раньше. Я запишу все различия».",
+		"Элира: «Я знаю имя замка. Но имя того, кто отдал первый приказ, пока остаётся тайной».",
+	],
+}
+
+const ENDING_COMIC_COMPANION_FALLBACKS := {
+	"Лира":{"absent":{"speaker":"Освобождённая пленница","text":"«Двери небесных камер открыты. Мы выведем остальных сами, пока путь ещё свободен»."},"unfinished":{"speaker":"Лира","text":"«Я ещё не нашла сестру. Но теперь знаю, где искать, и не позволю замку стереть её след»."}},
+	"Бром":{"absent":{"speaker":"Житель деревни","text":"«Шахтный механизм остановлен. Мы удержим проход и поможем людям выбраться»."},"unfinished":{"speaker":"Бром","text":"«Механизм ещё работает. Я останусь у прохода, пока люди не окажутся в безопасности»."}},
+	"Ная":{"absent":{"speaker":"Освобождённый страж","text":"«Печать ослабла. Я вспомнил своё имя и помогу другим вернуть их память»."},"unfinished":{"speaker":"Ная","text":"«Я ещё не успела исцелить всех. Но хотя бы одно имя уже удалось вернуть»."}},
+	"Тор":{"absent":{"speaker":"Бывший чемпион","text":"«Мой поединок окончен. Я больше не служу трону и сам выберу, за что сражаться»."},"unfinished":{"speaker":"Тор","text":"«Наш поединок ещё впереди. Но я не позволю этому долгу заставить нас бросить остальных»."}},
+	"Элира":{"absent":{"speaker":"Ада","text":"«Запретная книга найдена. Настоящее имя замка больше не спрятать в архиве»."},"unfinished":{"speaker":"Элира","text":"«Книга ещё впереди. Я не успела прочесть её, но теперь знаю, что искать»."}},
+}
+# ПУНКТ 6: Вернул старые фоны (в make_cave_texture)
+
+const BIOMES := [
+{"name":"Катакомбы","wall":Color(0.10,0.11,0.22),"glow":Color(1.0,0.6,0.2,0.12),"enemies":["Крыса-тень","Костяной страж","Око бездны"],"boss":"Смотритель катакомб","boss_map":"skel","intro":["Катакомбы. Здесь начинался замок Яндекса."],"flavor":"Своды дрожат. Впереди — Грибные гроты."},
+{"name":"Грибные гроты","wall":Color(0.06,0.16,0.12),"glow":Color(0.3,1.0,0.7,0.12),"enemies":["Грибной ползун","Спорный призрак","Ядовитая жаба"],"boss":"Древний спор","boss_map":"golem","intro":["Грибные гроты. Споры уже проросли сквозь стены замка."],"flavor":"Споры оседают. Дальше — Ледяные пещеры."},
+{"name":"Ледяные пещеры","wall":Color(0.09,0.14,0.24),"glow":Color(0.5,0.8,1.0,0.14),"enemies":["Морозный волк","Ледяной шаман","Кристальный паук"],"boss":"Ледяной титан","boss_map":"golem","intro":["Ледяные пещеры. Лёд сковал даже время."],"flavor":"Лёд трещит под ногами. Впереди — Кузня бездны."},
+{"name":"Кузня бездны","wall":Color(0.17,0.07,0.06),"glow":Color(1.0,0.4,0.1,0.14),"enemies":["Служитель кузни","Пепельный голем","Кристальный страж"],"boss":"Кузненный идол","boss_map":"golem","intro":["Кузня бездны. Здесь бьётся чёрное сердце замка."],"flavor":"Молоты стихают. Дальше — Кристальные шахты."},
+{"name":"Кристальные шахты","wall":Color(0.14,0.08,0.20),"glow":Color(0.7,0.4,1.0,0.14),"enemies":["Шахтёр-призрак","Страж гранёных глубин","Шахтный паук"],"boss":"Кристальный страж-исполин","boss_map":"golem","intro":["Кристальные шахты. Кристаллы помнят голоса тех, кто здесь погиб."],"flavor":"Кристаллы гаснут. Дальше — Проклятое болото."},
+{"name":"Проклятое болото","wall":Color(0.10,0.14,0.08),"glow":Color(0.5,1.0,0.3,0.12),"enemies":["Болотный утопленник","Ведьма болот","Болотная жаба"],"boss":"Ведьма-королева","boss_map":"golem","intro":["Проклятое болото. Здесь утонули целые армии."],"flavor":"Туман рассеивается. Впереди — Небесная крепость."},
+{"name":"Небесная крепость","wall":Color(0.16,0.16,0.24),"glow":Color(0.8,0.9,1.0,0.16),"enemies":["Небесный рыцарь","Ангел смерти","Грифон"],"boss":"Серафим-хранитель","boss_map":"golem","intro":["Небесная крепость. Здесь решалась судьба замка."],"flavor":"Ветер стихает. Дальше — Обитель богов."},
+{"name":"Обитель богов","wall":Color(0.20,0.12,0.06),"glow":Color(1.0,0.9,0.3,0.18),"enemies":["Страж обители","Жрица света","Херувим"],"boss":"Око Творца","boss_map":"golem","intro":["Обитель богов. Последний рубеж."],"flavor":"Свет богов тускнеет. Впереди — Временной разлом."},
+{"name":"Временной разлом","wall":Color(0.12,0.06,0.18),"glow":Color(0.9,0.5,1.0,0.16),"enemies":["Хронолог","Эхо стража","Отражение"],"boss":"Владыка времени","boss_map":"golem","intro":["Временной разлом. Здесь прошлое и будущее слились."],"flavor":"Разлом закрывается. Последний рубеж — Трон бездны."},
+{"name":"Трон бездны","wall":Color(0.18,0.04,0.04),"glow":Color(1.0,0.3,0.3,0.20),"enemies":["Тёмный страж","Эхо бездны","Аватар бездны"],"boss":"Хозяин Бездны","boss_map":"golem","intro":["Трон бездны. Здесь всё началось. Здесь всё закончится."],"flavor":"Тьма отступает. Замок Яндекса ждёт своего стража."},
+]
+
+const BOSS_ABILITIES := {
+"Смотритель катакомб":{"name":"Марш костей","desc":"Каждый 3-й ход призывает костяного стража","eff":"bone_call"},
+"Хозяин бездны":{"name":"Тёмный пир","desc":"Каждый 3-й ход лечится на 10 и даёт 3 яда","eff":"dark_feast"},
+"Древний спор":{"name":"Спорное размножение","desc":"Каждый 4-й ход призывает Спорного призрака","eff":"summon_spore"},
+"Ледяной титан":{"name":"Абсолютный ноль","desc":"Каждый 3-й ход пытается заморозить игрока на 1 ход; повторная заморозка блокируется сопротивлением на 2 хода","eff":"freeze_player"},
+"Кузненный идол":{"name":"Горн","desc":"Каждый 2-й ход 6 урона + поджог 2","eff":"furnace"},
+"Кристальный страж-исполин":{"name":"Кристальный щит","desc":"Каждый 2-й ход +12 блока","eff":"crystal_shield"},
+"Ведьма-королева":{"name":"Проклятие плоти","desc":"Каждый 3-й ход: 3 яда и 3 прямого урона","eff":"witch_curse"},
+"Серафим-хранитель":{"name":"Божественный суд","desc":"Каждый 3-й ход 12 прямого урона","eff":"divine_judgment"},
+"Око Творца":{"name":"Всевидение","desc":"Каждый 4-й ход двойной удар","eff":"omniscient"},
+"Владыка времени":{"name":"Откат","desc":"Каждый 5-й ход восстанавливает 20% HP","eff":"rewind"},
+"Хозяин Бездны":{"name":"Абсолютная тьма","desc":"Каждый 3-й ход 10 урона и −1 энергия","eff":"absolute_dark"},
+}
+
+const BIOME_RUNI_LINES := {
+		"Катакомбы":"Руни: Здесь я учился держать меч. Теперь — держать себя.",
+		"Грибные гроты":"Руни: Споры шепчут. Лучше не слушать — но они знают имена.",
+		"Ледяные пещеры":"Руни: Холод не злой. Холод просто ждёт, когда ты сдвинешься.",
+		"Кузня бездны":"Руни: Здесь ковали стражей. Теперь куют тех, кто их убил.",
+		"Кристальные шахты":"Руни: Кристаллы помнят голоса мёртвых. Один из них — мой.",
+		"Проклятое болото":"Руни: Топь не тянет. Она просто предлагает остаться.",
+		"Небесная крепость":"Руни: Отсюда свет последний раз уходил в тьму. Вернём его.",
+		"Обитель богов":"Руни: Боги молчат уже сто лет. Спрошу с них за это.",
+		"Временной разлом":"Руни: Я вижу здесь себя. Всех, кем я мог бы стать.",
+		"Трон бездны":"Руни: Я не боюсь. Я просто устал бояться.",
+	}
+
+const ELITE_RUNI_LINES := [
+		"Руни: Элита. Значит, кто-то держит здесь порядок. Сломаем.",
+		"Руни: Такой противник не прощает ошибок. Я не ошибаюсь.",
+		"Руни: Сердце колотится. Хорошо. Значит, я ещё жив.",
+		"Руни: Эта тварь сильнее остальных. Тем слаще победа.",
+	]
+
+const BOSS_RUNI_LINE := "Руни: Вот он. Тот, ради кого мы шли. Не отступать."
+
+const EVENT_RUNI_LINES := [
+		"Руни: Странное место. Странные правила. Мне нравится.",
+		"Руни: Осторожно, тут всё не то, чем кажется.",
+		"Руни: Каждый выбор здесь что-то стоит. Выбираю осознанно.",
+		"Руни: Тишина... Слишком тихо для подземелья.",
+		"Руни: Чую историю. А где история — там и плата.",
+	]
+
+const EXTRA_BIOME_LINES := [
+		"Руни: Новый горизонт. Ноги гудят, но путь только начинается.",
+		"Руни: Глубже — темнее. Хорошо, что я не боюсь темноты.",
+		"Руни: Ещё один рубеж. Считаю не этажи — считаю себя.",
+	]
+
+# ============================ РАСЫ (рандомайзер) ============================
+
+const RACES := {
+	"Человек":{"rarity":"common","desc":"+5 макс HP","eff":{"max_hp":5}},
+	"Полурослик":{"rarity":"common","desc":"+5% уклонения","eff":{"dodge":0.05}},
+	"Гном-рудокоп":{"rarity":"common","desc":"+10 золота","eff":{"gold":10}},
+	"Кочевник":{"rarity":"common","desc":"+3 макс HP, +5 золота","eff":{"max_hp":3,"gold":5}},
+	"Полевой фермер":{"rarity":"common","desc":"+1 HP/ход","eff":{"regen":1}},
+	"Гоблин-изгой":{"rarity":"common","desc":"+8 золота, +1 яд на атаках","eff":{"gold":8,"atk_poison":1}},
+	"Орк-наёмник":{"rarity":"common","desc":"+1 урона","eff":{"flat_dmg":1}},
+	"Лесоруб":{"rarity":"common","desc":"+1 урона, -2 макс HP","eff":{"flat_dmg":1,"max_hp":-2}},
+	"Пастух":{"rarity":"common","desc":"+1 HP/ход, -2 макс HP","eff":{"regen":1,"max_hp":-2}},
+	"Трактирщик":{"rarity":"common","desc":"+12 золота","eff":{"gold":12}},
+	"Уличный вор":{"rarity":"common","desc":"+4% уклонения, -10 золота","eff":{"dodge":0.04,"gold":-10}},
+	"Мясник":{"rarity":"common","desc":"+1 HP за атаку","eff":{"lifesteal":1}},
+	"Каменщик":{"rarity":"common","desc":"+1 шипов","eff":{"thorns":1}},
+	"Травник":{"rarity":"common","desc":"+1 яд на атаках","eff":{"atk_poison":1}},
+	"Угольщик":{"rarity":"common","desc":"+1 ожога на атаках","eff":{"atk_burn":1}},
+	"Ювелир":{"rarity":"common","desc":"+15 золота, -3 макс HP","eff":{"gold":15,"max_hp":-3}},
+	"Городской страж":{"rarity":"common","desc":"+1 шипов, +3 макс HP","eff":{"thorns":1,"max_hp":3}},
+	"Пловец":{"rarity":"common","desc":"+3% уклонения, +2 макс HP","eff":{"dodge":0.03,"max_hp":2}},
+	"Овцевод":{"rarity":"common","desc":"+1 HP/ход","eff":{"regen":1}},
+	"Знахарка":{"rarity":"common","desc":"+1 HP/ход, +1 яд на атаках, -3 макс HP","eff":{"regen":1,"atk_poison":1,"max_hp":-3}},
+	"Носильщик":{"rarity":"common","desc":"+6 макс HP, -3% уклонения","eff":{"max_hp":6,"dodge":-0.03}},
+	"Полукровка":{"rarity":"common","desc":"+4 макс HP, +3 золота","eff":{"max_hp":4,"gold":3}},
+	"Голубятник":{"rarity":"common","desc":"+5% уклонения, -2 макс HP","eff":{"dodge":0.05,"max_hp":-2}},
+	"Солевар":{"rarity":"common","desc":"+1 шипов, +3 золота","eff":{"thorns":1,"gold":3}},
+	"Мельник":{"rarity":"common","desc":"+4 макс HP","eff":{"max_hp":4}},
+	"Часовщик":{"rarity":"common","desc":"+5% шанса крита","eff":{"crit":0.05}},
+	"Свечник":{"rarity":"common","desc":"+1 ожога на атаках, -2 макс HP","eff":{"atk_burn":1,"max_hp":-2}},
+	"Грибник":{"rarity":"common","desc":"+1 HP/ход, -5 золота","eff":{"regen":1,"gold":-5}},
+	"Пекарь":{"rarity":"common","desc":"+5 макс HP, -2% уклонения","eff":{"max_hp":5,"dodge":-0.02}},
+	"Кожевник":{"rarity":"common","desc":"+1 шипов, -2 макс HP","eff":{"thorns":1,"max_hp":-2}},
+	"Дровокол":{"rarity":"common","desc":"+1 урона","eff":{"flat_dmg":1}},
+	"Рудознатец":{"rarity":"common","desc":"+8 золота","eff":{"gold":8}},
+	"Ткачиха":{"rarity":"common","desc":"+3% уклонения","eff":{"dodge":0.03}},
+	"Подмастерье кузнеца":{"rarity":"common","desc":"+1 урона, +1 шипов, -4 макс HP","eff":{"flat_dmg":1,"thorns":1,"max_hp":-4}},
+	"Охотник":{"rarity":"common","desc":"+4% шанса крита","eff":{"crit":0.04}},
+	"Речной рыбак":{"rarity":"common","desc":"+1 HP/ход, +2% уклонения","eff":{"regen":1,"dodge":0.02}},
+	"Городской шут":{"rarity":"common","desc":"+5% шанса крита, -3 макс HP","eff":{"crit":0.05,"max_hp":-3}},
+	"Подмастерье алхимика":{"rarity":"common","desc":"+1 зелье, -2 макс HP","eff":{"potion":1,"max_hp":-2}},
+	"Сын мельника":{"rarity":"common","desc":"+3 макс HP, +3 золота","eff":{"max_hp":3,"gold":3}},
+	"Крепостной лучник":{"rarity":"common","desc":"+3% шанса крита, +1 урона","eff":{"crit":0.03,"flat_dmg":1}},
+	"Горный гном":{"rarity":"uncommon","desc":"+2 шипов, +5 макс HP","eff":{"thorns":2,"max_hp":5}},
+	"Лесной эльф":{"rarity":"uncommon","desc":"+8% уклонения","eff":{"dodge":0.08}},
+	"Высший эльф":{"rarity":"uncommon","desc":"+8% шанса крита","eff":{"crit":0.08}},
+	"Полуорк":{"rarity":"uncommon","desc":"+2 урона, -3 макс HP","eff":{"flat_dmg":2,"max_hp":-3}},
+	"Дварф-воин":{"rarity":"uncommon","desc":"+8 макс HP, -4% уклонения","eff":{"max_hp":8,"dodge":-0.04}},
+	"Тифлинг":{"rarity":"uncommon","desc":"+2 ожога на атаках, проклятие клейма","eff":{"atk_burn":2,"curse_cards":["Проклятие клейма"]}},
+	"Аасимар":{"rarity":"uncommon","desc":"+2 HP/ход","eff":{"regen":2}},
+	"Полуэльф":{"rarity":"uncommon","desc":"+5% уклонения, +3 макс HP","eff":{"dodge":0.05,"max_hp":3}},
+	"Гоблин-шаман":{"rarity":"uncommon","desc":"+2 яд на атаках","eff":{"atk_poison":2}},
+	"Кобольд":{"rarity":"uncommon","desc":"+6% уклонения, +5% шанса крита","eff":{"dodge":0.06,"crit":0.05}},
+	"Хоббит":{"rarity":"uncommon","desc":"+7% уклонения, +5 золота","eff":{"dodge":0.07,"gold":5}},
+	"Ящеролюд":{"rarity":"uncommon","desc":"+1 HP/ход, +1 яд на атаках","eff":{"regen":1,"atk_poison":1}},
+	"Минотавр":{"rarity":"uncommon","desc":"+2 урона, +5 макс HP, -5% уклонения","eff":{"flat_dmg":2,"max_hp":5,"dodge":-0.05}},
+	"Сатир":{"rarity":"uncommon","desc":"+1 добора карт, -4 макс HP","eff":{"draw_per_turn":1,"max_hp":-4}},
+	"Дриада":{"rarity":"uncommon","desc":"+2 HP/ход, -10 золота","eff":{"regen":2,"gold":-10}},
+	"Нага":{"rarity":"uncommon","desc":"+1 яд на атаках, +1 HP за атаку","eff":{"atk_poison":1,"lifesteal":1}},
+	"Вороний народ":{"rarity":"uncommon","desc":"+7% шанса крита","eff":{"crit":0.07}},
+	"Леший":{"rarity":"uncommon","desc":"+2 шипов, +1 HP/ход","eff":{"thorns":2,"regen":1}},
+	"Русалка":{"rarity":"uncommon","desc":"+1 HP/ход, +4% уклонения","eff":{"regen":1,"dodge":0.04}},
+	"Огр":{"rarity":"uncommon","desc":"+12 макс HP, -6% уклонения","eff":{"max_hp":12,"dodge":-0.06}},
+	"Грифоний всадник":{"rarity":"uncommon","desc":"+6% уклонения, +1 урона","eff":{"dodge":0.06,"flat_dmg":1}},
+	"Пепельный житель":{"rarity":"uncommon","desc":"+1 ожога на атаках, +4 макс HP","eff":{"atk_burn":1,"max_hp":4}},
+	"Ледяной уроженец":{"rarity":"uncommon","desc":"+15% шанса заморозки","eff":{"freeze_chance":0.15}},
+	"Болотный тролль":{"rarity":"uncommon","desc":"+2 HP/ход, -2 макс HP, -10 золота","eff":{"regen":2,"max_hp":-2,"gold":-10}},
+	"Каменный великан":{"rarity":"uncommon","desc":"+10 макс HP, +1 шипов, -5% уклонения","eff":{"max_hp":10,"thorns":1,"dodge":-0.05}},
+	"Дроу":{"rarity":"rare","desc":"+10% шанса крита, +1 яд на атаках, проклятие ржавчины","eff":{"crit":0.10,"atk_poison":1,"curse_cards":["Проклятие ржавчины"]}},
+	"Драконорождённый":{"rarity":"rare","desc":"+2 ожога на атаках, +1 урона","eff":{"atk_burn":2,"flat_dmg":1}},
+	"Лунный эльф":{"rarity":"rare","desc":"+9% уклонения, +1 HP/ход","eff":{"dodge":0.09,"regen":1}},
+	"Гигант":{"rarity":"rare","desc":"+15 макс HP, -8% уклонения","eff":{"max_hp":15,"dodge":-0.08}},
+	"Фея":{"rarity":"rare","desc":"+12% уклонения, -6 макс HP","eff":{"dodge":0.12,"max_hp":-6}},
+	"Вампир":{"rarity":"rare","desc":"+2 HP за атаку, -4 макс HP","eff":{"lifesteal":2,"max_hp":-4}},
+	"Оборотень":{"rarity":"rare","desc":"+2 урона, +1 HP за атаку, -3 макс HP","eff":{"flat_dmg":2,"lifesteal":1,"max_hp":-3}},
+	"Голем":{"rarity":"rare","desc":"+12 макс HP, +2 шипов, -10% уклонения","eff":{"max_hp":12,"thorns":2,"dodge":-0.10}},
+	"Огненный дух":{"rarity":"rare","desc":"+2 ожога на атаках, +1 HP/ход","eff":{"atk_burn":2,"regen":1}},
+	"Скелет-воин":{"rarity":"rare","desc":"+6 макс HP, +1 урона, -15 золота","eff":{"max_hp":6,"flat_dmg":1,"gold":-15}},
+	"Химера":{"rarity":"rare","desc":"+1 яд на атаках, +1 ожога на атаках, +1 урона","eff":{"atk_poison":1,"atk_burn":1,"flat_dmg":1}},
+	"Баньши":{"rarity":"rare","desc":"+8% шанса крита, +5% уклонения","eff":{"crit":0.08,"dodge":0.05}},
+	"Тролль-регенератор":{"rarity":"rare","desc":"+3 HP/ход, -4 макс HP","eff":{"regen":3,"max_hp":-4}},
+	"Гарпия":{"rarity":"rare","desc":"+8% уклонения, +1 урона","eff":{"dodge":0.08,"flat_dmg":1}},
+	"Песчаный джинн":{"rarity":"rare","desc":"+20 золота, +4% уклонения","eff":{"gold":20,"dodge":0.04}},
+	"Ламия":{"rarity":"rare","desc":"+1 HP за атаку, +1 яд на атаках","eff":{"lifesteal":1,"atk_poison":1}},
+	"Виверна":{"rarity":"rare","desc":"+1 ожога на атаках, +6% шанса крита","eff":{"atk_burn":1,"crit":0.06}},
+	"Кракен-отпрыск":{"rarity":"rare","desc":"+2 шипов, +6 макс HP","eff":{"thorns":2,"max_hp":6}},
+	"Теневой житель":{"rarity":"rare","desc":"+10% уклонения, -5 макс HP, проклятие забвения","eff":{"dodge":0.10,"max_hp":-5,"curse_cards":["Проклятие забвения"]}},
+	"Штормовой элементаль":{"rarity":"rare","desc":"+20% шанса заморозки, +1 ожога на атаках","eff":{"freeze_chance":0.20,"atk_burn":1}},
+	"Павший ангел":{"rarity":"epic","desc":"+2 HP/ход, +10 макс HP, -20 золота и проклятие тьмы","eff":{"regen":2,"max_hp":10,"gold":-20,"curse_cards":["Проклятие истощения"]}},
+	"Древний драконид":{"rarity":"epic","desc":"+3 ожога на атаках, +2 урона","eff":{"atk_burn":3,"flat_dmg":2}},
+	"Королевский вампир":{"rarity":"epic","desc":"+3 HP за атаку, -6 макс HP","eff":{"lifesteal":3,"max_hp":-6}},
+	"Титан":{"rarity":"epic","desc":"+20 макс HP, -10% уклонения","eff":{"max_hp":20,"dodge":-0.10}},
+	"Полудемон":{"rarity":"epic","desc":"+3 урона, +1 ожога на атаках, два проклятия в колоду","eff":{"flat_dmg":3,"atk_burn":1,"curse_cards":["Проклятие жажды","Проклятие шепота"]}},
+	"Архонт":{"rarity":"epic","desc":"+1 энергии/ход, -5 макс HP","eff":{"energy_per_turn":1,"max_hp":-5}},
+	"Хранитель печатей":{"rarity":"epic","desc":"+3 шипов, +8 макс HP","eff":{"thorns":3,"max_hp":8}},
+	"Тёмный пророк":{"rarity":"epic","desc":"+12% шанса крита, +2 яд на атаках","eff":{"crit":0.12,"atk_poison":2}},
+	"Глубинный ужас":{"rarity":"epic","desc":"+15 макс HP, +1 HP за атаку, -8% уклонения","eff":{"max_hp":15,"lifesteal":1,"dodge":-0.08}},
+	"Звёздный странник":{"rarity":"epic","desc":"+1 добора карт, +5% уклонения","eff":{"draw_per_turn":1,"dodge":0.05}},
+	"Кровавый барон":{"rarity":"epic","desc":"+2 HP за атаку, +2 урона, -8 макс HP","eff":{"lifesteal":2,"flat_dmg":2,"max_hp":-8}},
+	"Механический аватар":{"rarity":"epic","desc":"+10 макс HP, +2 шипов, +1 HP/ход","eff":{"max_hp":10,"thorns":2,"regen":1}},
+	"Драколич":{"rarity":"legendary","desc":"+2 ожога, +2 яд, +2 HP за атаку, -5 макс HP и проклятие крови","eff":{"atk_burn":2,"atk_poison":2,"lifesteal":2,"max_hp":-5,"curse_cards":["Проклятие крови"]}},
+	"Полубог":{"rarity":"legendary","desc":"+15 макс HP, +2 HP/ход, +2 урона, -30 золота","eff":{"max_hp":15,"regen":2,"flat_dmg":2,"gold":-30}},
+	"Древний феникс":{"rarity":"legendary","desc":"+3 HP/ход, +10 макс HP, +2 ожога на атаках","eff":{"regen":3,"max_hp":10,"atk_burn":2}},
+}
+
+const RACE_RARITY_W := {"common":45,"uncommon":25,"rare":17,"epic":10,"legendary":3}
+
+const RACE_TREES := {
+	"Кровь людей": {"color":Color("d8a83a"),"branches":[
+		{"key":"common","name":"Общее","subtitle":"Выживание и ресурс","color":Color("d8a83a"),"tiers":[
+			{"id":"blood_common_1","name":"Закалка","desc":"+6 к максимальному HP","cost":1,"eff":{"max_hp":6}},
+			{"id":"blood_common_2","name":"Второе дыхание","desc":"+1 HP в начале каждого хода","cost":2,"eff":{"regen":1}},
+			{"id":"blood_common_3","name":"Быстрый ум","desc":"+1 карта добора за ход","cost":3,"eff":{"draw":1}},
+			{"id":"blood_common_4","name":"Воля к победе","desc":"+1 энергия в начале хода","cost":5,"eff":{"energy_turn":1}}
+		]},
+		{"key":"attack","name":"Атака","subtitle":"Урон и критические удары","color":Color("e85b4f"),"tiers":[
+			{"id":"blood_attack_1","name":"Точный удар","desc":"+2 к урону атак","cost":1,"eff":{"flat_dmg":2}},
+			{"id":"blood_attack_2","name":"Верный глаз","desc":"+10% к шансу критического удара","cost":2,"eff":{"crit":0.10}},
+			{"id":"blood_attack_3","name":"Сильная рука","desc":"Ещё +3 к урону атак","cost":3,"eff":{"flat_dmg":3}},
+			{"id":"blood_attack_4","name":"Смертельная точность","desc":"Ещё +15% к шансу критического удара","cost":5,"eff":{"crit":0.15}}
+		]},
+		{"key":"defense","name":"Защита","subtitle":"Блок, шипы и стойкость","color":Color("5aa8d8"),"tiers":[
+			{"id":"blood_defense_1","name":"Крепкий щит","desc":"+2 блока в начале хода","cost":1,"eff":{"stone":2}},
+			{"id":"blood_defense_2","name":"Боевая реакция","desc":"+5% уклонения","cost":2,"eff":{"dodge":0.05}},
+			{"id":"blood_defense_3","name":"Ответный удар","desc":"+3 шипов","cost":3,"eff":{"thorns":3}},
+			{"id":"blood_defense_4","name":"Несгибаемость","desc":"Получаемый удар не превышает 15 HP","cost":5,"eff":{"damage_cap":15}}
+		]}
+	]},
+	"Наследие эльфов": {"color":Color("5ec27a"),"branches":[
+		{"key":"common","name":"Общее","subtitle":"Ловкость, здоровье и темп","color":Color("d8a83a"),"tiers":[
+			{"id":"elves_common_1","name":"Лесная живучесть","desc":"+5 к максимальному HP","cost":1,"eff":{"max_hp":5}},
+			{"id":"elves_common_2","name":"Лёгкий шаг","desc":"+8% уклонения","cost":2,"eff":{"dodge":0.08}},
+			{"id":"elves_common_3","name":"Ветер в кронах","desc":"+1 карта добора за ход","cost":3,"eff":{"draw":1}},
+			{"id":"elves_common_4","name":"Живой источник","desc":"+2 HP в начале каждого хода","cost":5,"eff":{"regen":2}}
+		]},
+		{"key":"attack","name":"Атака","subtitle":"Яды и частые точные удары","color":Color("7ac74f"),"tiers":[
+			{"id":"elves_attack_1","name":"Отравленное лезвие","desc":"Атаки накладывают +1 яд","cost":1,"eff":{"atk_poison":1}},
+			{"id":"elves_attack_2","name":"Смерть от порезов","desc":"Ещё +2 яда от каждой атаки","cost":2,"eff":{"atk_poison":2}},
+			{"id":"elves_attack_3","name":"Меткий охотник","desc":"+10% к шансу критического удара","cost":3,"eff":{"crit":0.10}},
+			{"id":"elves_attack_4","name":"Зелёная погибель","desc":"Ещё +3 яда от атак","cost":5,"eff":{"atk_poison":3}}
+		]},
+		{"key":"defense","name":"Защита","subtitle":"Уклонение и контроль противника","color":Color("5aa8d8"),"tiers":[
+			{"id":"elves_defense_1","name":"Танец листьев","desc":"+10% уклонения","cost":1,"eff":{"dodge":0.10}},
+			{"id":"elves_defense_2","name":"Тихая защита","desc":"+2 блока в начале хода","cost":2,"eff":{"stone":2}},
+			{"id":"elves_defense_3","name":"Неуловимость","desc":"Ещё +12% уклонения","cost":3,"eff":{"dodge":0.12}},
+			{"id":"elves_defense_4","name":"Живая преграда","desc":"+4 блока в начале хода и +5% уклонения","cost":5,"eff":{"stone":4,"dodge":0.05}}
+		]}
+	]},
+	"Наследие ночи": {"color":Color("a84a8a"),"branches":[
+		{"key":"common","name":"Общее","subtitle":"Регенерация и запас жизни","color":Color("d8a83a"),"tiers":[
+			{"id":"night_common_1","name":"Холодная кровь","desc":"+6 к максимальному HP","cost":1,"eff":{"max_hp":6}},
+			{"id":"night_common_2","name":"Ночное питание","desc":"+1 HP в начале каждого хода","cost":2,"eff":{"regen":1}},
+			{"id":"night_common_3","name":"Живучая тьма","desc":"+1 HP за каждую атаку","cost":3,"eff":{"lifesteal":1}},
+			{"id":"night_common_4","name":"Бессмертная плоть","desc":"Ещё +3 HP в начале каждого хода","cost":5,"eff":{"regen":3}}
+		]},
+		{"key":"attack","name":"Атака","subtitle":"Вампиризм и истощение врага","color":Color("c84c78"),"tiers":[
+			{"id":"night_attack_1","name":"Кровавый укус","desc":"+2 HP за каждую атаку","cost":1,"eff":{"lifesteal":2}},
+			{"id":"night_attack_2","name":"Проклятая рана","desc":"Атаки накладывают +2 яда","cost":2,"eff":{"atk_poison":2}},
+			{"id":"night_attack_3","name":"Пир во тьме","desc":"Ещё +3 HP за каждую атаку","cost":3,"eff":{"lifesteal":3}},
+			{"id":"night_attack_4","name":"Жажда вечности","desc":"Ещё +3 яда от атак","cost":5,"eff":{"atk_poison":3}}
+		]},
+		{"key":"defense","name":"Защита","subtitle":"Выживание за счёт боли врага","color":Color("5aa8d8"),"tiers":[
+			{"id":"night_defense_1","name":"Костяной покров","desc":"+2 блока в начале хода","cost":1,"eff":{"stone":2}},
+			{"id":"night_defense_2","name":"Шипы могилы","desc":"+3 шипов","cost":2,"eff":{"thorns":3}},
+			{"id":"night_defense_3","name":"Тень ускользания","desc":"+10% уклонения","cost":3,"eff":{"dodge":0.10}},
+			{"id":"night_defense_4","name":"Непробиваемая ночь","desc":"+5 блока в начале хода","cost":5,"eff":{"stone":5}}
+		]}
+	]},
+	"Наследие гор": {"color":Color("b0a08a"),"branches":[
+		{"key":"common","name":"Общее","subtitle":"Огромный запас здоровья","color":Color("d8a83a"),"tiers":[
+			{"id":"mountain_common_1","name":"Каменная кровь","desc":"+10 к максимальному HP","cost":1,"eff":{"max_hp":10}},
+			{"id":"mountain_common_2","name":"Глубокое дыхание","desc":"+1 HP в начале каждого хода","cost":2,"eff":{"regen":1}},
+			{"id":"mountain_common_3","name":"Горный запас","desc":"Ещё +10 к максимальному HP","cost":3,"eff":{"max_hp":10}},
+			{"id":"mountain_common_4","name":"Сердце скалы","desc":"+2 HP в начале хода и +10 к максимальному HP","cost":5,"eff":{"regen":2,"max_hp":10}}
+		]},
+		{"key":"attack","name":"Атака","subtitle":"Тяжёлые удары и шипы","color":Color("e85b4f"),"tiers":[
+			{"id":"mountain_attack_1","name":"Молот глубин","desc":"+2 к урону атак","cost":1,"eff":{"flat_dmg":2}},
+			{"id":"mountain_attack_2","name":"Каменные осколки","desc":"+3 шипов","cost":2,"eff":{"thorns":3}},
+			{"id":"mountain_attack_3","name":"Сокрушитель","desc":"Ещё +3 к урону атак","cost":3,"eff":{"flat_dmg":3}},
+			{"id":"mountain_attack_4","name":"Гнев титана","desc":"Ещё +5 к урону атак","cost":5,"eff":{"flat_dmg":5}}
+		]},
+		{"key":"defense","name":"Защита","subtitle":"Блок и снижение входящего урона","color":Color("5aa8d8"),"tiers":[
+			{"id":"mountain_defense_1","name":"Гранитный панцирь","desc":"+3 блока в начале хода","cost":1,"eff":{"stone":3}},
+			{"id":"mountain_defense_2","name":"Толстая кожа","desc":"Получаемый удар не превышает 20 HP","cost":2,"eff":{"damage_cap":20}},
+			{"id":"mountain_defense_3","name":"Стена крепости","desc":"Ещё +5 блоков в начале хода","cost":3,"eff":{"stone":5}},
+			{"id":"mountain_defense_4","name":"Неприступная гора","desc":"+8 блоков в начале хода","cost":5,"eff":{"stone":8}}
+		]}
+	]},
+	"Наследие орды": {"color":Color("c36a43"),"branches":[
+		{"key":"common","name":"Общее","subtitle":"Сила тела и запас HP","color":Color("d8a83a"),"tiers":[
+			{"id":"horde_common_1","name":"Крепкий костяк","desc":"+10 к максимальному HP","cost":1,"eff":{"max_hp":10}},
+			{"id":"horde_common_2","name":"Боевой дух","desc":"+1 HP в начале каждого хода","cost":2,"eff":{"regen":1}},
+			{"id":"horde_common_3","name":"Закалённый воин","desc":"Ещё +10 к максимальному HP","cost":3,"eff":{"max_hp":10}},
+			{"id":"horde_common_4","name":"Ярость выжившего","desc":"+1 энергия в начале каждого хода","cost":5,"eff":{"energy_turn":1}}
+		]},
+		{"key":"attack","name":"Атака","subtitle":"Прямой физический урон","color":Color("e85b4f"),"tiers":[
+			{"id":"horde_attack_1","name":"Сокрушительный замах","desc":"+2 к урону атак","cost":1,"eff":{"flat_dmg":2}},
+			{"id":"horde_attack_2","name":"Кровь берсерка","desc":"+10% к шансу критического удара","cost":2,"eff":{"crit":0.10}},
+			{"id":"horde_attack_3","name":"Разбивающий удар","desc":"Ещё +3 к урону атак","cost":3,"eff":{"flat_dmg":3}},
+			{"id":"horde_attack_4","name":"Неистовая сила","desc":"Ещё +5 к урону атак","cost":5,"eff":{"flat_dmg":5}}
+		]},
+		{"key":"defense","name":"Защита","subtitle":"Шипы и стойкость в бою","color":Color("5aa8d8"),"tiers":[
+			{"id":"horde_defense_1","name":"Колючая броня","desc":"+2 шипов","cost":1,"eff":{"thorns":2}},
+			{"id":"horde_defense_2","name":"Крепкая стойка","desc":"+3 блока в начале хода","cost":2,"eff":{"stone":3}},
+			{"id":"horde_defense_3","name":"Ответная ярость","desc":"Ещё +4 шипов","cost":3,"eff":{"thorns":4}},
+			{"id":"horde_defense_4","name":"Несокрушимая орда","desc":"Получаемый удар не превышает 20 HP","cost":5,"eff":{"damage_cap":20}}
+		]}
+	]},
+	"Наследие драконов": {"color":Color("e58a3a"),"branches":[
+		{"key":"common","name":"Общее","subtitle":"Регенерация и энергия","color":Color("d8a83a"),"tiers":[
+			{"id":"dragons_common_1","name":"Чешуя жизни","desc":"+8 к максимальному HP","cost":1,"eff":{"max_hp":8}},
+			{"id":"dragons_common_2","name":"Тлеющее сердце","desc":"+1 HP в начале каждого хода","cost":2,"eff":{"regen":1}},
+			{"id":"dragons_common_3","name":"Древняя мощь","desc":"+1 энергия в начале каждого хода","cost":3,"eff":{"energy_turn":1}},
+			{"id":"dragons_common_4","name":"Пульс дракона","desc":"Ещё +2 HP в начале каждого хода","cost":5,"eff":{"regen":2}}
+		]},
+		{"key":"attack","name":"Атака","subtitle":"Ожоги и разрушительная мощь","color":Color("e85b4f"),"tiers":[
+			{"id":"dragons_attack_1","name":"Искра пламени","desc":"Атаки накладывают +1 поджог","cost":1,"eff":{"atk_burn":1}},
+			{"id":"dragons_attack_2","name":"Драконья сила","desc":"+2 к урону атак","cost":2,"eff":{"flat_dmg":2}},
+			{"id":"dragons_attack_3","name":"Пылающая кровь","desc":"Ещё +2 поджога от атак","cost":3,"eff":{"atk_burn":2}},
+			{"id":"dragons_attack_4","name":"Пожиратель небес","desc":"+4 к урону атак и +10% критического удара","cost":5,"eff":{"flat_dmg":4,"crit":0.10}}
+		]},
+		{"key":"defense","name":"Защита","subtitle":"Чешуя, блок и контроль урона","color":Color("5aa8d8"),"tiers":[
+			{"id":"dragons_defense_1","name":"Чешуя предков","desc":"+2 блока в начале хода","cost":1,"eff":{"stone":2}},
+			{"id":"dragons_defense_2","name":"Дымовая завеса","desc":"+8% уклонения","cost":2,"eff":{"dodge":0.08}},
+			{"id":"dragons_defense_3","name":"Панцирь прародителя","desc":"Ещё +4 блока в начале хода","cost":3,"eff":{"stone":4}},
+			{"id":"dragons_defense_4","name":"Неуязвимая чешуя","desc":"Получаемый удар не превышает 15 HP","cost":5,"eff":{"damage_cap":15}}
+		]}
+	]},
+
+	"Наследие монстров": {"color":Color("8c6c47"),"branches":[
+		{"key":"common","name":"Инстинкт","subtitle":"Выживание, регенерация и добыча","color":Color("d8a83a"),"tiers":[
+			{"id":"monster_common_1","name":"Звериная живучесть","desc":"+8 к максимальному HP","cost":1,"eff":{"max_hp":8}},
+			{"id":"monster_common_2","name":"Дикая регенерация","desc":"+1 HP в начале каждого хода","cost":2,"eff":{"regen":1}},
+			{"id":"monster_common_3","name":"Охотничий инстинкт","desc":"+1 карта в начале каждого хода","cost":3,"eff":{"draw":1}},
+			{"id":"monster_common_4","name":"Стая не сдаётся","desc":"+2 HP в начале каждого хода","cost":5,"eff":{"regen":2}}
+		]},
+		{"key":"attack","name":"Хищник","subtitle":"Когти, яд и критические удары","color":Color("e85b4f"),"tiers":[
+			{"id":"monster_attack_1","name":"Острые когти","desc":"+2 к урону атак","cost":1,"eff":{"flat_dmg":2}},
+			{"id":"monster_attack_2","name":"Ядовитый укус","desc":"Атаки накладывают +1 яд","cost":2,"eff":{"atk_poison":1}},
+			{"id":"monster_attack_3","name":"Разрывающий удар","desc":"+10% к шансу критического удара","cost":3,"eff":{"crit":0.10}},
+			{"id":"monster_attack_4","name":"Вершинный хищник","desc":"+4 к урону атак и +1 яд","cost":5,"eff":{"flat_dmg":4,"atk_poison":1}}
+		]},
+		{"key":"defense","name":"Панцирь","subtitle":"Блок, уклонение и отражение урона","color":Color("5aa8d8"),"tiers":[
+			{"id":"monster_defense_1","name":"Крепкая шкура","desc":"+3 блока в начале хода","cost":1,"eff":{"stone":3}},
+			{"id":"monster_defense_2","name":"Рефлекс зверя","desc":"+8% уклонения","cost":2,"eff":{"dodge":0.08}},
+			{"id":"monster_defense_3","name":"Шипастый панцирь","desc":"+3 шипов","cost":3,"eff":{"thorns":3}},
+			{"id":"monster_defense_4","name":"Непробиваемая чешуя","desc":"Получаемый удар не превышает 18 HP","cost":5,"eff":{"damage_cap":18}}
+		]}
+	]}
+}
+
+
+const BOSS_DIALOGUES := {
+		"Смотритель катакомб":{"lines":["Смотритель катакомб: «Я считал шаги каждого, кто вошёл в Замок. Твои — уже последние?»","Смотритель катакомб: «Под каждым камнем лежит тот, кто тоже хотел увидеть вершину»."],"choices":[{"text":"«Я не останусь под камнем»","eff":"BOSS_C","hint":"+3 урона","color":Color("e8483f"),"reply":"Смотритель катакомб: «Тогда я добавлю твой шаг в список»."},{"text":"«Покой мёртвых больше не будет твоим оружием»","eff":"BOSS_SILENCE","hint":"способность приглушена","color":Color("9a5adf"),"reply":"Смотритель катакомб: «Тишина? Здесь её никогда не было»."},{"text":"«Я помню тех, кого ты забрал»","eff":"BOSS_A","hint":"+8 блока","color":Color("5aa8d8"),"reply":"Смотритель катакомб: «Память тяжелее брони. Посмотрим, удержишь ли»."}],"death":["Смотритель катакомб: «Ещё один шаг... и список... был бы полон...»"],"ability_line":"Смотритель катакомб: «ВСТАТЬ. ВСЕМ ВСТАТЬ»."},
+		"Хозяин бездны":{"lines":["Хозяин бездны: «Ты пахнешь старым замком, страж. Он умер в моих лапах».","Хозяин бездны: «Катакомбы помнят каждого, кто сдавался. Каждого»."],"choices":[{"text":"«Мёртвые помнят меня. Я ещё здесь»","eff":"BOSS_B","hint":"враг ослаблен","color":Color("b8b83a"),"reply":"Хозяин бездны: «Тогда я вспорю эту память вместе с тобой»."},{"text":"«Замок стоял до тебя — простоит и после»","eff":"BOSS_A","hint":"+8 блока","color":Color("5aa8d8"),"reply":"Хозяин бездны: «Стены — это всего лишь задержка»."},{"text":"«Умри молча, как твои слуги»","eff":"BOSS_C","hint":"+3 урона","color":Color("e8483f"),"reply":"Хозяин бездны: «Каждый, кто кричал это, теперь я»."}],"death":["Хозяин бездны: «Ты только убил тень... а тени не умирают...»"],"ability_line":"Хозяин бездны: «Пир начинается. Угощайся ядом»."},
+		"Древний спор":{"lines":["Древний спор: «Мы—» «—думали—» «—за—» «—тебя».","Древний спор: «Спорами мы проросли сквозь мечты всего замка»."],"choices":[{"text":"«Замолчи, пока я не вырвал твой корень»","eff":"BOSS_POISON","hint":"враг отравлен","color":Color("7ac74f"),"reply":"Древний спор: «Споров больше, чем твоих ударов»."},{"text":"«Споры не выбирают, где расти»","eff":"BOSS_SILENCE","hint":"способность приглушена","color":Color("9a5adf"),"reply":"Древний спор: «Мы... недослышали тебя. Мы—» «—подождём»."},{"text":"«Я иду через тебя, гриб»","eff":"BOSS_C","hint":"+3 урона","color":Color("e8483f"),"reply":"Древний спор: «Спешка. Как вкусно. Как хрупко»."}],"death":["Древний спор: «Мы уносим тишину... и дарим её тебе»"],"ability_line":"Древний спор: «Один спор — сто спорщиков»."},
+		"Ледяной титан":{"lines":["Ледяной титан: «...з-з-замок... б-был... тёп-плым...»","Ледяной титан: «Я с-сохраняю... в-всё... что перестало... д-двигаться»."],"choices":[{"text":"«Тогда сохраню тебя навсегда — в пыли»","eff":"BOSS_C","hint":"+3 урона","color":Color("e8483f"),"reply":"Ледяной титан: «Х-хороший... с-страж... ломает... к-кристаллы»."},{"text":"«Замок ещё тёплый. Он дышит»","eff":"BOSS_A","hint":"+8 блока","color":Color("5aa8d8"),"reply":"Ледяной титан: «Т-тогда... я х-хочу у-услышать его... с-сердце»."},{"text":"«Твоя зима кончается со мной»","eff":"BOSS_SILENCE","hint":"способность приглушена","color":Color("9a5adf"),"reply":"Ледяной титан: «Н-нельзя... остановить... т-то, что и так... м-медленно»."}],"death":["Ледяной титан: «Н-наконец... т-тепло...»"],"ability_line":"Ледяной титан: «А-абсолютный... н-ноль»."},
+		"Кузненный идол":{"lines":["Кузненный идол: «Я выковал молотом первую стену замка».","Кузненный идол: «Из твоих костей выйдет добрый молот»."],"choices":[{"text":"«Ты ковал стены — я разбиваю их»","eff":"BOSS_C","hint":"+3 урона","color":Color("e8483f"),"reply":"Кузненный идол: «Каждый удар по мне — удар по замку. Гордись»."},{"text":"«Твоя кузня погаснет сегодня»","eff":"BOSS_SILENCE","hint":"способность приглушена","color":Color("9a5adf"),"reply":"Кузненный идол: «Горн не спрашивает разрешения. Как и я»."},{"text":"«Из тьмы не куётся свет»","eff":"BOSS_B","hint":"враг ослаблен","color":Color("b8b83a"),"reply":"Кузненный идол: «Я и не для света. Я для осколков»."}],"death":["Кузненный идол: «Молот... сломан... в последний раз...»"],"ability_line":"Кузненный идол: «ГОРН! Пылай!»"},
+		"Кристальный страж-исполин":{"lines":["Страж-исполин: «В каждом кристалле — голос мёртвого стража».","Страж-исполин: «Твоё имя я замурую последним»."],"choices":[{"text":"«Замуруй — я буду кричать громче»","eff":"BOSS_C","hint":"+3 урона","color":Color("e8483f"),"reply":"Страж-исполин: «Хорошо. Кристаллы любят громких»."},{"text":"«Их голоса пусть говорят за меня»","eff":"BOSS_A","hint":"+8 блока","color":Color("5aa8d8"),"reply":"Страж-исполин: «Они говорят только против живых»."},{"text":"«Осколок помнит удар. Повторю удар»","eff":"BOSS_SILENCE","hint":"способность приглушена","color":Color("9a5adf"),"reply":"Страж-исполин: «Щит трещит... Никто не должен был это слышать»."}],"death":["Страж-исполин: «Все голоса... умолкли... даже твой...»"],"ability_line":"Страж-исполин: «Кристаллы. Встаньте в щит»."},
+		"Ведьма-королева":{"lines":["Ведьма-королева: «Я утонула со своей армией. Она всё ещё держит меня за руки».","Ведьма-королева: «Топь любит смелых. Слабых она просто отпускает»."],"choices":[{"text":"«Отпусти мёртвых. Иди за ними»","eff":"BOSS_B","hint":"враг ослаблен","color":Color("b8b83a"),"reply":"Ведьма-королева: «Кто ты, чтобы отпускать? Топь? Топь — это я»."},{"text":"«Твои слуги — это твои оковы»","eff":"BOSS_POISON","hint":"враг отравлен","color":Color("7ac74f"),"reply":"Ведьма-королева: «Яд для меня — поцелуй. Для тебя — долгий сон»."},{"text":"«Я вытащу тебя из воды. Крюком меча»","eff":"BOSS_C","hint":"+3 урона","color":Color("e8483f"),"reply":"Ведьма-королева: «Смелый. Смелые тонут вторыми»."}],"death":["Ведьма-королева: «Вода... наконец... тихая...»"],"ability_line":"Ведьма-королева: «Плоть, гний! Кровь, беги!»"},
+		"Серафим-хранитель":{"lines":["Серафим-хранитель: «Я охранял свет замка. И не уберёг. Мне не прощают этого ангелы».","Серафим-хранитель: «Испытай меня, страж. Если пройдёшь — свет твой»."],"choices":[{"text":"«Я не боюсь падших крыльев»","eff":"BOSS_C","hint":"+3 урона","color":Color("e8483f"),"reply":"Серафим-хранитель: «Уверенность — крылья, которые не поднимают. Суд начался»."},{"text":"«Свет не прощает. Но я прощаю тебя»","eff":"BOSS_HEAL","hint":"+15 HP","color":Color("5ec27a"),"reply":"Серафим-хранитель: «Прощение — редкий металл. Согрей им последнего стража»."},{"text":"«Суд твой — на себя»","eff":"BOSS_SILENCE","hint":"способность приглушена","color":Color("9a5adf"),"reply":"Серафим-хранитель: «Замолчи, слово божественное. Замолчи суд»."}],"death":["Серафим-хранитель: «Свет... наконец-то... прости меня...»"],"ability_line":"Серафим-хранитель: «СУД! Склонись!»"},
+		"Око Творца":{"lines":["Око Творца: «Я вижу каждый твой шаг до самого трона».","Око Творца: «Ты не победишь. Я видел сто стражей и сто поражений»."],"choices":[{"text":"«Стражей было сто. Я — один. Последний»","eff":"BOSS_C","hint":"+3 урона","color":Color("e8483f"),"reply":"Око Творца: «Логика не спасает от веры. Что ж. Проверим веру»."},{"text":"«Тогда смотри и учись»","eff":"BOSS_B","hint":"враг ослаблен","color":Color("b8b83a"),"reply":"Око Творца: «Вижу. Как ты устанешь. Как ты ошибёшься. Как всё-таки пойдёшь дальше»."},{"text":"«Закрой глаз, бог»","eff":"BOSS_SILENCE","hint":"способность приглушена","color":Color("9a5adf"),"reply":"Око Творца: «Моргнуть — единственная роскошь, которую я не могу себе позволить»."}],"death":["Око Творца: «Я... не видел... этого...»"],"ability_line":"Око Творца: «Всевидение. Двойной удар»."},
+		"Владыка времени":{"lines":["Владыка времени: «Я прожил это мгновение миллион раз. Ты всегда умираешь».","Владыка времени: «Иногда на последнем этаже. Иногда раньше. Но всегда»."],"choices":[{"text":"«Значит, и это мгновение ты уже проиграл»","eff":"BOSS_C","hint":"+3 урона","color":Color("e8483f"),"reply":"Владыка времени: «О. Впервые за миллион лет — новая реплика. Продолжай»."},{"text":"«Останови часы. Дай мне умереть иначе»","eff":"BOSS_HEAL","hint":"+15 HP","color":Color("5ec27a"),"reply":"Владыка времени: «Время любит лечить. Но время любит смотреть, как плачут»."},{"text":"«Отмотай. Я хочу начать битву заново»","eff":"BOSS_SILENCE","hint":"способность приглушена","color":Color("9a5adf"),"reply":"Владыка времени: «Откат? Против меня? Ха. Ха. Прости. Миллион лет без смеющихся...»"}],"death":["Владыка времени: «Наконец... что-то... новое...»"],"ability_line":"Владыка времени: «ОТКАТ. Всё было. Всё вернётся»."},
+		"Хозяин Бездны":{"lines":["Хозяин Бездны: «Привет, Руни. Наконец. Десять этажей, десять имён — всё это были я».","Хозяин Бездны: «Бездна — это не тьма. Это все забытые обещания стражей. Включая твоё».","Хозяин Бездны: «Ты обещал держать свет. Держи и меня»."],"choices":[{"text":"«Я — Руни. Я не обещание. Я человек»","eff":"BOSS_C","hint":"+3 урона","color":Color("e8483f"),"reply":"Хозяин Бездны: «Человек? Тогда ты умрёшь как человек. Мои любимые победы»."},{"text":"«Обещание я держу. Но не перед тобой»","eff":"BOSS_A","hint":"+8 блока","color":Color("5aa8d8"),"reply":"Хозяин Бездны: «Стена из обещаний. Смотри, как она рушится, как все»."},{"text":"«Забытые обещания выполняются последними»","eff":"BOSS_SILENCE","hint":"способность приглушена","color":Color("9a5adf"),"reply":"Хозяин Бездны: «Молчи? Ты? Здесь, где всё кричит? Ладно. Тишина — тоже тьма»."}],"death":["Хозяин Бездны: «Свет... значит, обещание сильнее тьмы... запомни... тьма — это просто свет, который устал...»"],"ability_line":"Хозяин Бездны: «Абсолютная тьма. Кланяйся»."},
+}
+
+
+const ENDING_GOOD := ["Хозяин Бездны пал. Свет замка Яндекса возвращается.","Ты — не просто страж. Ты — тот, кто вернул надежду.","Замок снова сияет.","КОНЕЦ: Светлый путь."]
+
+const ENDING_NEUTRAL := ["Ты победил. Но цена... тьма касается твоей души.","Свет возвращается, но не полностью.","Ты — страж. Но как долго?","КОНЕЦ: Тень на грани."]
+
+const ENDING_BAD := ["Ты пал. Бездна поглотила последнего стража.","Замок Яндекса больше никогда не увидит свет.","Но где-то далеко, может, есть ещё один страж.","КОНЕЦ: Падение."]
+
+const ENDING_TRUE := ["Ты не только победил Бездну, но и очистил свою душу и нашел верных друзей.","Замок Яндекса восстал из пепла в былом величии. Свет, который ты вернул, теперь будет гореть вечно!","Ты стал легендой, о которой будут слагать песни. Последний страж стал вечным героем.","КОНЕЦ: Истинное сияние Яндекса."]
+
+const ENDING_DARK := ["Тьма одолела тебя. Проклятия в твоей колоде стали твоей сутью.","Ты не пал — ты растворился в Бездне, став её голосом.","Замок Яндекса погас. Навсегда. И в темноте теперь шепчут твоим голосом.","КОНЕЦ: Пучина тьмы."]
+
+const ENDING_HINTS := {
+	"true": "Условия: победить Хозяина Бездны, имея 0 проклятий в колоде, 3+ спутников и 8+ убитых боссов за забег.",
+	"good": "Условия: победить Хозяина Бездны с чистой колодой (0 проклятий) и 2+ спутниками.",
+	"neutral": "Условия: победить Хозяина Бездны, но с проклятиями в колоде или в одиночку.",
+	"bad": "Условия: погибнуть в бою. Замок Яндекса останется во тьме.",
+	"dark": "Условия: погибнуть, неся в колоде 3+ проклятия — или победить Бездну с 5+ проклятиями, став её частью."
+}
+
+const NPC_DEFS := {
+"Лира":{"title":"Странница-лучник","desc":"+2 урона врагу в начале хода","eff":"atk","val":2,"colors":{"H":Color("3a2a5a"),"D":Color("1a1024"),"E":Color("ffe48a")},"dialogs":["Лира: Я ищу сестру. Она ушла в катакомбы и не вернулась.","Лира: Я не прошу тебя спасать её вместо меня. Просто не дай замку скрыть ещё одну дверь."],"battle_lines":["Лира: Лови момент!","Лира: Я прикрою!","Лира: Ещё немного!"]},
+"Бром":{"title":"Щитоносец","desc":"+3 блока каждый ход","eff":"block","val":3,"colors":{"H":Color("2a4a3a"),"D":Color("10241a"),"E":Color("aef2c0")},"dialogs":["Бром: Деревня у подножия замка. Её атакуют тени.","Бром: Я умею держать оборону. Но мне нужен кто-то, кто поможет закрыть источник теней."],"battle_lines":["Бром: За мной!","Бром: Щит выдержит!"]},
+"Ная":{"title":"Целительница","desc":"+1 HP каждый ход","eff":"heal","val":1,"colors":{"H":Color("4a2a3a"),"D":Color("24101a"),"E":Color("ff9ace")},"dialogs":["Ная: Раненые повсюду.","Ная: Я ищу способ вернуть стражам их имена. Не все раны видны на теле."],"battle_lines":["Ная: Раны затянутся.","Ная: Дыши ровно."]},
+"Тор":{"title":"Берсерк","desc":"+5 силы при HP<50%","eff":"rage","val":5,"colors":{"H":Color("5a2a1a"),"D":Color("2a1010"),"E":Color("ffcc44")},"dialogs":["Тор: Я ищу достойного противника.","Тор: Замок отнял у меня чемпиона. Я верну себе право закончить поединок честно."],"battle_lines":["Тор: КРОВЬ!","Тор: Славно!"]},
+"Элира":{"title":"Магичка","desc":"+1 энергии в начале боя","eff":"energy","val":1,"colors":{"H":Color("3a1a4a"),"D":Color("1a0a24"),"E":Color("c8a0ff")},"dialogs":["Элира: Мне нужна запретная книга.","Элира: В ней записано настоящее имя замка. Без него мы будем сражаться только с его тенями."],"battle_lines":["Элира: Сила течёт!","Элира: Ещё заклинание!"]},
+}
+
+const HERO_BATTLE_LINES := [
+	"Руни: За замок!",
+	"Руни: Свет — это не украшение. Это броня.",
+	"Руни: Ещё немного. Ещё один удар.",
+	"Руни: Мастер, смотри — я всё ещё стою.",
+	"Руни: Тьма — просто очень длинная ночь.",
+	"Руни: Боль — доказательство, что я жив.",
+	"Руни: Не сегодня, Бездна.",
+	"Руни: Я — последний страж. И этого достаточно.",
+	"Руни: Держись, сердце. Ещё один бой.",
+	"Руни: Свет вернётся. Я это обещал.",
+	"Руни: Ты хочешь тьму? Получи клинок в ответ.",
+	"Руни: Каждый удар здесь — по памяти тех, кого не стало.",
+]
+
+# Подключаемые PNG-спрайты из папки res://assets (пиксельная фильтрация NEAREST).
+
+const COMPANION_SPRITES := {
+	"Лира": "res://assets/companions/01_lyra.png",
+	"Бром": "res://assets/companions/02_brom.png",
+	"Ная": "res://assets/companions/03_naya.png",
+	"Тор": "res://assets/companions/04_thor.png",
+	"Элира": "res://assets/companions/05_elira.png"
+}
+
+const WANDERER_SPRITES := {
+	"Старый картограф Яша": "res://assets/npcs/01_yasha.png",
+	"Бывший стражник Гоша": "res://assets/npcs/02_gosha.png",
+	"Хранительница архива Ада": "res://assets/npcs/03_ada.png",
+	"Певица с крыш Лика": "res://assets/npcs/04_lika.png",
+	"Механик лифтов Фёдор": "res://assets/npcs/05_fedor.png"
+}
+
+const ADDITIONAL_ENEMY_SPRITES := {
+	"Кристальный червь": "res://assets/enemies/01_crystal_worm.png",
+	"Площадной призрак": "res://assets/enemies/02_plaschadny_ghost.png",
+	"Костяной маг": "res://assets/enemies/03_bone_mage.png",
+	"Чумная крыса": "res://assets/enemies/04_plague_rat.png",
+	"Обсидиановый голем": "res://assets/enemies/05_obsidian_golem.png",
+	"Призрачный рыцарь": "res://assets/enemies/06_ghost_knight.png",
+	"Грибной великан": "res://assets/enemies/07_mushroom_giant.png",
+	"Болотный слизень": "res://assets/enemies/08_swamp_slime.png",
+	"Ледяной лучник": "res://assets/enemies/09_ice_archer.png",
+	"Чумной доктор": "res://assets/enemies/10_plague_doctor.png",
+	"Песчаный страж": "res://assets/enemies/11_sand_guard.png",
+	"Осколок пустоты": "res://assets/enemies/12_void_shard.png",
+	"Пламенный элементаль": "res://assets/enemies/13_flame_elemental.png",
+	"Морозный маг": "res://assets/enemies/14_frost_mage.png",
+	"Теневой убийца": "res://assets/enemies/15_shadow_assassin.png",
+	"Шипастый энт": "res://assets/enemies/16_thorn_ent.png",
+	"Проклятый рыцарь": "res://assets/enemies/17_cursed_knight.png",
+	"Призрачное дерево": "res://assets/enemies/18_ghost_tree.png",
+	"Кровавый культист": "res://assets/enemies/19_blood_cultist.png",
+	"Каменная гаргулья": "res://assets/enemies/20_stone_gargoyle.png",
+	"Некротический лич": "res://assets/enemies/21_necrotic_lich.png",
+	"Кристальный голем": "res://assets/enemies/22_crystal_golem.png",
+	"Бездная тварь": "res://assets/enemies/23_abyss_beast.png",
+	"Проклятая статуя": "res://assets/enemies/24_cursed_statue.png",
+	"Крыса-тень": "res://assets/enemies/01_shadow_rat.png",
+	"Костяной страж": "res://assets/enemies/02_bone_guardian.png",
+	"Око бездны": "res://assets/enemies/03_abyss_eye.png",
+	"Грибной ползун": "res://assets/enemies/04_mushroom_crawler.png",
+	"Спорный призрак": "res://assets/enemies/05_spore_ghost.png",
+	"Ядовитая жаба": "res://assets/enemies/06_poison_toad.png",
+	"Морозный волк": "res://assets/enemies/07_frost_wolf.png",
+	"Ледяной шаман": "res://assets/enemies/08_ice_shaman.png",
+	"Кристальный паук": "res://assets/enemies/09_crystal_spider.png",
+	"Служитель кузни": "res://assets/enemies/10_forge_servant.png",
+	"Пепельный голем": "res://assets/enemies/11_ash_golem.png",
+	"Кристальный страж": "res://assets/enemies/12_crystal_guardian.png",
+	"Шахтёр-призрак": "res://assets/enemies/13_miner_ghost.png",
+	"Страж гранёных глубин": "res://assets/enemies/14_faceted_depths_guardian.png",
+	"Шахтный паук": "res://assets/enemies/15_mine_spider.png",
+	"Болотный утопленник": "res://assets/enemies/16_swamp_drowned.png",
+	"Ведьма болот": "res://assets/enemies/17_swamp_witch.png",
+	"Болотная жаба": "res://assets/enemies/18_swamp_toad.png",
+	"Небесный рыцарь": "res://assets/enemies/19_sky_knight.png",
+	"Ангел смерти": "res://assets/enemies/20_angel_of_death.png",
+	"Грифон": "res://assets/enemies/21_griffin.png",
+	"Страж обители": "res://assets/enemies/22_sanctuary_guardian.png",
+	"Жрица света": "res://assets/enemies/23_light_priestess.png",
+	"Херувим": "res://assets/enemies/24_cherub.png",
+	"Хронолог": "res://assets/enemies/25_chronologist.png",
+	"Эхо стража": "res://assets/enemies/26_echo_guardian.png",
+	"Отражение": "res://assets/enemies/27_reflection.png",
+	"Тёмный страж": "res://assets/enemies/28_dark_guardian.png",
+	"Эхо бездны": "res://assets/enemies/29_abyss_echo.png",
+	"Аватар бездны": "res://assets/enemies/30_abyss_avatar.png",
+	"Смотритель катакомб": "res://assets/enemies/31_catacomb_overseer.png",
+	"Хозяин бездны": "res://assets/enemies/32_abyss_master.png",
+	"Древний спор": "res://assets/enemies/33_ancient_spore.png",
+	"Ледяной титан": "res://assets/enemies/34_ice_titan.png",
+	"Кузненный идол": "res://assets/enemies/35_forge_idol.png",
+	"Кристальный страж-исполин": "res://assets/enemies/36_crystal_guardian_colossus.png",
+	"Ведьма-королева": "res://assets/enemies/37_witch_queen.png",
+	"Серафим-хранитель": "res://assets/enemies/38_seraph_guardian.png",
+	"Око Творца": "res://assets/enemies/39_creator_eye.png",
+	"Владыка времени": "res://assets/enemies/40_lord_of_time.png",
+	"Хозяин Бездны": "res://assets/enemies/41_abyss_lord.png",
+}
+
+const ADDITIONAL_ENEMIES := [
+	{"name":"Кристальный червь","hp":14,"dmg":3,"style":"fast","map":"rat","biome":0},
+	{"name":"Площадной призрак","hp":16,"dmg":4,"style":"eye","map":"skel","biome":0},
+	{"name":"Костяной маг","hp":20,"dmg":3,"style":"shaman","map":"eye","biome":1},
+	{"name":"Чумная крыса","hp":14,"dmg":4,"style":"fast","map":"toad","biome":0},
+	{"name":"Обсидиановый голем","hp":22,"dmg":4,"style":"golem","map":"golem","biome":3},
+	{"name":"Призрачный рыцарь","hp":22,"dmg":5,"style":"guard","map":"skel","biome":2},
+	{"name":"Грибной великан","hp":16,"dmg":3,"style":"shroom","map":"shroom","biome":1},
+	{"name":"Болотный слизень","hp":26,"dmg":6,"style":"fast","map":"toad","biome":5},
+	{"name":"Ледяной лучник","hp":22,"dmg":4,"style":"shaman","map":"wolf","biome":2},
+	{"name":"Чумной доктор","hp":22,"dmg":6,"style":"shaman","map":"shaman","biome":4},
+	{"name":"Песчаный страж","hp":24,"dmg":5,"style":"guard","map":"skel","biome":4},
+	{"name":"Осколок пустоты","hp":34,"dmg":8,"style":"eye","map":"eye","biome":8},
+	{"name":"Пламенный элементаль","hp":20,"dmg":4,"style":"shaman","map":"shaman","biome":3},
+	{"name":"Морозный маг","hp":20,"dmg":5,"style":"shaman","map":"shaman","biome":2},
+	{"name":"Теневой убийца","hp":30,"dmg":6,"style":"fast","map":"rat","biome":6},
+	{"name":"Шипастый энт","hp":24,"dmg":6,"style":"guard","map":"shroom","biome":5},
+	{"name":"Проклятый рыцарь","hp":34,"dmg":7,"style":"guard","map":"skel","biome":9},
+	{"name":"Призрачное дерево","hp":28,"dmg":6,"style":"eye","map":"shroom","biome":5},
+	{"name":"Кровавый культист","hp":24,"dmg":5,"style":"shaman","map":"witch","biome":5},
+	{"name":"Каменная гаргулья","hp":30,"dmg":7,"style":"guard","map":"golem","biome":7},
+	{"name":"Некротический лич","hp":34,"dmg":8,"style":"shaman","map":"shaman","biome":8},
+	{"name":"Кристальный голем","hp":38,"dmg":7,"style":"golem","map":"golem","biome":4},
+	{"name":"Бездная тварь","hp":42,"dmg":9,"style":"eye","map":"horror","biome":9},
+	{"name":"Проклятая статуя","hp":36,"dmg":8,"style":"guard","map":"golem","biome":7},
+]
+
+const BIOME_MAP_ART := BIOME_BATTLE_ART_PATHS
+
+const COMPANION_MAP := ["..HHHH..",".HHHHHH.",".HE..EH.",".HHHHHH.",".HDDDDH.","HHHHHHHH","HDDDDDDH","HDDDDDDH",".HDDDDH.","..H..H..","..H..H..",".HH..HH."]
+# ============================ ГРАФИКА ============================
+
+const ICON_MAPS := {
+"sword":[".......X","......XX",".....XX.","X...XX..","XX.XX...","XXXX....",".XX.....","X.XX...."],
+"dagger":[".....XX.","....XXX.","....XX..","X..XX...",".XXXX...",".XXX....","..XX....",".X..X..."],
+"flame":["....X...","...XX...","..XXX...",".XXXXX..",".XXXXX..","..XXX...",".XXXXX..","..XXX..."],
+"bolt":["...XXX..","..XXX...",".XXXX...","...XX...","..XX....",".XXX....","..XX....",".X......"],
+"ice":["...X....","...X....","..XXX...","...X....","...X....","..XXX...","...X....","...X...."],
+"shield":["XXXXXXX.","XXXXXXX.","X..X..X.","X..X..X.",".X...X..",".XXXXX..","..XXX...","...X...."],
+"shield2":["XXXXXXXX","X..XX..X","X..XX..X","X..XX..X","X......X",".X....X.",".XXXXXX.","..XXXX.."],
+"potion":["...XXX..","...X.X..","....X...","...XXX..","..XXXXX.","..XXXXX.","..XXXXX.","...XXX.."],
+"heart":[".XX..XX.","XXXXXXXX","XXXXXXXX","XXXXXXXX",".XXXXXX.","..XXXX..","...XX...","........"],
+"poison":["....X...","...XXX..","..XXXXX.",".XXXXXXX",".XXXXXXX",".XXXXXX.","..XXXX..","...XX..."],
+"rage":["X..X..X.",".X.X.X..","..XXX...","XXXXXXX.","XXXXXXX.","..XXX...",".X.X.X..","X..X..X."],
+"double":["X.....X.","XX...XX.",".XX.XX..","..XXX...","XXXXXXX.","..XXX...",".XX.XX..","XX...XX."],
+"pierce":["......X.",".....XX.","....XX..","XXXX....",".XXX....","..XX....",".XX.....","X......."],
+"weak":["..XXXX..",".X....X.","X......X","X......X","X......X","X......X",".X....X.","..XXXX.."],
+"meteor":["......XX",".....XX.","....XX..","...XX...","..XXXX..",".XXXXX..","XXXXXXX.",".XXXXX.."],
+"vortex":["..XXXX..",".X....X.","X..XX..X","X.XX.X.X","X.XX.X.X","X..XX..X",".X....X.","..XXXX.."],
+}
+
+const TALENT_TREE_ICON_MAP := [
+	".......DD.......",
+	"......DGGD......",
+	".....DGGGGD.....",
+	"....DGGGGGGD....",
+	"...DGGGLLGGGD...",
+	"..DGGGLLGGGGGD..",
+	".DGGGGGGGGGGGGD.",
+	"DGGGGGGGGGGGGGGD",
+	".DGGGGGGGGGGGGD.",
+	"..DDGGGGGGGGDD..",
+	"....DGGGGGGD....",
+	"......DTTD......",
+	"......DTTD......",
+	"......DTTD......",
+	".....DDTTDD.....",
+	"......DRRD......",
+]
+
+const TALENT_TREE_ICON_COLORS := {
+	"D": Color("203c32"),
+	"G": Color("4d8c50"),
+	"L": Color("a2d86c"),
+	"T": Color("95633e"),
+	"R": Color("d5b86b"),
+}
+
+const HERO_MAP := [
+	"........BBBBBBBB........",
+	"......BBHHHHHHHHBB......",
+	".....BHHHHHHHHHHHHB.....",
+	".....BBHHHHHHHHHHBB.....",
+	".....BBHHHHHHHHHHBB.....",
+	".....BHHHHHHHHHHHHB.....",
+	".....BBHHHHHHHHHHBB.....",
+	"....BBHHDDDDDDDDHHBB....",
+	"...BBHHDDDEDDDEDDHHBB...",
+	"...BBHHDDDEDDDEDDHHBB...",
+	"....BBHHDDDDDDDDHHBB....",
+	".....BBHHHHHHHHHHBB.....",
+	"....BBCCCCCCCCCCCCBB....",
+	"....BCCCCCCCCCCCCCCB....",
+	"....BBCCCCCCCCCCCCBB....",
+	"...BBCCCCCCWCCCCCCBB....",
+	"..BBCCCCCCWWWCCCCCCBB...",
+	"..BBCCCCCCWGWCCCCCCBB...",
+	"..BBCCCCCCGGGCCCCCCBB...",
+	"..BBCCCCCCGGGCCCCCCBB...",
+	"...BBACCCCCCCCCCCABB....",
+	"...BBAACCCCCCCCCCAABB...",
+	"...BBAACCCCCCCCCCAABB...",
+	"...BBAASCCCCCCCCSAABB...",
+	"....BBAASCCCCCCSAABB....",
+	".....BBSSCCCCCCSSBB.....",
+	"..BBCCCCCCCCCCCCCCCCBB..",
+	"....BBCCC......CCCBB....",
+	".....BBCC......CCBB.....",
+	".....DDDD......DDDD.....",
+	"....DDDDDD....DDDDDD...."
+]
+
+const HERO_COLORS := {"H":Color("101522"),"B":Color("354a67"),"D":Color("03050b"),"E":Color("f4f7ff"),"C":Color("151b29"),"A":Color("2a3c55"),"S":Color("070a12"),"W":Color("8b9bb1"),"G":Color("9b784b")}
+
+const SWORD_MAP := ["...WW","...WW","...WW","...WW","..WW.",".WW..","XXX..",".X...",".X..."]
+
+const SWORD_COLORS := {"W":Color("d8e0f0"),"X":Color("b8862e")}
+
+const RAT_MAP := ["..M..........M..","..MM........MM..","...MMmmmmmmMM...","..MmmmmmmmmmmM..","..Mm.RR..RR.mM..","..Mm.RR..RR.mM..","..MmmmmmmmmmmM..",".MMmmmmmmmmmmMM.",".MmmmmmmmmmmmmM.",".MmmmrmmmmrmmmM.",".MmMmMmMmMmMmMm.",".MmmmmmmmmmmmmM.","..MmmmmmmmmmmM..","..Mm.mm..mm.mM..","..Mm.mm..mm.mM..",".MM..MM..MM..MM."]
+
+const RAT_COLORS := {"M":Color("0d0812"),"m":Color("2c1626"),"r":Color("452038"),"R":Color("ff4a4a")}
+
+const SKEL_MAP := ["...WWWWWW...","..WWWWWWWW..","..WWEEEEWW..","..WWWWWWWW..","...WCCCCW...","..WWWWWWWW..",".WWWWWWWWWW.",".WW.SSSS.WW.",".WW.SSSS.WW.",".WW.SSSS.WW.","..W..WW..W..",".....WW.....","....WWWW....","...WW..WW...","...WW..WW...","..WWW..WWW.."]
+
+const SKEL_COLORS := {"W":Color("cfc8b8"),"E":Color("5ad0ff"),"C":Color("1a1a24"),"S":Color("6a7484")}
+
+const EYE_MAP := ["....MMMM....","..MMMMMMMM..",".MMttttttMM.",".MttRRRRttM.",".MttRwwRttM.",".MttRRRRttM.",".MMttttttMM.","..MMMMMMMM..","....MMMM....","..M..MM..M..",".M....M...M."]
+
+const EYE_COLORS := {"M":Color("0d0a16"),"t":Color("3a1440"),"R":Color("cc2244"),"w":Color("ffd0d0")}
+
+const GOLEM_MAP := ["..GGG......GGG..","..GGGG....GGGG..","...GGGGGGGGGG...","..GGGGGGGGGGGG..","..GGgRRggRRgGG..","..GGGGGGGGGGGG..",".GGGGGGGGGGGGGG.",".GGgGGGGGGGGgGG.",".GGGGGGGGGGGGGG.","..GGGGGGGGGGGG..","..GGG.GGGG.GGG..","..GG..GGGG..GG..",".GGG..GGGG..GGG.",".GG....GG....GG."]
+
+const GOLEM_COLORS := {"G":Color("3a3a4c"),"g":Color("23233a"),"R":Color("ff8830")}
+
+const SHROOM_MAP := ["....GGGGGG....","..GGGGGGGGGG..",".GGgGGGGGGgGG.",".GGGGGGGGGGGG.","..GGGGGGGGGG..","....GGGGGG....","....CCCCCC....","....CCEECC....","....CCEECC....","....CCCCCC....","...CC....CC...","..CCC....CCC.."]
+
+const SHROOM_COLORS := {"G":Color("5a7a3f"),"g":Color("c8e8a0"),"C":Color("c8b89a"),"E":Color("ff4a4a")}
+
+const SHAMAN_MAP := ["....IIII....","...IIIIII...","..IIIIIIII..","..IIEIIIEI..","..IIIIIIII..","...IIIIII...","..IIIIIIII..",".IIIIIIIIII.",".IIIooooIII.",".IIIIIIIIII.",".IIIIIIIIII.","..IIIIIIII..","..II....II..",".III....III."]
+
+const SHAMAN_COLORS := {"I":Color("4a6a9a"),"E":Color("aef2ff"),"o":Color("cfefff")}
+
+const WOLF_MAP := [".........MM...","........MMMM..",".MM....MMMEEM.",".MMM..MMMMMMM.",".MMMMMMMMMMMM.","..MMMMMMMMMM..","..MMMMMMMMM...","..MM.MMM.MM...","..MM.MM..MM...","..M...M...M..."]
+
+const WOLF_COLORS := {"M":Color("6a7a9a"),"E":Color("8ef2ff")}
+
+const ANGEL_MAP := [".....WW.....","....WWWW....","...WWEEWW...","...WWWWWW...",".WWWWWWWWWW.","WW.WWWWWW.WW","WW.WWWWWW.WW",".W.WWWWWW.W.",".W.WWWWWW.W.","...WWWWWW...","...WW..WW...","...WW..WW...","..WWW..WWW..","..WW....WW.."]
+
+const ANGEL_COLORS := {"W":Color("f4f4ff"),"E":Color("ffdd44")}
+
+const HORROR_MAP := ["..AAAAAA..",".AAAAAAAA.","AAAAAAAAAA","AAEEAAEEAA","AAAAAAAAAA","AA.AAAA.AA","A..AAAA..A",".A.AAAA.A.","..AAAAAA..","...AAAA...","..A....A..","..A....A.."]
+
+const HORROR_COLORS := {"A":Color("2a0a3a"),"E":Color("ff2266")}
+
+const WITCH_MAP := ["..hhhh..",".hHHHHh.",".hHHHHh.","hEHHHHEh","hHHHHHHh",".hHHHHh.",".d.HH.d.","..d..d.."]
+
+const WITCH_COLORS := {"h":Color("3a5a2a"),"H":Color("5a8a3a"),"E":Color("ffe030"),"d":Color("2a1a10")}
+
+const TOAD_MAP := ["........",".g....g.","..gggg..",".GGGGGG.","gGGGGGGg",".gGGGGg.",".g.GG.g.","..g..g.."]
+
+const TOAD_COLORS := {"g":Color("4a7a2a"),"G":Color("7ab84a")}
+
+const SPIDER_MAP := ["L....R..",".L..R...","..XXXX..",".XXXXXX.","LXEEEEXR",".XXXXXX.","..XXXX..",".L....R."]
+
+const SPIDER_COLORS := {"X":Color("4a6ac8"),"E":Color("ff4040"),"L":Color("6a8ae8"),"R":Color("6a8ae8")}
+
+const ENEMY_ART := {"witch":{"map":WITCH_MAP,"colors":WITCH_COLORS},"toad":{"map":TOAD_MAP,"colors":TOAD_COLORS},"spider":{"map":SPIDER_MAP,"colors":SPIDER_COLORS},"rat":{"map":RAT_MAP,"colors":RAT_COLORS},"skel":{"map":SKEL_MAP,"colors":SKEL_COLORS},"eye":{"map":EYE_MAP,"colors":EYE_COLORS},"golem":{"map":GOLEM_MAP,"colors":GOLEM_COLORS},"shroom":{"map":SHROOM_MAP,"colors":SHROOM_COLORS},"shaman":{"map":SHAMAN_MAP,"colors":SHAMAN_COLORS},"wolf":{"map":WOLF_MAP,"colors":WOLF_COLORS},"angel":{"map":ANGEL_MAP,"colors":ANGEL_COLORS},"horror":{"map":HORROR_MAP,"colors":HORROR_COLORS}}
+
+const ENEMY_ELITE_COLORS := {"witch":{"h":Color("2a0a1a"),"H":Color("6a1a3a"),"E":Color("ff60c0")},"toad":{"g":Color("3a1a4a"),"G":Color("c060e0")},"spider":{"X":Color("5a1a5a"),"E":Color("ff5050"),"L":Color("a060e0"),"R":Color("a060e0")},"rat":{"M":Color("1a0a0a"),"m":Color("5a1a20"),"r":Color("7a2a30"),"R":Color("ff8844")},"skel":{"W":Color("e8d88a"),"E":Color("ffb84a"),"C":Color("2a1a08"),"S":Color("b8862e")},"eye":{"M":Color("14081e"),"t":Color("3a1450"),"R":Color("d844ff"),"w":Color("ffd0ff")},"shroom":{"G":Color("8a2a4a"),"g":Color("ffb0c8"),"C":Color("d8c0a0"),"E":Color("ff2a2a")},"wolf":{"M":Color("d8e8f2"),"E":Color("ff4a4a")},"shaman":{"I":Color("8a3a2a"),"E":Color("ffcc44"),"o":Color("ffb050")},"golem":{"G":Color("5a2a3a"),"g":Color("38182a"),"R":Color("ff4488")},"angel":{"W":Color("ffe4a0"),"E":Color("ff2222")},"horror":{"A":Color("5a1a1a"),"E":Color("ffaa00")}}
+
+const BOSS_COLORS := [{"G":Color("3a3a4c"),"g":Color("23233a"),"R":Color("ff8830")},{"G":Color("3f5a35"),"g":Color("24301f"),"R":Color("c8ff60")},{"G":Color("6a8ab8"),"g":Color("3a4a6a"),"R":Color("aef2ff")},{"G":Color("7a3a2a"),"g":Color("4a2018"),"R":Color("ffb030")},{"G":Color("6a4a8a"),"g":Color("3a2050"),"R":Color("d8a0ff")},{"G":Color("3a5a2a"),"g":Color("1a3018"),"R":Color("a0ff70")},{"G":Color("8a8ac8"),"g":Color("4a4a7a"),"R":Color("ffff80")},{"G":Color("c8b060"),"g":Color("8a7030"),"R":Color("ffffe0")},{"G":Color("4a2a6a"),"g":Color("2a1040"),"R":Color("e080ff")},{"G":Color("6a0a1a"),"g":Color("3a040a"),"R":Color("ff2040")}]
+
+const CHEST_MAP := ["..............","..WWWWWWWWWW..",".WWWWWWWWWWWW.",".WwwwwwwwwwwW.",".WGGGGGGGGGGW.",".WwwwwLLwwwwW.",".WWWWWWWWWWWW.",".WwwwwLLwwwwW.",".WWWWWWWWWWWW.","..WWWWWWWWWW.."]
+
+const CHEST_COLORS := {"W":Color("3a2410"),"w":Color("7a4a22"),"G":Color("b8862e"),"L":Color("ffe97a")}
+
+const CASTLE_MAP := ["..Y......Y..",".YY......YY.",".WWWWWWWWWW.",".W.W.WW.W.W.",".WWWWWWWWWW.",".W.W.WW.W.W.",".WWWWWWWWWW.",".WWWWYYWWWW.",".WWWWWWWWWW."]
+
+const CASTLE_COLORS := {"W":Color("5a5a72"),"Y":Color("ffd84a")}
+
+const CHORD_SETS := [[[110.0,220.0,261.63,329.63],[87.31,174.61,220.0,261.63],[65.41,130.81,196.0,329.63],[98.0,196.0,246.94,293.66]],[[146.83,293.66,349.23,440.0],[110.0,220.0,261.63,329.63],[130.81,261.63,329.63,392.0],[98.0,196.0,246.94,311.13]],[[174.61,349.23,440.0,523.25],[130.81,261.63,329.63,392.0],[146.83,293.66,349.23,440.0],[110.0,220.0,261.63,329.63]],[[82.41,164.81,207.65,261.63],[73.42,146.83,185.0,233.08],[61.74,123.47,155.56,196.0],[92.5,185.0,233.08,277.18]]]
+
+const BEATS := [0.6,0.5,0.68,0.45,0.55,0.62,0.48,0.4,0.52,0.7]
+# КЛАССЫ КАРТ: синергия — подряд две карты одного класса дают бонус
+
+const CARD_CLASSES := {"rage":"Воин","sword":"Воин","dagger":"Воин","double":"Воин","pierce":"Воин","meteor":"Маг","vortex":"Воин","shield":"Страж","shield2":"Страж","heart":"Кровь","bolt":"Маг","ice":"Маг","flame":"Маг","weak":"Маг","poison":"Природа","potion":"Природа"}
+
+const MAP_TITLES := {"run":"Этаж","battle":"Бой","elite":"Элита","chest":"Сундук","fire":"Костёр","campfire":"Костёр","rest":"Костёр","shop":"Магазин","event":"Событие","boss":"Босс","altar":"Алтарь","forge":"Наковальня","secret":"Секрет"}
+
+const BIOME_TONES := {
+	0: {"pitch": 1.000, "drum": 1.00, "lead": 1.00}, # Катакомбы — мрачный минор
+	1: {"pitch": 1.189, "drum": 1.15, "lead": 1.20}, # Грибные гроты — выше и шепчет
+	2: {"pitch": 0.794, "drum": 0.85, "lead": 1.35}, # Ледяные пещеры — низкий гул
+	3: {"pitch": 1.335, "drum": 1.40, "lead": 1.50}, # Кузня бездны — жёстко и звонко
+	4: {"pitch": 1.059, "drum": 1.00, "lead": 1.65}, # Кристальные шахты — хрустально
+	5: {"pitch": 0.891, "drum": 0.80, "lead": 1.10}, # Проклятое болото — вязко
+	6: {"pitch": 1.498, "drum": 1.20, "lead": 2.00}, # Небесная крепость — светло
+	7: {"pitch": 1.122, "drum": 1.50, "lead": 1.80}, # Обитель богов — торжественно
+	8: {"pitch": 0.944, "drum": 1.00, "lead": 1.40}, # Временной разлом — зыбко
+	9: {"pitch": 0.667, "drum": 1.60, "lead": 0.90}, # Трон бездны — глубже некуда
+}
+
+const COIN_MAP := ["..XXXX..",".X....X.","X..XX..X","X..XX..X","X......X","X......X",".X....X.","..XXXX.."]
+
+const QMARK_MAP := ["..XXXX..",".X....X.",".....XX.","....XX..","...XX...","...XX...","........","...XX..."]
+
+const CROWN_MAP := ["X.X.X.X.","XXXXXXXX","XXXXXXXX",".XXXXXX.",".XXXXXX.",".XXXXXX.",".XXXXXX.","........"]
+
+const YA_GRAF := [".XX.","X..X",".XX.","..X.",".X..","X..."]
+
+const ENEMY_DEFS := [
+{"name":"Крыса-тень","hp":9,"dmg":2,"style":"fast","map":"rat","biome":0},{"name":"Костяной страж","hp":13,"dmg":3,"style":"guard","map":"skel","biome":0},{"name":"Око бездны","hp":11,"dmg":3,"style":"eye","map":"eye","biome":0},
+{"name":"Грибной ползун","hp":12,"dmg":2,"style":"shroom","map":"shroom","biome":1},{"name":"Спорный призрак","hp":12,"dmg":3,"style":"eye","map":"eye","biome":1},{"name":"Ядовитая жаба","hp":12,"dmg":2,"style":"fast","map":"toad","biome":1},
+{"name":"Морозный волк","hp":12,"dmg":3,"style":"fast","map":"wolf","biome":2},{"name":"Ледяной шаман","hp":14,"dmg":3,"style":"shaman","map":"shaman","biome":2},{"name":"Кристальный паук","hp":16,"dmg":3,"style":"fast","map":"spider","biome":2},
+{"name":"Служитель кузни","hp":15,"dmg":4,"style":"shaman","map":"shaman","biome":3},{"name":"Пепельный голем","hp":18,"dmg":5,"style":"golem","map":"golem","biome":3},{"name":"Кристальный страж","hp":20,"dmg":4,"style":"guard","map":"golem","biome":3},
+{"name":"Шахтёр-призрак","hp":14,"dmg":4,"style":"eye","map":"eye","biome":4},{"name":"Страж гранёных глубин","hp":20,"dmg":4,"style":"guard","map":"golem","biome":4},{"name":"Шахтный паук","hp":16,"dmg":3,"style":"fast","map":"spider","biome":4},
+{"name":"Болотный утопленник","hp":18,"dmg":3,"style":"shroom","map":"shroom","biome":5},{"name":"Ведьма болот","hp":16,"dmg":5,"style":"shaman","map":"witch","biome":5},{"name":"Болотная жаба","hp":12,"dmg":2,"style":"fast","map":"toad","biome":5},
+{"name":"Небесный рыцарь","hp":24,"dmg":6,"style":"guard","map":"skel","biome":6},{"name":"Ангел смерти","hp":22,"dmg":7,"style":"eye","map":"eye","biome":6},{"name":"Грифон","hp":20,"dmg":5,"style":"fast","map":"wolf","biome":6},
+{"name":"Страж обители","hp":30,"dmg":8,"style":"golem","map":"golem","biome":7},{"name":"Жрица света","hp":26,"dmg":7,"style":"shaman","map":"shaman","biome":7},{"name":"Херувим","hp":28,"dmg":6,"style":"guard","map":"skel","biome":7},
+{"name":"Хронолог","hp":24,"dmg":6,"style":"shaman","map":"shaman","biome":8},{"name":"Эхо стража","hp":22,"dmg":5,"style":"guard","map":"skel","biome":8},{"name":"Отражение","hp":26,"dmg":7,"style":"eye","map":"eye","biome":8},
+{"name":"Тёмный страж","hp":30,"dmg":8,"style":"guard","map":"skel","biome":9},{"name":"Эхо бездны","hp":28,"dmg":7,"style":"eye","map":"eye","biome":9},{"name":"Аватар бездны","hp":34,"dmg":9,"style":"golem","map":"golem","biome":9},
+]
+
+const ENCOUNTERS := {
+0:[["Крыса-тень"],["Костяной страж"],["Крыса-тень","Крыса-тень"],["Око бездны","Крыса-тень"],["Костяной страж","Крыса-тень"]],
+1:[["Грибной ползун"],["Спорный призрак"],["Грибной ползун","Грибной ползун"],["Спорный призрак","Ядовитая жаба"],["Грибной ползун","Спорный призрак"]],
+2:[["Морозный волк"],["Ледяной шаман"],["Морозный волк","Морозный волк"],["Ледяной шаман","Кристальный паук"],["Морозный волк","Ледяной шаман"]],
+3:[["Служитель кузни"],["Пепельный голем"],["Служитель кузни","Служитель кузни"],["Пепельный голем","Кристальный страж"],["Пепельный голем","Служитель кузни"]],
+4:[["Шахтёр-призрак"],["Страж гранёных глубин"],["Шахтёр-призрак","Шахтёр-призрак"],["Страж гранёных глубин","Шахтный паук"],["Шахтёр-призрак","Шахтный паук"]],
+5:[["Болотный утопленник"],["Ведьма болот"],["Болотная жаба","Болотная жаба"],["Болотный утопленник","Ведьма болот"],["Ведьма болот","Болотная жаба"]],
+6:[["Небесный рыцарь"],["Ангел смерти"],["Грифон","Грифон"],["Небесный рыцарь","Грифон"],["Ангел смерти","Небесный рыцарь"]],
+7:[["Страж обители"],["Жрица света"],["Херувим","Херувим"],["Страж обители","Жрица света"],["Жрица света","Херувим"]],
+8:[["Хронолог"],["Эхо стража"],["Отражение","Отражение"],["Хронолог","Эхо стража"],["Эхо стража","Отражение"]],
+9:[["Тёмный страж"],["Эхо бездны"],["Аватар бездны"],["Тёмный страж","Эхо бездны"],["Аватар бездны","Тёмный страж"]],
+}
+
+const EVENTS := [
+{"id":101,"type":"neutral","title":"Алтарь первородного сердца","desc":"Под каменной ладонью бьётся живое сердце. Оно может укрепить тело, но просит цену.","choices":[{"text":"Коснуться алтаря: +8 к макс. HP и +8 HP","eff":{"max_hp":8,"heal":8}},{"text":"Оставить подношение: +25 Я-коинов","eff":{"gold":25}}]},
+{"id":1,"type":"good","title":"Забытый тайник","desc":"Под камнем — старый сундук.","choices":[{"text":"Открыть","eff":{"card_random":"rare"}},{"text":"Уйти","eff":{}}]},
+{"id":2,"type":"good","title":"Алтарь света","desc":"Свет пульсирует тёплом.","choices":[{"text":"Коснуться","eff":{"heal":15}},{"text":"Пройти мимо","eff":{}}]},
+{"id":3,"type":"good","title":"Я-кошелёк","desc":"Кто-то обронил кошель.","choices":[{"text":"Взять","eff":{"gold":15}},{"text":"Оставить","eff":{}}]},
+{"id":4,"type":"good","title":"Древний свиток","desc":"Свиток с заклинанием.","choices":[{"text":"Прочесть","eff":{"card_random":"epic"}},{"text":"Оставить","eff":{}}]},
+{"id":5,"type":"good","title":"Дух-хранитель","desc":"Дух предлагает силу.","choices":[{"text":"Принять","eff":{"strength":3}},{"text":"Отказать","eff":{}}]},
+{"id":6,"type":"good","title":"Кристалл жизни","desc":"Кристалл пульсирует красным.","choices":[{"text":"Взять","eff":{"max_hp":10}},{"text":"Разбить","eff":{"heal":20}}]},
+{"id":7,"type":"good","title":"Рунический камень","desc":"Камень с руной блока.","choices":[{"text":"Активировать","eff":{"stone":5}},{"text":"Уйти","eff":{}}]},
+{"id":8,"type":"good","title":"Мудрый отшельник","desc":"Отшельник предлагает знания.","choices":[{"text":"Слушать","eff":{"card_random":"rare"}},{"text":"Даровать монету","eff":{"gold":-10,"card_random":"epic"}}]},
+{"id":9,"type":"good","title":"Забытая карта","desc":"Между камней — карта.","choices":[{"text":"Взять","eff":{"card_random":"common"}},{"text":"Уйти","eff":{}}]},
+{"id":10,"type":"good","title":"Родник","desc":"Прозрачная вода.","choices":[{"text":"Пить","eff":{"heal":20}},{"text":"Набрать","eff":{"heal":10,"block":5}}]},
+{"id":11,"type":"good","title":"Статуя героя","desc":"Статуя дарует отвагу.","choices":[{"text":"Преклониться","eff":{"strength":2,"max_hp":5}},{"text":"Уйти","eff":{}}]},
+{"id":12,"type":"good","title":"Пыльный фолиант","desc":"Книга с заклинанием.","choices":[{"text":"Прочесть","eff":{"energy_per_turn":1}},{"text":"Закрыть","eff":{}}]},
+{"id":13,"type":"good","title":"Осколок звезды","desc":"Тёплый камень с неба.","choices":[{"text":"Взять","eff":{"card_random":"epic"}},{"text":"Оставить","eff":{}}]},
+{"id":14,"type":"good","title":"Дар феи","desc":"Фея смеётся и исчезает.","choices":[{"text":"Поймать искру","eff":{"regen":3}},{"text":"Поклониться","eff":{"heal":12}}]},
+{"id":15,"type":"good","title":"Тайная комната","desc":"Стена сдвинулась.","choices":[{"text":"Войти","eff":{"gold":20,"card_random":"rare"}},{"text":"Уйти","eff":{}}]},
+{"id":16,"type":"good","title":"Колодец силы","desc":"Из колодца веет мощью.","choices":[{"text":"Окунуться","eff":{"strength":4}},{"text":"Набрать воды","eff":{"heal":10}}]},
+{"id":17,"type":"good","title":"Забытый доспех","desc":"Доспех на постаменте.","choices":[{"text":"Взять","eff":{"equip_random":"armor"}},{"text":"Уйти","eff":{}}]},
+{"id":18,"type":"good","title":"Меч в камне","desc":"Клинок ждёт героя.","choices":[{"text":"Вытащить","eff":{"equip_random":"weapon"}},{"text":"Уйти","eff":{}}]},
+{"id":19,"type":"good","title":"Золотое кольцо","desc":"Кольцо блестит в грязи.","choices":[{"text":"Взять","eff":{"equip_random":"ring"}},{"text":"Уйти","eff":{}}]},
+{"id":20,"type":"good","title":"Светящийся амулет","desc":"Амулет пульсирует.","choices":[{"text":"Надеть","eff":{"equip_random":"amulet"}},{"text":"Уйти","eff":{}}]},
+{"id":21,"type":"good","title":"Руна в стене","desc":"Светится руна.","choices":[{"text":"Коснуться","eff":{"equip_random":"rune"}},{"text":"Уйти","eff":{}}]},
+{"id":22,"type":"good","title":"Духовный наставник","desc":"Голос в темноте.","choices":[{"text":"Слушать","eff":{"flat_dmg":2}},{"text":"Ответить","eff":{"heal":15}}]},
+{"id":23,"type":"good","title":"Фонтан бодрости","desc":"Вода бодрит.","choices":[{"text":"Испить","eff":{"max_energy":1}},{"text":"Умыться","eff":{"heal":10}}]},
+{"id":24,"type":"good","title":"Реликвия на алтаре","desc":"Древняя реликвия.","choices":[{"text":"Взять","eff":{"relic_random":true}},{"text":"Оставить","eff":{}}]},
+{"id":25,"type":"good","title":"Зелье на полу","desc":"Пузырёк живой.","choices":[{"text":"Выпить","eff":{"potion_random":true}},{"text":"Уйти","eff":{}}]},
+{"id":26,"type":"good","title":"Волшебный гриб","desc":"Гриб светится.","choices":[{"text":"Съесть","eff":{"heal":15,"regen":2}},{"text":"Взять","eff":{"heal":8}}]},
+{"id":27,"type":"good","title":"Клад искателя","desc":"Сундук в пещере.","choices":[{"text":"Открыть","eff":{"gold":15,"potion_random":true}},{"text":"Уйти","eff":{}}]},
+{"id":28,"type":"good","title":"Светлый дух","desc":"Дух предлагает защиту.","choices":[{"text":"Принять","eff":{"block":10,"thorns":2}},{"text":"Уйти","eff":{}}]},
+{"id":29,"type":"good","title":"Карта в грязи","desc":"Карта с рунами.","choices":[{"text":"Взять","eff":{"card_random":"rare"}},{"text":"Уйти","eff":{}}]},
+{"id":30,"type":"good","title":"Кристалл маны","desc":"Кристалл копит ману.","choices":[{"text":"Взять","eff":{"energy_per_turn":1}},{"text":"Использовать","eff":{"heal_full":true}}]},
+{"id":31,"type":"good","title":"Щит павшего","desc":"Щит героя.","choices":[{"text":"Взять","eff":{"equip_random":"armor"}},{"text":"Почтить","eff":{"block":15}}]},
+{"id":32,"type":"good","title":"Чаша жизни","desc":"Из чаши веет благом.","choices":[{"text":"Выпить","eff":{"max_hp":8,"heal":8}},{"text":"Уйти","eff":{}}]},
+{"id":33,"type":"good","title":"Сокровищница","desc":"Полная сокровищ!","choices":[{"text":"Грести","eff":{"gold":30}},{"text":"Взять аккуратно","eff":{"gold":15,"card_random":"rare"}}]},
+{"id":34,"type":"neutral","title":"Развилка","desc":"Две тропы.","choices":[{"text":"Левая","eff":{"heal":5}},{"text":"Правая","eff":{"gold":5}}]},
+{"id":35,"type":"neutral","title":"Статуя с монетой","desc":"Брось монету — будет удача.","choices":[{"text":"Бросить","eff":{"gold":-10,"heal":15}},{"text":"Уйти","eff":{}}]},
+{"id":36,"type":"neutral","title":"Кузнец-призрак","desc":"Может улучшить карту.","choices":[{"text":"Заплатить 20","eff":{"gold":-20,"upgrade_random_card":true}},{"text":"Уйти","eff":{}}]},
+{"id":37,"type":"neutral","title":"Гадалка","desc":"Гадалка предлагает судьбу.","choices":[{"text":"Спросить (10 монет)","eff":{"gold":-10,"card_random":"rare"}},{"text":"Уйти","eff":{}}]},
+{"id":38,"type":"neutral","title":"Кострище","desc":"Ещё тлеют угли.","choices":[{"text":"Согреться","eff":{"heal":8}},{"text":"Разворошить","eff":{"gold":5}}]},
+{"id":39,"type":"neutral","title":"Торговец-странник","desc":"Странник с товаром.","choices":[{"text":"Купить зелье (20)","eff":{"gold":-20,"potion_random":true}},{"text":"Уйти","eff":{}}]},
+{"id":40,"type":"neutral","title":"Забытая книга","desc":"Страницы пусты.","choices":[{"text":"Прочесть","eff":{"draw_per_turn":1}},{"text":"Оставить","eff":{}}]},
+{"id":41,"type":"neutral","title":"Дух войны","desc":"Дух проверяет смелость.","choices":[{"text":"Принять вызов","eff":{"strength":2,"self_damage":5}},{"text":"Отступить","eff":{}}]},
+{"id":42,"type":"neutral","title":"Загадка сфинкса","desc":"Сфинкс ждёт ответа.","choices":[{"text":"Ответить","eff":{"card_random":"epic","self_damage":5}},{"text":"Промолчать","eff":{}}]},
+{"id":43,"type":"neutral","title":"Рунический портал","desc":"Портал мерцает.","choices":[{"text":"Войти","eff":{"heal":10,"gold":5}},{"text":"Уйти","eff":{}}]},
+{"id":44,"type":"neutral","title":"Покинутый лагерь","desc":"Кто-то отдыхал здесь.","choices":[{"text":"Обыскать","eff":{"gold":8}},{"text":"Отдохнуть","eff":{"heal":6}}]},
+{"id":45,"type":"neutral","title":"Грибной круг","desc":"Круг из грибов гудит.","choices":[{"text":"Встать в центр","eff":{"max_hp":3,"self_damage":3}},{"text":"Обойти","eff":{}}]},
+{"id":46,"type":"neutral","title":"Осколок зеркала","desc":"Видны чужие лица.","choices":[{"text":"Заглянуть","eff":{"draw":1,"self_damage":2}},{"text":"Разбить","eff":{}}]},
+{"id":47,"type":"neutral","title":"Пьедестал с книгой","desc":"Книга шепчет.","choices":[{"text":"Взять","eff":{"card_random":"rare","curse":true}},{"text":"Уйти","eff":{}}]},
+{"id":48,"type":"neutral","title":"Дух-советчик","desc":"Дух просит жертву.","choices":[{"text":"Заплатить 15","eff":{"gold":-15,"strength":3}},{"text":"Уйти","eff":{}}]},
+{"id":49,"type":"neutral","title":"Гадальные кости","desc":"Кости судьбы.","choices":[{"text":"Бросить","eff":{"random_effect":true}},{"text":"Уйти","eff":{}}]},
+{"id":50,"type":"neutral","title":"Старое знамя","desc":"Знамя замка.","choices":[{"text":"Взять","eff":{"gold":10}},{"text":"Оставить","eff":{}}]},
+{"id":51,"type":"neutral","title":"Лавка алхимика","desc":"Алхимик предлагает зелья.","choices":[{"text":"Купить (15)","eff":{"gold":-15,"potion_random":true}},{"text":"Уйти","eff":{}}]},
+{"id":52,"type":"neutral","title":"Каменный мост","desc":"Мост обветшал.","choices":[{"text":"Перейти","eff":{"self_damage":3}},{"text":"Обойти","eff":{}}]},
+{"id":53,"type":"neutral","title":"Поющий кристалл","desc":"Кристалл поёт.","choices":[{"text":"Слушать","eff":{"regen":1}},{"text":"Забрать","eff":{"gold":8}}]},
+{"id":54,"type":"neutral","title":"Колодец желаний","desc":"Брось монету.","choices":[{"text":"Бросить (10)","eff":{"gold":-10,"random_effect":true}},{"text":"Уйти","eff":{}}]},
+{"id":55,"type":"neutral","title":"Странный гриб","desc":"Гриб пахнет... странно.","choices":[{"text":"Съесть","eff":{"random_effect":true}},{"text":"Выбросить","eff":{}}]},
+{"id":56,"type":"neutral","title":"Старый алтарь","desc":"Алтарь без надписей.","choices":[{"text":"Положить монету","eff":{"gold":-5,"heal":10}},{"text":"Уйти","eff":{}}]},
+{"id":57,"type":"neutral","title":"Волшебная лампа","desc":"Лампа с дымом.","choices":[{"text":"Потереть","eff":{"random_effect":true}},{"text":"Уйти","eff":{}}]},
+{"id":58,"type":"neutral","title":"Забытая карта","desc":"Карта для игры.","choices":[{"text":"Взять","eff":{"card_random":"common"}},{"text":"Оставить","eff":{}}]},
+{"id":59,"type":"neutral","title":"Пыльный фолиант","desc":"Фолиант без названия.","choices":[{"text":"Прочесть","eff":{"draw_per_turn":1,"max_hp":-3}},{"text":"Уйти","eff":{}}]},
+{"id":60,"type":"neutral","title":"Ледяная статуя","desc":"Статуя героя.","choices":[{"text":"Преклониться","eff":{"strength":1}},{"text":"Разбить","eff":{"self_damage":5}}]},
+{"id":61,"type":"neutral","title":"Мудрая сова","desc":"Сова смотрит на тебя.","choices":[{"text":"Спросить","eff":{"draw_per_turn":1,"gold":-10}},{"text":"Уйти","eff":{}}]},
+{"id":62,"type":"neutral","title":"Трон без короля","desc":"Трон пустой.","choices":[{"text":"Сесть","eff":{"max_energy":1,"self_damage":5}},{"text":"Уйти","eff":{}}]},
+{"id":63,"type":"neutral","title":"Обелиск","desc":"Древний обелиск.","choices":[{"text":"Коснуться","eff":{"energy_per_turn":1,"self_damage":5}},{"text":"Уйти","eff":{}}]},
+{"id":64,"type":"neutral","title":"Дух-меняла","desc":"Меняет HP на золото.","choices":[{"text":"Обменять (10 HP → 15 зол)","eff":{"self_damage":10,"gold":15}},{"text":"Уйти","eff":{}}]},
+{"id":65,"type":"neutral","title":"Странный алтарь","desc":"Алтарь меняет карты.","choices":[{"text":"Положить карту","eff":{"remove_random_card":true,"card_random":"rare"}},{"text":"Уйти","eff":{}}]},
+{"id":66,"type":"neutral","title":"Свиток телепорта","desc":"Свиток телепорта.","choices":[{"text":"Прочесть","eff":{"heal":10,"draw_per_turn":1}},{"text":"Уйти","eff":{}}]},
+{"id":67,"type":"neutral","title":"Кладбище","desc":"Могилы павших.","choices":[{"text":"Почтить","eff":{"heal":8}},{"text":"Обыскать","eff":{"gold":15,"self_damage":3}}]},
+{"id":68,"type":"bad","title":"Тёмный алтарь","desc":"Алтарь требует крови.","choices":[{"text":"Принести (5 HP → карта)","eff":{"self_damage":5,"card_random":"epic","curse":true}},{"text":"Уйти","eff":{}}]},
+{"id":69,"type":"bad","title":"Ловушка","desc":"Камень нажимается.","choices":[{"text":"Отпрыгнуть","eff":{"self_damage":8}},{"text":"Принять","eff":{"self_damage":15,"gold":15}}]},
+{"id":70,"type":"bad","title":"Проклятый сундук","desc":"Сундук с проклятием.","choices":[{"text":"Открыть","eff":{"gold":20,"curse":true}},{"text":"Уйти","eff":{}}]},
+{"id":71,"type":"bad","title":"Засада","desc":"Враги!","choices":[{"text":"Принять бой","eff":{"start_battle":true}},{"text":"Бежать","eff":{"self_damage":10}}]},
+{"id":72,"type":"bad","title":"Шёпот тьмы","desc":"Тьма сгущается.","choices":[{"text":"Бороться","eff":{"curse":true,"self_damage":5}},{"text":"Принять","eff":{"curse":true}}]},
+{"id":73,"type":"bad","title":"Ядовитый туман","desc":"Туман щиплет глаза.","choices":[{"text":"Пройти","eff":{"poison_player":5}},{"text":"Обойти","eff":{"gold":-10}}]},
+{"id":74,"type":"bad","title":"Огненная стена","desc":"Пламя преграждает путь.","choices":[{"text":"Прорваться","eff":{"self_damage":12}},{"text":"Обойти","eff":{"self_damage":5,"gold":-10}}]},
+{"id":75,"type":"bad","title":"Демон-искуситель","desc":"Демон предлагает силу.","choices":[{"text":"Принять","eff":{"strength":5,"curse":true}},{"text":"Отказать","eff":{"self_damage":5}}]},
+{"id":76,"type":"bad","title":"Скелет-воин","desc":"Скелет охраняет клад.","choices":[{"text":"Атаковать","eff":{"self_damage":8,"gold":20}},{"text":"Уйти","eff":{}}]},
+{"id":77,"type":"bad","title":"Провал в полу","desc":"Пол обваливается.","choices":[{"text":"Прыгнуть","eff":{"self_damage":10}},{"text":"Схватиться","eff":{"self_damage":5,"gold":-10}}]},
+{"id":78,"type":"bad","title":"Проклятие боли","desc":"Боль пронзает тело.","choices":[{"text":"Терпеть","eff":{"self_damage":15}},{"text":"Проклясть","eff":{"curse":true,"self_damage":5}}]},
+{"id":79,"type":"bad","title":"Древняя ловушка","desc":"Шипы из стены.","choices":[{"text":"Увернуться","eff":{"self_damage":8}},{"text":"Рвануться","eff":{"self_damage":15,"card_random":"rare"}}]},
+{"id":80,"type":"bad","title":"Странный гриб","desc":"Гриб светится зловеще.","choices":[{"text":"Съесть","eff":{"self_damage":10,"regen":3}},{"text":"Раздавить","eff":{}}]},
+{"id":81,"type":"bad","title":"Вампир","desc":"Вампир жаждет крови.","choices":[{"text":"Сразиться","eff":{"self_damage":15,"gold":15}},{"text":"Заплатить","eff":{"gold":-30}}]},
+{"id":82,"type":"bad","title":"Ледяной ветер","desc":"Ветер режет кожу.","choices":[{"text":"Пройти","eff":{"self_damage":8}},{"text":"Спрятаться","eff":{"self_damage":3,"gold":-5}}]},
+{"id":83,"type":"bad","title":"Проклятая монета","desc":"Монета холодная.","choices":[{"text":"Взять","eff":{"gold":20,"curse":true}},{"text":"Оставить","eff":{}}]},
+{"id":84,"type":"bad","title":"Гнилая вода","desc":"Вода отравлена.","choices":[{"text":"Пить","eff":{"poison_player":8}},{"text":"Уйти","eff":{}}]},
+{"id":85,"type":"bad","title":"Ловец душ","desc":"Ловец душ!","choices":[{"text":"Бежать","eff":{"self_damage":10}},{"text":"Сразиться","eff":{"start_battle":true}}]},
+{"id":86,"type":"bad","title":"Огненный демон","desc":"Демон огня.","choices":[{"text":"Сразиться","eff":{"start_battle":true}},{"text":"Уйти","eff":{"self_damage":5}}]},
+{"id":87,"type":"bad","title":"Ядовитый клинок","desc":"Клинок с ядом.","choices":[{"text":"Взять","eff":{"equip_random":"weapon","curse":true}},{"text":"Уйти","eff":{}}]},
+{"id":88,"type":"bad","title":"Ловушка-паутина","desc":"В паутине!","choices":[{"text":"Вырваться","eff":{"self_damage":8}},{"text":"Ждать","eff":{"self_damage":15,"gold":10}}]},
+{"id":89,"type":"bad","title":"Проклятие слабости","desc":"Тьма шепчет.","choices":[{"text":"Слушать","eff":{"curse":true,"strength":-2}},{"text":"Заткнуть уши","eff":{"self_damage":5}}]},
+{"id":90,"type":"bad","title":"Древний голем","desc":"Голем оживает.","choices":[{"text":"Сразиться","eff":{"start_battle":true}},{"text":"Заплатить 40","eff":{"gold":-40}}]},
+{"id":91,"type":"bad","title":"Обвал","desc":"Камни падают.","choices":[{"text":"Бежать","eff":{"self_damage":12}},{"text":"Укрыться","eff":{"self_damage":5,"gold":-5}}]},
+{"id":92,"type":"bad","title":"Призрак прошлого","desc":"Призрак тянет к тебе руки.","choices":[{"text":"Помочь","eff":{"self_damage":10,"heal":20}},{"text":"Отогнать","eff":{"curse":true}}]},
+{"id":93,"type":"bad","title":"Жертвенный алтарь","desc":"Алтарь требует жертвы.","choices":[{"text":"Принести HP","eff":{"self_damage":15,"card_random":"epic"}},{"text":"Принести золото","eff":{"gold":-30,"heal":10}}]},
+{"id":94,"type":"bad","title":"Проклятое зеркало","desc":"Ты видишь своё отражение.","choices":[{"text":"Коснуться","eff":{"curse":true,"max_hp":-5}},{"text":"Разбить","eff":{"self_damage":8}}]},
+{"id":95,"type":"bad","title":"Страж-нежить","desc":"Нежить встаёт.","choices":[{"text":"Сразиться","eff":{"start_battle":true}},{"text":"Уйти","eff":{"self_damage":5}}]},
+{"id":96,"type":"bad","title":"Тёмный ритуал","desc":"Кто-то читает заклинание.","choices":[{"text":"Прервать","eff":{"self_damage":8,"gold":15}},{"text":"Наблюдать","eff":{"curse":true,"card_random":"epic"}}]},
+{"id":97,"type":"bad","title":"Ловушка с ядом","desc":"Стрела с ядом.","choices":[{"text":"Увернуться","eff":{"poison_player":5}},{"text":"Принять","eff":{"poison_player":10,"gold":10}}]},
+{"id":98,"type":"bad","title":"Проклятый доспех","desc":"Доспех светится тьмой.","choices":[{"text":"Надеть","eff":{"equip_random":"armor","curse":true}},{"text":"Уйти","eff":{}}]},
+{"id":99,"type":"bad","title":"Гнев богов","desc":"Небо темнеет.","choices":[{"text":"Молиться","eff":{"self_damage":10}},{"text":"Бежать","eff":{"self_damage":5,"gold":-10}}]},
+{"id":100,"type":"bad","title":"Око бездны","desc":"Око смотрит прямо в душу.","choices":[{"text":"Заглянуть","eff":{"curse":true,"card_random":"legendary"}},{"text":"Отвернуться","eff":{"self_damage":8}}]},
+{"id":101,"type":"good","title":"Табло объявлений","desc":"Доска с просьбами о помощи.","choices":[{"text":"Взять квест","eff":{"quest":true}},{"text":"Пройти мимо","eff":{}}]},
+{"id":102,"type":"good","title":"Раненый путник","desc":"Путник еле дышит и просит о помощи.","choices":[{"text":"Помочь и взять квест","eff":{"quest":true,"heal":5}},{"text":"Идти дальше","eff":{}}]},
+{"id":103,"type":"bad","title":"Договор в пепле","desc":"На алтаре лежит договор, подписанный твоим почерком. Подпись ещё тёплая.","choices":[{"text":"Подписать: +25 золота и проклятие","eff":{"gold":25,"curse":true}},{"text":"Сжечь договор: потерять 6 HP","eff":{"self_damage":6}}]},
+{"id":104,"type":"bad","title":"Демон-сборщик долгов","desc":"Демон предлагает списать старый долг. Цена написана мелкими буквами.","choices":[{"text":"Принять силу и проклятие","eff":{"strength":4,"curse":true}},{"text":"Отказаться","eff":{"self_damage":4}}]},
+{"id":105,"type":"neutral","title":"Шепчущий колодец","desc":"Колодец обещает редкую карту, но эхо просит оставить часть себя.","choices":[{"text":"Взять карту и проклятие","eff":{"card_random":"rare","curse":true}},{"text":"Бросить монету","eff":{"gold":-12,"heal":8}}]},
+{"id":106,"type":"bad","title":"Колокол под пеплом","desc":"Колокол звонит из-под пепла. Звон обещает золото, но оставляет в памяти тяжёлый след.","choices":[{"text":"Забрать 30 Я-коинов и проклятие пепла","eff":{"gold":30,"curse":true}},{"text":"Затушить звон: потерять 8 HP","eff":{"self_damage":8}}]},
+{"id":107,"type":"bad","title":"Цепи смотрителя","desc":"Смотритель предлагает снять оковы с тела, но одну цепь придётся унести с собой.","choices":[{"text":"Получить +4 силы и проклятие цепей","eff":{"strength":4,"curse":true}},{"text":"Отказаться и потерять 5 золота","eff":{"gold":-5}}]},
+{"id":108,"type":"neutral","title":"Пустая часовня","desc":"В часовне не осталось ни алтаря, ни свечей. Только пустота и один сосуд с энергией.","choices":[{"text":"Взять энергию и проклятие пустоты","eff":{"energy_per_turn":1,"curse":true}},{"text":"Оставить сосуд и восстановить 10 HP","eff":{"heal":10}}]},
+{"id":109,"type":"bad","title":"Эхо в колодце памяти","desc":"Эхо возвращает забытое слово вместе с болью, которую оно когда-то причинило.","choices":[{"text":"Взять редкую карту и проклятие эха","eff":{"card_random":"rare","curse":true}},{"text":"Закрыть колодец: потерять 10 HP","eff":{"self_damage":10}}]}
+]
+
+const QUESTS := [
+{"id":"q_kill10","name":"Первая десятка","desc":"Убей 10 врагов","type":"kills","goal":10,"reward":{"gold":18,"potion_random":true}},
+{"id":"q_kill25","name":"Охотник","desc":"Убей 25 врагов","type":"kills","goal":25,"reward":{"gold":36}},
+{"id":"q_kill50","name":"Гроза врагов","desc":"Убей 50 врагов","type":"kills","goal":50,"reward":{"gold":60,"relic_random":true}},
+{"id":"q_kill100","name":"Легенда","desc":"Убей 100 врагов","type":"kills","goal":100,"reward":{"gold":120,"card_random":"legendary"}},
+{"id":"q_floor5","name":"Глубже","desc":"Дойди до 5 этажа","type":"max_floor","goal":5,"reward":{"gold":12,"heal":15,"talent_points":1}},
+{"id":"q_floor10","name":"Искатель","desc":"Дойди до 10 этажа","type":"max_floor","goal":10,"reward":{"gold":24}},
+{"id":"q_floor15","name":"Опытный","desc":"Дойди до 15 этажа","type":"max_floor","goal":15,"reward":{"gold":36}},
+{"id":"q_floor20","name":"Ветеран","desc":"Дойди до 20 этажа","type":"max_floor","goal":20,"reward":{"gold":60}},
+{"id":"q_floor25","name":"Храбрец","desc":"Дойди до 25 этажа","type":"max_floor","goal":25,"reward":{"gold":72}},
+{"id":"q_floor30","name":"Мастер","desc":"Дойди до 30 этажа","type":"max_floor","goal":30,"reward":{"gold":90}},
+{"id":"q_floor35","name":"Легенда глубин","desc":"Дойди до 35 этажа","type":"max_floor","goal":35,"reward":{"gold":108}},
+{"id":"q_floor40","name":"Полубог","desc":"Дойди до 40 этажа","type":"max_floor","goal":40,"reward":{"gold":120}},
+{"id":"q_floor45","name":"Почти бог","desc":"Дойди до 45 этажа","type":"max_floor","goal":45,"reward":{"gold":150}},
+{"id":"q_floor50","name":"Хозяин замка","desc":"Дойди до 50 этажа","type":"max_floor","goal":50,"reward":{"gold":300,"relic_random":true}},
+{"id":"q_boss1","name":"Убийца боссов","desc":"Победи 1 босса","type":"boss_kills","goal":1,"reward":{"gold":18,"card_random":"epic"}},
+{"id":"q_boss3","name":"Гроза боссов","desc":"Победи 3 боссов","type":"boss_kills","goal":3,"reward":{"gold":60,"relic_random":true}},
+{"id":"q_boss5","name":"Полубог войны","desc":"Победи 5 боссов","type":"boss_kills","goal":5,"reward":{"gold":90,"card_random":"legendary"}},
+{"id":"q_boss10","name":"Убийца легенд","desc":"Победи 10 боссов","type":"boss_kills","goal":10,"reward":{"gold":180}},
+{"id":"q_gold100","name":"Кошелёк","desc":"Собери 100 золота","type":"gold","goal":100,"reward":{"gold":18,"max_hp":5}},
+{"id":"q_gold300","name":"Богач","desc":"Собери 300 золота","type":"gold","goal":300,"reward":{"gold":36}},
+{"id":"q_gold600","name":"Крез","desc":"Собери 600 золота","type":"gold","goal":600,"reward":{"gold":60}},
+{"id":"q_gold1000","name":"Миллионер","desc":"Собери 1000 золота","type":"gold","goal":1000,"reward":{"gold":120,"relic_random":true}},
+{"id":"q_deck15","name":"Коллекционер","desc":"Собери 15 карт в колоде","type":"deck_size","goal":15,"reward":{"gold":12}},
+{"id":"q_deck20","name":"Библиотекарь","desc":"Собери 20 карт в колоде","type":"deck_size","goal":20,"reward":{"gold":24}},
+{"id":"q_deck25","name":"Мастер карт","desc":"Собери 25 карт в колоде","type":"deck_size","goal":25,"reward":{"gold":36}},
+{"id":"q_deck30","name":"Архивариус","desc":"Собери 30 карт в колоде","type":"deck_size","goal":30,"reward":{"gold":60,"card_random":"epic"}},
+{"id":"q_deck40","name":"Хранитель","desc":"Собери 40 карт в колоде","type":"deck_size","goal":40,"reward":{"gold":90}},
+{"id":"q_equip3","name":"Снаряжён","desc":"Надень 3 предмета","type":"equip_count","goal":3,"reward":{"gold":12}},
+{"id":"q_equip5","name":"Полный комплект","desc":"Надень 5 предметов","type":"equip_count","goal":5,"reward":{"gold":30,"relic_random":true}},
+{"id":"q_relic3","name":"Собиратель","desc":"Собери 3 реликвии","type":"relic_count","goal":3,"reward":{"gold":24}},
+{"id":"q_relic5","name":"Хранитель мощи","desc":"Собери 5 реликвий","type":"relic_count","goal":5,"reward":{"gold":36}},
+{"id":"q_relic10","name":"Владыка","desc":"Собери 10 реликвий","type":"relic_count","goal":10,"reward":{"gold":60}},
+{"id":"q_relic15","name":"Легенда","desc":"Собери 15 реликвий","type":"relic_count","goal":15,"reward":{"gold":120,"card_random":"legendary"}},
+{"id":"q_comp1","name":"Первый друг","desc":"Найди 1 спутника","type":"companion_count","goal":1,"reward":{"gold":12}},
+{"id":"q_comp3","name":"Отряд","desc":"Найди 3 спутников","type":"companion_count","goal":3,"reward":{"gold":30}},
+{"id":"q_comp5","name":"Братство","desc":"Найди всех 5 спутников","type":"companion_count","goal":5,"reward":{"gold":60,"card_random":"legendary"}},
+{"id":"q_potions2","name":"Алхимик","desc":"Собери 2 зелья","type":"potion_count","goal":2,"reward":{"gold":12,"talent_points":1}},
+{"id":"q_potions3","name":"Мастер-алхимик","desc":"Собери 3 зелья","type":"potion_count","goal":3,"reward":{"gold":24}},
+{"id":"q_nodmg1","name":"Неуязвимый","desc":"Пройди 1 этаж без урона","type":"no_dmg_floors","goal":1,"reward":{"gold":18}},
+{"id":"q_nodmg3","name":"Призрак","desc":"Пройди 3 этажа без урона","type":"no_dmg_floors","goal":3,"reward":{"gold":36}},
+{"id":"q_nodmg5","name":"Тень","desc":"Пройди 5 этажей без урона","type":"no_dmg_floors","goal":5,"reward":{"gold":60}},
+{"id":"q_dmg100","name":"Боец","desc":"Нанеси 100 урона","type":"dmg_dealt","goal":100,"reward":{"gold":12}},
+{"id":"q_dmg300","name":"Мастер клинка","desc":"Нанеси 300 урона","type":"dmg_dealt","goal":300,"reward":{"gold":36}},
+{"id":"q_dmg500","name":"Разрушитель","desc":"Нанеси 500 урона","type":"dmg_dealt","goal":500,"reward":{"gold":60}},
+{"id":"q_dmg1000","name":"Легенда боя","desc":"Нанеси 1000 урона","type":"dmg_dealt","goal":1000,"reward":{"gold":120,"card_random":"legendary"}},
+{"id":"q_heal100","name":"Целитель","desc":"Восстанови 100 HP","type":"heal_total","goal":100,"reward":{"gold":12}},
+{"id":"q_heal300","name":"Живой","desc":"Восстанови 300 HP","type":"heal_total","goal":300,"reward":{"gold":36}},
+{"id":"q_heal500","name":"Бессмертный","desc":"Восстанови 500 HP","type":"heal_total","goal":500,"reward":{"gold":60}},
+{"id":"q_upgrade1","name":"Кузнец","desc":"Улучши 1 карту","type":"upgrades","goal":1,"reward":{"gold":12,"card_random":"rare"}},
+{"id":"q_upgrade3","name":"Мастер-кузнец","desc":"Улучши 3 карты","type":"upgrades","goal":3,"reward":{"gold":24}},
+{"id":"q_upgrade5","name":"Божественный кузнец","desc":"Улучши 5 карт","type":"upgrades","goal":5,"reward":{"gold":36}},
+{"id":"q_shop5","name":"Покупатель","desc":"Соверши 5 покупок","type":"purchases","goal":5,"reward":{"gold":18}},
+{"id":"q_shop15","name":"Транжира","desc":"Соверши 15 покупок","type":"purchases","goal":15,"reward":{"gold":36}},
+{"id":"q_events5","name":"Путешественник","desc":"Пройди 5 событий","type":"events_done","goal":5,"reward":{"gold":18,"potion_random":true}},
+{"id":"q_events10","name":"Искатель приключений","desc":"Пройди 10 событий","type":"events_done","goal":10,"reward":{"gold":36}},
+{"id":"q_chest3","name":"Кладоискатель","desc":"Открой 3 сундука","type":"chests","goal":3,"reward":{"gold":18}},
+{"id":"q_chest10","name":"Охотник за сокровищами","desc":"Открой 10 сундуков","type":"chests","goal":10,"reward":{"gold":48}},
+{"id":"q_elite5","name":"Убийца элит","desc":"Победи 5 элит","type":"elites","goal":5,"reward":{"gold":36}},
+{"id":"q_elite10","name":"Гроза элит","desc":"Победи 10 элит","type":"elites","goal":10,"reward":{"gold":72}},
+{"id":"q_clean","name":"Чистые руки","desc":"Пройди забег без проклятий","type":"clean_run","goal":1,"reward":{"gold":90,"relic_random":true}},
+{"id":"q_companion_q","name":"Верный союзник","desc":"Заверши квест спутника","type":"companion_quests","goal":1,"reward":{"gold":36}},
+{"id":"q_companion_q3","name":"Наставник","desc":"Заверши 3 квеста спутников","type":"companion_quests","goal":3,"reward":{"gold":72}},
+]
+# ============================ СЕТТИНГИ ЗАБЕГА ============================
+
+const META_PATH := "user://runi_meta.save"
+
+const RUN_PATH  := "user://runi_run.save"
+
+const MAX_FLOORS := 100
+
+const FLOORS_PER_BIOME := 10
+
+const NPC_QUESTS := {
+"Лира":{"name":"Потерянная сестра","desc":"Найди сестру Лиры — она ждёт у входа в Небесную крепость","target_floor":26},
+"Бром":{"name":"Защита деревни","desc":"Помоги Брому отбить нападение теней на деревню","target_floor":11},
+"Ная":{"name":"Исцеление трёх","desc":"Помоги Нае исцелить трёх стражей","target_floor":21},
+"Тор":{"name":"Поединок чести","desc":"Победи чемпиона бездны ради Тора","target_floor":36},
+"Элира":{"name":"Запретная книга","desc":"Найди запретную книгу Элиры в Обители богов","target_floor":41},
+}
+
+# V51.2 compatibility resource retained for the architecture helper layer.
+const BATTLE_HAND_TABLE_V512: Texture2D = preload("res://assets/ui/custom/battle_hand_table_v512.png")

@@ -1,0 +1,16 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://d28k55t2rmls"
+
+[deps]
+
+source_file="res://assets/races/portraits_v58/race_portrait_mapping_v58.csv"
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

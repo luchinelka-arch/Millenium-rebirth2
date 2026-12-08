@@ -1,0 +1,341 @@
+{
+  "source": "user_supplied_image_1.webp",
+  "source_size": [
+    1376,
+    768
+  ],
+  "grid": {
+    "columns": 6,
+    "rows": 3,
+    "cell_size": [
+      229.33333333333334,
+      256.0
+    ]
+  },
+  "icons": [
+    {
+      "name": "poison",
+      "file": "assets/ui/status_effects/poison.png",
+      "source_cell": [
+        0,
+        0
+      ],
+      "crop": [
+        27,
+        17,
+        194,
+        190
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "burn",
+      "file": "assets/ui/status_effects/burn.png",
+      "source_cell": [
+        0,
+        1
+      ],
+      "crop": [
+        45,
+        17,
+        180,
+        190
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "bleed",
+      "file": "assets/ui/status_effects/bleed.png",
+      "source_cell": [
+        0,
+        2
+      ],
+      "crop": [
+        38,
+        23,
+        194,
+        190
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "weakness",
+      "file": "assets/ui/status_effects/weakness.png",
+      "source_cell": [
+        0,
+        3
+      ],
+      "crop": [
+        39,
+        17,
+        177,
+        193
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "vulnerability",
+      "file": "assets/ui/status_effects/vulnerability.png",
+      "source_cell": [
+        0,
+        4
+      ],
+      "crop": [
+        28,
+        23,
+        194,
+        193
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "frozen",
+      "file": "assets/ui/status_effects/frozen.png",
+      "source_cell": [
+        0,
+        5
+      ],
+      "crop": [
+        25,
+        16,
+        200,
+        193
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "freeze_resistance",
+      "file": "assets/ui/status_effects/freeze_resistance.png",
+      "source_cell": [
+        1,
+        0
+      ],
+      "crop": [
+        13,
+        8,
+        211,
+        193
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "boss_frost_weakening",
+      "file": "assets/ui/status_effects/boss_frost_weakening.png",
+      "source_cell": [
+        1,
+        1
+      ],
+      "crop": [
+        23,
+        5,
+        200,
+        193
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "block",
+      "file": "assets/ui/status_effects/block.png",
+      "source_cell": [
+        1,
+        2
+      ],
+      "crop": [
+        22,
+        8,
+        199,
+        193
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "next_turn_block",
+      "file": "assets/ui/status_effects/next_turn_block.png",
+      "source_cell": [
+        1,
+        3
+      ],
+      "crop": [
+        15,
+        3,
+        197,
+        193
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "battle_strength",
+      "file": "assets/ui/status_effects/battle_strength.png",
+      "source_cell": [
+        1,
+        4
+      ],
+      "crop": [
+        50,
+        31,
+        171,
+        187
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "regeneration",
+      "file": "assets/ui/status_effects/regeneration.png",
+      "source_cell": [
+        1,
+        5
+      ],
+      "crop": [
+        44,
+        19,
+        182,
+        192
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "thorns",
+      "file": "assets/ui/status_effects/thorns.png",
+      "source_cell": [
+        2,
+        0
+      ],
+      "crop": [
+        16,
+        18,
+        194,
+        193
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "abyss_mutation",
+      "file": "assets/ui/status_effects/abyss_mutation.png",
+      "source_cell": [
+        2,
+        1
+      ],
+      "crop": [
+        20,
+        22,
+        194,
+        193
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "elite_ambush",
+      "file": "assets/ui/status_effects/elite_ambush.png",
+      "source_cell": [
+        2,
+        2
+      ],
+      "crop": [
+        21,
+        33,
+        194,
+        188
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "elite_bastion",
+      "file": "assets/ui/status_effects/elite_bastion.png",
+      "source_cell": [
+        2,
+        3
+      ],
+      "crop": [
+        33,
+        16,
+        189,
+        193
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "elite_corruption",
+      "file": "assets/ui/status_effects/elite_corruption.png",
+      "source_cell": [
+        2,
+        4
+      ],
+      "crop": [
+        28,
+        27,
+        195,
+        193
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    },
+    {
+      "name": "elite_spores",
+      "file": "assets/ui/status_effects/elite_spores.png",
+      "source_cell": [
+        2,
+        5
+      ],
+      "crop": [
+        27,
+        27,
+        188,
+        193
+      ],
+      "output_size": [
+        128,
+        128
+      ]
+    }
+  ]
+}

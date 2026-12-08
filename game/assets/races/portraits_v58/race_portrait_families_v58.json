@@ -1,0 +1,295 @@
+[
+  {
+    "index": 1,
+    "family": "human_warrior",
+    "label_ru": "Люди — воин",
+    "file": "assets/races/portraits_v58/race_portrait_01_human_warrior.png",
+    "races": [
+      "Человек",
+      "Полевой фермер",
+      "Лесоруб",
+      "Пастух",
+      "Трактирщик",
+      "Мясник",
+      "Каменщик",
+      "Угольщик",
+      "Ювелир",
+      "Городской страж",
+      "Овцевод",
+      "Носильщик",
+      "Полукровка",
+      "Солевар",
+      "Мельник",
+      "Часовщик",
+      "Пекарь",
+      "Кожевник",
+      "Дровокол",
+      "Ткачиха",
+      "Подмастерье кузнеца",
+      "Сын мельника",
+      "Городской шут"
+    ]
+  },
+  {
+    "index": 2,
+    "family": "human_mage",
+    "label_ru": "Люди — маг",
+    "file": "assets/races/portraits_v58/race_portrait_02_human_mage.png",
+    "races": [
+      "Травник",
+      "Знахарка",
+      "Свечник",
+      "Грибник",
+      "Подмастерье алхимика"
+    ]
+  },
+  {
+    "index": 3,
+    "family": "human_ranger",
+    "label_ru": "Люди — следопыт",
+    "file": "assets/races/portraits_v58/race_portrait_03_human_ranger.png",
+    "races": [
+      "Кочевник",
+      "Уличный вор",
+      "Пловец",
+      "Голубятник",
+      "Охотник",
+      "Речной рыбак",
+      "Крепостной лучник"
+    ]
+  },
+  {
+    "index": 4,
+    "family": "dwarf_gnome",
+    "label_ru": "Дворфы и гномы",
+    "file": "assets/races/portraits_v58/race_portrait_04_dwarf_gnome.png",
+    "races": [
+      "Рудознатец",
+      "Гном-рудокоп",
+      "Горный гном",
+      "Дварф-воин"
+    ]
+  },
+  {
+    "index": 5,
+    "family": "halfling",
+    "label_ru": "Полурослики",
+    "file": "assets/races/portraits_v58/race_portrait_05_halfling.png",
+    "races": [
+      "Полурослик",
+      "Хоббит"
+    ]
+  },
+  {
+    "index": 6,
+    "family": "orc",
+    "label_ru": "Орки и тролли",
+    "file": "assets/races/portraits_v58/race_portrait_06_orc.png",
+    "races": [
+      "Орк-наёмник",
+      "Полуорк",
+      "Огр",
+      "Болотный тролль",
+      "Тролль-регенератор"
+    ]
+  },
+  {
+    "index": 7,
+    "family": "goblin_kobold",
+    "label_ru": "Гоблины и кобольды",
+    "file": "assets/races/portraits_v58/race_portrait_07_goblin_kobold.png",
+    "races": [
+      "Гоблин-изгой",
+      "Гоблин-шаман",
+      "Кобольд"
+    ]
+  },
+  {
+    "index": 8,
+    "family": "forest_elf",
+    "label_ru": "Лесные эльфы",
+    "file": "assets/races/portraits_v58/race_portrait_08_forest_elf.png",
+    "races": [
+      "Лесной эльф"
+    ]
+  },
+  {
+    "index": 9,
+    "family": "high_dark_elf",
+    "label_ru": "Высшие и тёмные эльфы",
+    "file": "assets/races/portraits_v58/race_portrait_09_high_dark_elf.png",
+    "races": [
+      "Высший эльф",
+      "Полуэльф",
+      "Лунный эльф",
+      "Дроу",
+      "Теневой житель",
+      "Звёздный странник"
+    ]
+  },
+  {
+    "index": 10,
+    "family": "demon_tiefling",
+    "label_ru": "Тифлинги и демоны",
+    "file": "assets/races/portraits_v58/race_portrait_10_demon_tiefling.png",
+    "races": [
+      "Тифлинг"
+    ]
+  },
+  {
+    "index": 11,
+    "family": "devil_fiend",
+    "label_ru": "Дьявольские существа",
+    "file": "assets/races/portraits_v58/race_portrait_11_devil_fiend.png",
+    "races": [
+      "Полудемон",
+      "Демон"
+    ]
+  },
+  {
+    "index": 12,
+    "family": "angel_aasimar",
+    "label_ru": "Ангелы и аасимары",
+    "file": "assets/races/portraits_v58/race_portrait_12_angel_aasimar.png",
+    "races": [
+      "Аасимар",
+      "Павший ангел",
+      "Архонт",
+      "Полубог"
+    ]
+  },
+  {
+    "index": 13,
+    "family": "vampire",
+    "label_ru": "Вампиры",
+    "file": "assets/races/portraits_v58/race_portrait_13_vampire.png",
+    "races": [
+      "Вампир",
+      "Королевский вампир",
+      "Кровавый барон"
+    ]
+  },
+  {
+    "index": 14,
+    "family": "skeleton_undead",
+    "label_ru": "Скелеты и нежить",
+    "file": "assets/races/portraits_v58/race_portrait_14_skeleton_undead.png",
+    "races": [
+      "Скелет-воин"
+    ]
+  },
+  {
+    "index": 15,
+    "family": "lich_necromancer",
+    "label_ru": "Личи и некроманты",
+    "file": "assets/races/portraits_v58/race_portrait_15_lich_necromancer.png",
+    "races": [
+      "Драколич",
+      "Хранитель печатей",
+      "Тёмный пророк"
+    ]
+  },
+  {
+    "index": 16,
+    "family": "ghost_banshee",
+    "label_ru": "Призраки и баньши",
+    "file": "assets/races/portraits_v58/race_portrait_16_ghost_banshee.png",
+    "races": [
+      "Баньши"
+    ]
+  },
+  {
+    "index": 17,
+    "family": "wolf_werefolk",
+    "label_ru": "Волчьи зверолюди",
+    "file": "assets/races/portraits_v58/race_portrait_17_wolf_werefolk.png",
+    "races": [
+      "Оборотень"
+    ]
+  },
+  {
+    "index": 18,
+    "family": "beastfolk_satyr_minotaur",
+    "label_ru": "Другие зверолюди",
+    "file": "assets/races/portraits_v58/race_portrait_18_beastfolk_satyr_minotaur.png",
+    "races": [
+      "Минотавр",
+      "Сатир"
+    ]
+  },
+  {
+    "index": 19,
+    "family": "birdfolk_harpy",
+    "label_ru": "Птицелюди и гарпии",
+    "file": "assets/races/portraits_v58/race_portrait_19_birdfolk_harpy.png",
+    "races": [
+      "Вороний народ",
+      "Гарпия",
+      "Грифоний всадник"
+    ]
+  },
+  {
+    "index": 20,
+    "family": "dragonkin",
+    "label_ru": "Драконьи существа",
+    "file": "assets/races/portraits_v58/race_portrait_20_dragonkin.png",
+    "races": [
+      "Драконорождённый",
+      "Древний драконид",
+      "Виверна",
+      "Химера",
+      "Древний феникс"
+    ]
+  },
+  {
+    "index": 21,
+    "family": "reptilian_naga",
+    "label_ru": "Рептилоиды и наги",
+    "file": "assets/races/portraits_v58/race_portrait_21_reptilian_naga.png",
+    "races": [
+      "Ящеролюд",
+      "Нага",
+      "Ламия"
+    ]
+  },
+  {
+    "index": 22,
+    "family": "merfolk",
+    "label_ru": "Русалки и водные существа",
+    "file": "assets/races/portraits_v58/race_portrait_22_merfolk.png",
+    "races": [
+      "Кракен-отпрыск",
+      "Русалка",
+      "Глубинный ужас"
+    ]
+  },
+  {
+    "index": 23,
+    "family": "nature_dryad",
+    "label_ru": "Дриады и природные духи",
+    "file": "assets/races/portraits_v58/race_portrait_23_nature_dryad.png",
+    "races": [
+      "Дриада",
+      "Леший",
+      "Фея"
+    ]
+  },
+  {
+    "index": 24,
+    "family": "titan_golem_elemental",
+    "label_ru": "Титаны, големы и элементали",
+    "file": "assets/races/portraits_v58/race_portrait_24_titan_golem_elemental.png",
+    "races": [
+      "Штормовой элементаль",
+      "Огненный дух",
+      "Пепельный житель",
+      "Гигант",
+      "Каменный великан",
+      "Титан",
+      "Голем",
+      "Механический аватар",
+      "Ледяной уроженец",
+      "Песчаный джинн"
+    ]
+  }
+]
