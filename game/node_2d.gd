@@ -1075,9 +1075,6 @@ func show_bestiary_panel() -> void:
 func _achievement_emblem_texture(achievement_id: String) -> Texture2D:
 	return _architecture_modules["quests"]._achievement_emblem_texture(achievement_id)
 
-func _achievement_progress_info(achievement_id: String) -> Dictionary:
-	return _architecture_modules["quests"]._achievement_progress_info(achievement_id)
-
 func _runi_class_tint(race_name: String = "") -> Color:
 	return _architecture_modules["ui"]._runi_class_tint(race_name)
 

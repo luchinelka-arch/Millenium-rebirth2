@@ -668,10 +668,6 @@ func _achievement_emblem_texture(achievement_id: String) -> Texture2D:
 	var path = "res://assets/ui/achievements/achievement_%02d.png" % icon_index
 	return load(path) as Texture2D
 
-
-func _achievement_progress_info(_achievement_id: String) -> Dictionary:
-	return {"show": false, "current": 0, "target": 0}
-
 func show_achievements() -> void:
 	if _game.settings_panel and is_instance_valid(_game.settings_panel):
 		return
