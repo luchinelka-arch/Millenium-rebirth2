@@ -46,6 +46,9 @@ func _run() -> void:
 	game.meta["talents"] = ["preview_talent_1", "preview_talent_2"]
 	game.meta["quests_done"] = ["q_kill10", "q_boss1"]
 	# Seed unlocked states through the same persistence entry point used by real gameplay.
+	# Suppress in-world floating achievement messages while building the static UI review screens.
+	var saved_preview_player_visual = game.player_visual
+	game.player_visual = null
 	game.meta["achievements"].clear()
 	var preview_unlocked_ids: Array[String] = [
 		"first_blood", "boss_slayer", "boss_2", "boss_x3", "survivor",
@@ -61,6 +64,7 @@ func _run() -> void:
 			game.unlock_achievement(preview_id)
 			if not game.has_achievement(preview_id):
 				_failures.append("Achievement did not unlock in preview: " + preview_id)
+	game.player_visual = saved_preview_player_visual
 	game.quest_counters["kills"] = 11
 	game.quest_counters["gold"] = 240
 	game.quest_counters["upgrades"] = 2
