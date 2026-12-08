@@ -961,11 +961,25 @@ func _card_inventory_total() -> int:
 func _ensure_race_starter_deck_integrity() -> bool:
 	return _architecture_modules["race"]._ensure_race_starter_deck_integrity()
 
+func _decorate_race_dropdown_checkmark(option: OptionButton) -> void:
+	if option == null or not is_instance_valid(option):
+		return
+	var popup := option.get_popup()
+	if popup == null:
+		return
+	var check_icon: Texture2D = make_game_icon_art("checkmark", "achievement", Color("9ce5b5"), "achievement_checkmark")
+	for item_index in range(option.item_count):
+		popup.set_item_as_checkable(item_index, false)
+		popup.set_item_as_radio_checkable(item_index, false)
+		popup.set_item_icon(item_index, check_icon if item_index == option.selected else null)
+
 func _update_help_race_detail(option: OptionButton, detail: Label) -> void:
 	_architecture_modules["race"]._update_help_race_detail(option, detail)
+	_decorate_race_dropdown_checkmark(option)
 
 func _filter_help_races(query: String, option: OptionButton, detail: Label) -> void:
 	_architecture_modules["race"]._filter_help_races(query, option, detail)
+	_decorate_race_dropdown_checkmark(option)
 
 func _pick_race(rname: String, overlay: Control) -> void:
 	_architecture_modules["race"]._pick_race(rname, overlay)

@@ -717,7 +717,11 @@ func make_game_icon_art(display_name: String, category: String, tint: Color, var
 				_game._art_line(img, Vector2i(20, 43), Vector2i(44, 22), light, 2)
 		"achievement":
 			var emblem_name := display_name.to_lower()
-			if emblem_name.contains("sword") or emblem_name.contains("blade"):
+			if emblem_name.contains("check"):
+				_game._art_line(img, Vector2i(12, 34), Vector2i(25, 47), light, 5)
+				_game._art_line(img, Vector2i(25, 47), Vector2i(53, 14), light, 5)
+				_game._art_line(img, Vector2i(11, 34), Vector2i(25, 48), tint, 2)
+			elif emblem_name.contains("sword") or emblem_name.contains("blade"):
 				_game._art_line(img, Vector2i(16, 49), Vector2i(47, 12), light, 4)
 				_game._art_line(img, Vector2i(11, 42), Vector2i(25, 55), Color("d8b36a"), 3)
 				_game._art_line(img, Vector2i(22, 57), Vector2i(32, 46), dark, 3)
