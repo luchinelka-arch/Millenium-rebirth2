@@ -1,0 +1,63 @@
+name: Godot 4.7.2 - five-run smoke test
+
+on:
+  push:
+    branches:
+      - architecture/v55.3-modular
+    paths:
+      - "game/**"
+      - ".github/workflows/qa-five-run-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout without automatic LFS downloads
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Download the pinned Godot 4.7.2 runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          git lfs install
+          git lfs fetch origin main --include="Godot_v4.7.2-stable_linux.x86_64 (1).zip"
+          git lfs checkout
+          test "$(stat -c%s "Godot_v4.7.2-stable_linux.x86_64 (1).zip")" -gt 50000000
+          mkdir -p "$RUNNER_TEMP/godot"
+          unzip -q "Godot_v4.7.2-stable_linux.x86_64 (1).zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" --version
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Import project and check GDScript
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/godot-home"
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --editor --path game --quit 2>&1 | tee "$RUNNER_TEMP/editor-import.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" "$RUNNER_TEMP/editor-import.log"; then
+            echo "Godot editor import found a script error."
+            exit 1
+          fi
+
+      - name: Run five fresh map-to-combat smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/five_run_smoke.gd 2>&1 | tee "$RUNNER_TEMP/five-runs.log"
+          grep -F "FIVE_RUN_SUMMARY passed=5 failed=0" "$RUNNER_TEMP/five-runs.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/five-runs.log"; then
+            echo "Five-run smoke test encountered a Godot script/type error."
+            exit 1
+          fi
