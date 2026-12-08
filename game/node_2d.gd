@@ -1139,6 +1139,26 @@ func _achievement_progress_info(achievement_id: String) -> Dictionary:
 		current = meta_data.get("equip_seen", []).size(); target = 61
 	elif achievement_id == "talent_1":
 		current = meta_data.get("talents", []).size(); target = 1
+	elif achievement_id == "talent_all":
+		current = meta_data.get("talents", []).size()
+		for tree_key in RACE_TREES.keys():
+			var talent_tree: Dictionary = RACE_TREES[tree_key]
+			for branch_value in talent_tree.get("branches", []):
+				var talent_branch: Dictionary = branch_value
+				target += talent_branch.get("tiers", []).size()
+	elif achievement_id == "legendary_1" or achievement_id == "legendary_5":
+		var cards_seen: Array = meta_data.get("cards_seen", [])
+		for seen_card in cards_seen:
+			var seen_definition: Dictionary = card_info(str(seen_card))
+			if str(seen_definition.get("rarity", "")).to_lower() == "legendary":
+				current += 1
+		if achievement_id == "legendary_1":
+			target = 1
+		else:
+			target = 5
+	elif achievement_id == "one_turn":
+		current = 1 if has_achievement("one_turn") else 0
+		target = 1
 	elif achievement_id == "no_damage":
 		current = int(counters.get("no_dmg_floors", 0)); target = 1
 	elif achievement_id == "upgrader":
@@ -1157,13 +1177,69 @@ func _achievement_progress_info(achievement_id: String) -> Dictionary:
 		target = 1
 	else:
 		return {"show": false, "current": 0, "target": 0}
+	if has_achievement(achievement_id) and target > 0:
+		current = maxi(current, target)
 	return {"show": target > 0, "current": maxi(0, current), "target": maxi(1, target)}
+
+func _decorate_achievement_progress() -> void:
+	if settings_panel == null or not is_instance_valid(settings_panel):
+		return
+	var grid_node := settings_panel.find_child("AchievementsGrid", true, false)
+	if grid_node == null:
+		return
+	var achievement_ids: Array = ACHIEVEMENTS.keys()
+	var row_count := mini(achievement_ids.size(), grid_node.get_child_count())
+	for row_index in range(row_count):
+		var row := grid_node.get_child(row_index) as Control
+		if row == null or row.has_meta("achievement_progress_decorated"):
+			continue
+		var achievement_id := str(achievement_ids[row_index])
+		var progress_data: Dictionary = _achievement_progress_info(achievement_id)
+		if not bool(progress_data.get("show", false)):
+			continue
+		row.set_meta("achievement_progress_decorated", true)
+		var status_label: Label = null
+		for child in row.get_children():
+			if child is Label:
+				var candidate := child as Label
+				if candidate.text.begins_with("✓ ПОЛУЧЕНО") or candidate.text == "ЕЩЁ НЕ ПОЛУЧЕНО":
+					status_label = candidate
+					break
+		if status_label != null:
+			status_label.size.x = row.custom_minimum_size.x - 174.0
+			status_label.add_theme_font_size_override("font_size", 14)
+		var current_value := int(progress_data.get("current", 0))
+		var target_value := maxi(1, int(progress_data.get("target", 1)))
+		var value_label := Label.new()
+		value_label.name = "AchievementProgressValue"
+		value_label.text = "%d / %d" % [current_value, target_value]
+		value_label.position = Vector2(row.custom_minimum_size.x - 88.0, 98.0)
+		value_label.size = Vector2(76.0, 20.0)
+		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		value_label.add_theme_font_size_override("font_size", 11)
+		value_label.add_theme_color_override("font_color", Color("e6cc91") if has_achievement(achievement_id) else Color("c8b7df"))
+		row.add_child(value_label)
+		var progress_track := ColorRect.new()
+		progress_track.name = "AchievementProgressTrack"
+		progress_track.position = Vector2(84.0, 126.0)
+		progress_track.size = Vector2(row.custom_minimum_size.x - 100.0, 6.0)
+		progress_track.color = Color("30283d")
+		progress_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(progress_track)
+		var progress_fill := ColorRect.new()
+		progress_fill.name = "AchievementProgressFill"
+		progress_fill.position = Vector2.ZERO
+		progress_fill.size = Vector2(progress_track.size.x * clampf(float(current_value) / float(target_value), 0.0, 1.0), 6.0)
+		progress_fill.color = Color("cfb075") if has_achievement(achievement_id) else Color("b18be5")
+		progress_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		progress_track.add_child(progress_fill)
 
 func _runi_class_tint(race_name: String = "") -> Color:
 	return _architecture_modules["ui"]._runi_class_tint(race_name)
 
 func show_achievements() -> void:
 	_architecture_modules["quests"].show_achievements()
+	_decorate_achievement_progress()
 
 func _ensure_global_settings_button() -> void:
 	_architecture_modules["settings"]._ensure_global_settings_button()
