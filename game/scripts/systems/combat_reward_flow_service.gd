@@ -131,6 +131,8 @@ func _show_biome_transition() -> void:
 	overlay.color = Color(0, 0, 0, 0.94)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(overlay)
+	_game._activate_battle_modal(overlay, "BiomeTransitionModal")
+	overlay.set_meta("escape_action", Callable(self, "_finish_biome_transition").bind(overlay))
 	_game._add_scene_backdrop(overlay, _game._current_biome_scene_texture(), 0.78)
 	var chapter_label = Label.new()
 	chapter_label.text = "ГЛАВА %02d / 10" % (current_biome_index + 1)
@@ -184,11 +186,15 @@ func _show_biome_transition() -> void:
 	btn.size = Vector2(350, 58)
 	btn.add_theme_font_size_override("font_size", 18)
 	_game.style_button(btn, Color("d8a83a"))
-	btn.pressed.connect(func() -> void:
-		overlay.queue_free()
-		_game.save_run_file()
-		_game.show_map())
+	btn.pressed.connect(_finish_biome_transition.bind(overlay))
 	overlay.add_child(btn)
+
+func _finish_biome_transition(overlay: Control) -> void:
+	if overlay != null and is_instance_valid(overlay):
+		if _game.settings_panel == overlay: _game.settings_panel = null
+		overlay.queue_free()
+	_game.save_run_file()
+	_game.show_map()
 
 func _companion_banter_for_biome(biome_i: int) -> String:
 	if _game.companions.is_empty():
