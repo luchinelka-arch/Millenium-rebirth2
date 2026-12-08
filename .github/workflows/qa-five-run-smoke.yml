@@ -89,3 +89,20 @@ jobs:
             echo "Extended Escape navigation test encountered a Godot script/type error."
             exit 1
           fi
+      - name: Package the tested Godot project
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="$RUNNER_TEMP/Millenium_Rebirth_V55_3_UI_fixes.zip"
+          git archive --format=zip --prefix="Millenium_Rebirth_V55_3_UI_fixes/" "$GITHUB_SHA" game > "$package"
+          unzip -t "$package" >/dev/null
+          test -s "$package"
+          ls -lh "$package"
+
+      - name: Upload tested game ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Millenium-Rebirth-V55_3-UI-fixes
+          path: ${{ runner.temp }}/Millenium_Rebirth_V55_3_UI_fixes.zip
+          if-no-files-found: error
+          retention-days: 30
