@@ -1674,7 +1674,7 @@ func show_companions_panel() -> void:
 		card.add_child(portrait_wash)
 		var portrait := TextureRect.new()
 		portrait.position = Vector2(12.0, 12.0)
-		portrait.size = Vector2(card.custom_minimum_size.x - 24.0, 150.0)
+		portrait.size = Vector2(card.custom_minimum_size.x - 24.0, 176.0)
 		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1684,7 +1684,7 @@ func show_companions_panel() -> void:
 		card.add_child(portrait)
 		var name_lbl := Label.new()
 		name_lbl.text = npc
-		name_lbl.position = Vector2(10.0, 166.0)
+		name_lbl.position = Vector2(10.0, 190.0)
 		name_lbl.size = Vector2(card.custom_minimum_size.x - 20.0, 28.0)
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_lbl.add_theme_font_size_override("font_size", 17)
@@ -1692,7 +1692,7 @@ func show_companions_panel() -> void:
 		card.add_child(name_lbl)
 		var role_lbl := Label.new()
 		role_lbl.text = str(def.get("title", "Спутник"))
-		role_lbl.position = Vector2(10.0, 198.0)
+		role_lbl.position = Vector2(10.0, 222.0)
 		role_lbl.size = Vector2(card.custom_minimum_size.x - 20.0, 34.0)
 		role_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		role_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1701,7 +1701,7 @@ func show_companions_panel() -> void:
 		card.add_child(role_lbl)
 		var ability := Label.new()
 		ability.text = str(def.get("desc", "Помогает в пути"))
-		ability.position = Vector2(12.0, 238.0)
+		ability.position = Vector2(12.0, 262.0)
 		ability.size = Vector2(card.custom_minimum_size.x - 24.0, 68.0)
 		ability.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ability.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

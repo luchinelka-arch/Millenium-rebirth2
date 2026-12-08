@@ -787,9 +787,18 @@ func show_equip_panel() -> void:
 			row_btn.disabled = true
 			row_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row_btn.tooltip_text = _game.EQUIP_SLOT_NAMES[slot] + ": свободный слот"
-			var empty_style = StyleBoxEmpty.new()
+			var empty_style := StyleBoxFlat.new()
+			empty_style.bg_color = Color("141222", 0.92)
+			empty_style.border_color = Color("645a78", 0.68)
+			empty_style.set_border_width_all(1)
+			empty_style.set_corner_radius_all(6)
+			empty_style.shadow_color = Color(0.0, 0.0, 0.0, 0.48)
+			empty_style.shadow_size = 4
+			var empty_hover := empty_style.duplicate() as StyleBoxFlat
+			empty_hover.bg_color = Color("1d1830", 0.96)
+			empty_hover.border_color = Color("9d82be", 0.78)
 			for style_name in ["normal", "hover", "pressed", "disabled", "focus"]:
-				row_btn.add_theme_stylebox_override(style_name, empty_style)
+				row_btn.add_theme_stylebox_override(style_name, empty_hover if style_name == "hover" else empty_style)
 			slot_icon.texture = _game._fit_ui_icon_texture(_game.make_game_icon_art(str(_game.EQUIP_SLOT_NAMES[slot]), "equipment", Color("68708a"), slot), Vector2i(54, 54))
 			slot_icon.position = Vector2(14, 14)
 			slot_icon.size = Vector2(54, 54)
@@ -803,6 +812,8 @@ func show_equip_panel() -> void:
 
 		var rarity = str(_game.EQUIP_DEFS[str(_game.equipment[slot])].get("rarity", "common")) if has_item else "common"
 		var rarity_color: Color = _game.RARITY_COLORS.get(rarity, Color("a8a8a8")) if has_item else Color("9291a8")
+		if has_item:
+			_game._add_runi_card_frame(row_btn, Color.WHITE, rarity)
 		if has_item:
 			var rarity_edge = ColorRect.new()
 			rarity_edge.position = Vector2(3, 8)
@@ -882,9 +893,18 @@ func show_equip_panel() -> void:
 	back_glow.polygon = _game.circle(116, 40)
 	back_glow.position = Vector2(222, 302)
 	back_glow.scale = Vector2(0.72, 1.24)
-	back_glow.color = Color(0.22, 0.32, 0.58, 0.12)
+	var class_tint: Color = _game._runi_class_tint(_game.player_race)
+	back_glow.color = Color(class_tint.r, class_tint.g, class_tint.b, 0.22)
+	back_glow.scale = Vector2(0.82, 1.30)
 	stage.add_child(back_glow)
 
+	var hero_shadow := Polygon2D.new()
+	hero_shadow.name = "RuniPortraitDropShadow"
+	hero_shadow.polygon = _game.circle(100, 34)
+	hero_shadow.position = Vector2(226, 493)
+	hero_shadow.scale = Vector2(0.74, 0.16)
+	hero_shadow.color = Color(0.0, 0.0, 0.0, 0.42)
+	stage.add_child(hero_shadow)
 	var hero_preview = Node2D.new()
 	hero_preview.position = Vector2(222, 318 if _game.runi_hero_texture != null else 300)
 	stage.add_child(hero_preview)
@@ -1052,18 +1072,6 @@ func show_deck_panel() -> void:
 	edge_glow.color = Color("b995e4", 0.58)
 	edge_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(edge_glow)
-	var title_icon = TextureRect.new()
-	title_icon.name = "DeckArchiveHeaderGem"
-	title_icon.texture = _game.MAP_RARITY_ICON_ART.get("epic", _game.MAP_RARITY_ICON_ART["rare"])
-	title_icon.position = Vector2(570.0, 3.0)
-	title_icon.size = Vector2(30.0, 26.0)
-	title_icon.modulate = Color(0.78, 0.72, 0.94, 0.42)
-	title_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	title_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	title_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	title_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(title_icon)
-
 	var title = Label.new()
 	title.name = "DeckArchiveTitle"
 	title.text = "ЛЕТОПИСЬ КАРТ  ·  %d КАРТ" % total_cards
@@ -1192,8 +1200,10 @@ func show_potions_panel() -> void:
 
 	var panel = Panel.new()
 	panel.name = "PotionShelfInventoryPanel"
-	panel.position = Vector2(_game.VW * 0.5 - 510.0, _game.VH * 0.5 - 430.0)
-	panel.size = Vector2(1020.0, 860.0)
+	panel.size = Vector2(1020.0, 940.0)
+	var shelf_ui_scale := minf(1.0, maxf(0.62, (_game.VH - 32.0) / 940.0))
+	panel.scale = Vector2.ONE * shelf_ui_scale
+	panel.position = Vector2((_game.VW - panel.size.x * shelf_ui_scale) * 0.5, (_game.VH - panel.size.y * shelf_ui_scale) * 0.5)
 	panel.clip_contents = true
 	_game._style_fantasy_panel(panel, Color("100c1b", 0.97), Color("9878c4"), 16)
 	dim.add_child(panel)
@@ -1222,8 +1232,8 @@ func show_potions_panel() -> void:
 	var shelf = TextureRect.new()
 	shelf.name = "PotionShelfArtworkInInventory"
 	shelf.texture = _game.V38_POTION_SHELF_ART
-	shelf.position = Vector2(260.0, 140.0)
-	shelf.size = Vector2(500.0, 500.0)
+	shelf.position = Vector2(92.0, 70.0)
+	shelf.size = Vector2(836.0, 836.0)
 	shelf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shelf.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	shelf.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1232,8 +1242,8 @@ func show_potions_panel() -> void:
 
 	# Five fixed niches keep the shelf composition stable at 0/5, 3/5 and 5/5.
 	var shelf_positions: Array[Vector2] = [
-		Vector2(410.0, 317.0), Vector2(554.0, 317.0),
-		Vector2(372.0, 421.0), Vector2(508.0, 421.0), Vector2(645.0, 421.0)
+		Vector2(265.0, 235.0), Vector2(635.0, 235.0),
+		Vector2(180.0, 416.0), Vector2(445.0, 416.0), Vector2(710.0, 416.0)
 	]
 	for i in range(_game.MAX_POTIONS):
 		var slot_pos: Vector2 = shelf_positions[i]
@@ -1246,7 +1256,7 @@ func show_potions_panel() -> void:
 			var btn = Button.new()
 			btn.name = "PotionShelfBottle_%d" % i
 			btn.position = slot_pos
-			btn.size = Vector2(86.0, 90.0)
+			btn.size = Vector2(120.0, 122.0)
 			btn.custom_minimum_size = btn.size
 			btn.text = ""
 			btn.clip_contents = true
@@ -1270,8 +1280,8 @@ func show_potions_panel() -> void:
 			bottle.name = "PotionBottleArt"
 			bottle.texture = _game._potion_art_texture(pdef)
 			if bottle.texture == null: bottle.texture = _game._potion_pixel_icon_texture(pdef)
-			bottle.position = Vector2(5.0, 3.0)
-			bottle.size = Vector2(76.0, 80.0)
+			bottle.position = Vector2(10.0, 5.0)
+			bottle.size = Vector2(100.0, 108.0)
 			bottle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			bottle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			bottle.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1286,7 +1296,7 @@ func show_potions_panel() -> void:
 			var empty_slot = Panel.new()
 			empty_slot.name = "PotionShelfEmptySlot_%d" % i
 			empty_slot.position = slot_pos
-			empty_slot.size = Vector2(86.0, 90.0)
+			empty_slot.size = Vector2(120.0, 122.0)
 			var empty_style = StyleBoxFlat.new()
 			empty_style.bg_color = Color("100c1b", 0.62)
 			empty_style.border_color = Color("716386", 0.42)
@@ -1298,8 +1308,8 @@ func show_potions_panel() -> void:
 			var empty_bottle = TextureRect.new()
 			empty_bottle.name = "EmptyPotionBottleSilhouette"
 			empty_bottle.texture = _game.make_game_icon_art("Пустой флакон", "potion", Color("655b78"), "empty_bottle")
-			empty_bottle.position = Vector2(20.0, 8.0)
-			empty_bottle.size = Vector2(46.0, 56.0)
+			empty_bottle.position = Vector2(31.0, 8.0)
+			empty_bottle.size = Vector2(58.0, 82.0)
 			empty_bottle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			empty_bottle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			empty_bottle.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1308,17 +1318,17 @@ func show_potions_panel() -> void:
 			empty_slot.add_child(empty_bottle)
 			var empty_label = Label.new()
 			empty_label.text = "ПУСТО"
-			empty_label.position = Vector2(4.0, 66.0)
-			empty_label.size = Vector2(78.0, 16.0)
+			empty_label.position = Vector2(6.0, 98.0)
+			empty_label.size = Vector2(108.0, 18.0)
 			empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			empty_label.add_theme_font_size_override("font_size", 9)
+			empty_label.add_theme_font_size_override("font_size", 11)
 			empty_label.add_theme_color_override("font_color", Color("9d92b1"))
 			empty_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			empty_slot.add_child(empty_label)
 
 	var close = Button.new()
 	close.text = "ЗАКРЫТЬ"
-	close.position = Vector2(410.0, 802.0)
+	close.position = Vector2(410.0, 880.0)
 	close.size = Vector2(200.0, 40.0)
 	close.add_theme_font_size_override("font_size", 13)
 	_game._style_clean_gothic_button(close, Color("9874ca"))

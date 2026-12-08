@@ -649,7 +649,7 @@ func show_upgrade_chooser() -> void:
 		wrap.add_child(action)
 		var remove_btn = Button.new()
 		remove_btn.name = "RemoveCardIcon"
-		remove_btn.text = "⌫"
+		remove_btn.text = "×"
 		remove_btn.position = Vector2(cell_w - 40.0, card_h + 30.0)
 		remove_btn.size = Vector2(30, 38)
 		remove_btn.tooltip_text = "Убрать карту из колоды"

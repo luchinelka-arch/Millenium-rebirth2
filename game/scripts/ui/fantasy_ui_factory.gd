@@ -90,7 +90,9 @@ func build_ui() -> void:
 	player_aura.add_to_group("battle_scene_backdrop")
 	player_aura.position = Vector2(0.24 * _game.VW, ground - (126.0 if _game.runi_hero_texture != null else 102.0))
 	player_aura.scale = Vector2(0.72, 1.18)
-	player_aura.color = Color("342354", 0.18)
+	var player_class_tint: Color = _runi_class_tint(_game.player_race)
+	player_aura.color = Color(player_class_tint.r, player_class_tint.g, player_class_tint.b, 0.20)
+	player_aura.add_to_group("runi_class_aura")
 	_game.add_child(player_aura)
 	_game.add_child(_game.player_visual)
 	_game.refresh_hero_look()
@@ -260,6 +262,33 @@ func build_ui() -> void:
 	_game.player_stats_panel.add_child(_game.player_status_strip)
 	# Draw the supplied heart sprite last so the gothic frame and HP fill cannot cover it.
 	_game.player_stats_panel.add_child(hero_hp_icon)
+	# Compact Runi portrait with a race/class-tinted pixel frame and a dark drop shadow.
+	var mini_portrait_frame := Panel.new()
+	mini_portrait_frame.name = "RuniMiniPortraitClassFrame"
+	mini_portrait_frame.position = Vector2(16.0, 101.0)
+	mini_portrait_frame.size = Vector2(38.0, 38.0)
+	var mini_frame_style := StyleBoxFlat.new()
+	mini_frame_style.bg_color = Color("100c1b", 0.98)
+	mini_frame_style.border_color = _runi_class_tint(_game.player_race)
+	mini_frame_style.set_border_width_all(2)
+	mini_frame_style.set_corner_radius_all(4)
+	mini_frame_style.shadow_color = Color(0.0, 0.0, 0.0, 0.78)
+	mini_frame_style.shadow_size = 5
+	mini_portrait_frame.add_theme_stylebox_override("panel", mini_frame_style)
+	mini_portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mini_portrait := TextureRect.new()
+	mini_portrait.name = "RuniMiniPortrait"
+	mini_portrait.texture = _game._get_runi_hero_texture()
+	if mini_portrait.texture == null:
+		mini_portrait.texture = _game.make_game_icon_art("Руни", "race", _runi_class_tint(_game.player_race), "runi")
+	mini_portrait.position = Vector2(3.0, 3.0)
+	mini_portrait.size = Vector2(32.0, 32.0)
+	mini_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mini_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mini_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mini_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mini_portrait_frame.add_child(mini_portrait)
+	_game.player_stats_panel.add_child(mini_portrait_frame)
 	# Старые отдельные подписи скрыты, чтобы не дублировать данные в HUD.
 	# Legacy detached enemy HP bar removed; each enemy owns its own anchored mini bar after damage.
 	_game.enemy_bar = null
@@ -607,14 +636,53 @@ func _style_fantasy_panel(panel: Panel, fill: Color = Color("111522"), edge: Col
 		)
 		panel.set_meta("gothic_frame_added", true)
 
+func _runi_class_tint(race_name: String = "") -> Color:
+	var selected_race := race_name if not race_name.is_empty() else str(_game.player_race)
+	if not _game.RACES.has(selected_race):
+		return Color("b18be5")
+	var race_def: Dictionary = _game.RACES[selected_race]
+	var effects: Dictionary = race_def.get("eff", {})
+	if not effects.get("curse_cards", []).is_empty():
+		return Color("bd79e8")
+	if int(effects.get("atk_poison", 0)) > 0:
+		return Color("65c98f")
+	if int(effects.get("atk_burn", 0)) > 0:
+		return Color("ed9b59")
+	if float(effects.get("crit", 0.0)) > 0.0:
+		return Color("8d9be9")
+	if float(effects.get("dodge", 0.0)) > 0.0:
+		return Color("68bfd8")
+	if int(effects.get("thorns", 0)) > 0:
+		return Color("a8b8d5")
+	if int(effects.get("regen", 0)) > 0 or int(effects.get("lifesteal", 0)) > 0:
+		return Color("83cda9")
+	return Color("b18be5")
+
 func _add_rune_frame_diamonds(target: Control, tint: Color) -> void:
-	if target == null or not is_instance_valid(target):
+	if target == null or not is_instance_valid(target) or target.has_meta("rune_frame_diamonds_added"):
 		return
+	target.set_meta("rune_frame_diamonds_added", true)
+	# Reusable nine-slice rune metalwork; its transparent centre leaves the panel surface and text untouched.
+	if _game.UI_PANEL_FRAME_ART != null:
+		var rune_frame := NinePatchRect.new()
+		rune_frame.name = "ReusableRuneNineSliceFrame"
+		rune_frame.texture = _game.UI_PANEL_FRAME_ART
+		rune_frame.patch_margin_left = 58
+		rune_frame.patch_margin_right = 58
+		rune_frame.patch_margin_top = 58
+		rune_frame.patch_margin_bottom = 58
+		rune_frame.draw_center = false
+		rune_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		rune_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		rune_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rune_frame.modulate = Color(0.92, 0.84, 1.0, 0.90)
+		target.add_child(rune_frame)
+		target.move_child(rune_frame, 0)
 	var points := [
-		Vector2(6.0, 6.0),
-		Vector2(target.size.x - 6.0, 6.0),
-		Vector2(6.0, target.size.y - 6.0),
-		Vector2(target.size.x - 6.0, target.size.y - 6.0)
+		Vector2(7.0, 7.0),
+		Vector2(target.size.x - 7.0, 7.0),
+		Vector2(7.0, target.size.y - 7.0),
+		Vector2(target.size.x - 7.0, target.size.y - 7.0)
 	]
 	for index in points.size():
 		var gem := Polygon2D.new()
