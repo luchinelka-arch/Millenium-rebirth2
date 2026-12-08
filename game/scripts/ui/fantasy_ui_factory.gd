@@ -1339,7 +1339,13 @@ func show_help() -> void:
 	race_detail.clip_text = false
 	race_scroll.add_child(race_detail)
 	race_search.text_changed.connect(func(value: String) -> void: _game._filter_help_races(value, race_option, race_detail))
-	race_option.item_selected.connect(func(_idx: int) -> void: _game._update_help_race_detail(race_option, race_detail))
+	race_option.item_selected.connect(func(selected_idx: int) -> void:
+		_game._update_help_race_detail(race_option, race_detail)
+		var selected_popup := race_option.get_popup()
+		for popup_index in range(race_option.item_count):
+			selected_popup.set_item_as_checkable(popup_index, true)
+			selected_popup.set_item_as_radio_checkable(popup_index, false)
+			selected_popup.set_item_checked(popup_index, popup_index == selected_idx))
 	_game._filter_help_races("", race_option, race_detail)
 
 	var cards_scroll = ScrollContainer.new()

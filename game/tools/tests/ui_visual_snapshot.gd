@@ -111,6 +111,11 @@ func _run() -> void:
 
 	game.show_help()
 	await process_frame
+	var help_tabs := _find_node_by_name(game, "HelpTabs") as TabContainer
+	if help_tabs != null:
+		help_tabs.current_tab = 1
+		await process_frame
+		await process_frame
 	var race_option := _find_node_by_name(game, "HelpRaceDropdown") as OptionButton
 	if race_option != null:
 		race_option.show_popup()

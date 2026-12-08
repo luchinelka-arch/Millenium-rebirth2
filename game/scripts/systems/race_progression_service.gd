@@ -1608,6 +1608,11 @@ func _filter_help_races(query: String, option: OptionButton, detail: Label) -> v
 		for idx in range(option.item_count):
 			if option.get_item_text(idx) == keep: target_idx = idx
 		option.select(target_idx)
+		var popup := option.get_popup()
+		for popup_index in range(option.item_count):
+			popup.set_item_as_checkable(popup_index, true)
+			popup.set_item_as_radio_checkable(popup_index, false)
+			popup.set_item_checked(popup_index, popup_index == target_idx)
 		_game._update_help_race_detail(option, detail)
 	else:
 		detail.text = "Не найдено ни одной расы. Попробуй другое название или бонус."
