@@ -49,7 +49,6 @@ func show_title_screen() -> void:
 	logo_rune_gem.polygon = PackedVector2Array([Vector2(0,-5),Vector2(5,0),Vector2(0,5),Vector2(-5,0)])
 	logo_rune_gem.position = Vector2(_game.VW * 0.5, 567.0)
 	logo_rune_gem.color = Color("d7c3ef")
-	logo_rune_gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(logo_rune_gem)
 	var button_w = 450.0
 	var button_x = _game.VW * 0.5 - button_w * 0.5
