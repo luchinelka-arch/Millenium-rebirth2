@@ -49,6 +49,25 @@ jobs:
           echo "e69e6208c51e6c99e62c5e743ea7ad1c5e337db14cea5bf410cc35719fed9332  $TMP/migration-tools.tar.gz" | sha256sum -c -
           tar -tzf "$TMP/migration-tools.tar.gz" >/dev/null
           tar -xzf "$TMP/migration-tools.tar.gz" -C "$TMP"
+          # The V51 architecture also contains standalone Node2D renderers and presenters.
+          # Only GameModuleBase services may proxy GameRoot through the injected _game adapter.
+          python - "$TMP/repair_modules.py" <<'PY'
+          from pathlib import Path
+          import sys
+          script_path = Path(sys.argv[1])
+          source = script_path.read_text(encoding="utf-8")
+          old_block = """    lines=p.read_text(encoding='utf-8-sig').splitlines()
+              spans=function_spans(lines)
+          """
+          new_block = """    lines=p.read_text(encoding='utf-8-sig').splitlines()
+              if not any('game_module_base.gd' in line for line in lines[:4] if line.lstrip().startswith('extends ')):
+                  continue
+              spans=function_spans(lines)
+          """
+          if old_block not in source:
+              raise SystemExit("Expected repair_modules.py loop not found; refusing unsafe patch")
+          script_path.write_text(source.replace(old_block, new_block, 1), encoding="utf-8")
+          PY
           MR_WORKDIR="$TMP" python "$TMP/merge_architecture.py"
           MR_WORKDIR="$TMP" python "$TMP/repair_modules.py"
           PROJECT="$TMP/merged/Millennium_Rebirth_V55_3_MODULAR"
