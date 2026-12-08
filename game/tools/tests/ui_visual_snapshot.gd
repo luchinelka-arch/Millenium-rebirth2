@@ -123,11 +123,33 @@ func _run() -> void:
 	if not game.deck.is_empty():
 		game.deck[0] = game.upgrade_card(str(game.deck[0]))
 	game._architecture_modules["deck"].show_upgrade_chooser()
-	var forge_upgrade_button := _find_node_by_name(game, "UpgradeActionButton") as Button
-	var forge_price_label := _find_node_by_name(game, "UpgradePriceLabel") as Label
-	var forge_remove_button := _find_node_by_name(game, "RemoveCardIcon") as Button
-	if forge_upgrade_button == null or forge_price_label == null or not forge_price_label.text.contains("БЕСПЛАТНО"):
-		_failures.append("Memory Forge upgrade price/button is missing")
+	var forge_upgrade_buttons := _find_nodes_by_name(game, "UpgradeActionButton")
+	var forge_remove_buttons := _find_nodes_by_name(game, "RemoveCardIcon")
+	var forge_upgrade_button: Button = null
+	var forge_price_label: Label = null
+	var forge_upgraded_button: Button = null
+	for candidate_node in forge_upgrade_buttons:
+		var candidate_button := candidate_node as Button
+		if candidate_button == null:
+			continue
+		if candidate_button.disabled:
+			if candidate_button.text == "УЛУЧШЕНА":
+				forge_upgraded_button = candidate_button
+			continue
+		var candidate_price := candidate_button.get_parent().find_child("UpgradePriceLabel", true, false) as Label
+		if candidate_price != null and candidate_price.text.contains("БЕСПЛАТНО"):
+			forge_upgrade_button = candidate_button
+			forge_price_label = candidate_price
+			break
+	var forge_remove_button: Button = null
+	for candidate_remove in forge_remove_buttons:
+		if candidate_remove is Button:
+			forge_remove_button = candidate_remove as Button
+			break
+	if forge_upgrade_button == null or forge_price_label == null:
+		_failures.append("Memory Forge enabled upgrade action or its matching free price label is missing")
+	if forge_upgraded_button == null:
+		_failures.append("Memory Forge does not show the upgraded card state on its action button")
 	if forge_remove_button == null or forge_remove_button.icon == null or forge_remove_button.tooltip_text != "Убрать карту из колоды":
 		_failures.append("Memory Forge remove affordance is missing its trash icon/tooltip")
 	else:
@@ -224,8 +246,8 @@ func _run() -> void:
 						var mini_visual_size := mini_portrait_check.texture.get_size() * mini_portrait_check.global_scale
 						if mini_visual_size.x > 40.0 or mini_visual_size.y > 40.0:
 							_failures.append("Battle HUD mini portrait exceeds 40x40: " + str(mini_visual_size))
-					if game.potion_box == null or not game.potion_box.visible:
-						_failures.append("Battle HUD Alchemist bag is not visible")
+					if game.potion_bag_button == null or not is_instance_valid(game.potion_bag_button) or not game.potion_bag_button.visible:
+						_failures.append("Battle HUD Alchemist bag button is not visible")
 					if game.energy_panel == null or not game.energy_panel.visible:
 						_failures.append("Battle HUD energy panel is not visible")
 					await _capture("13_battle_hud")
@@ -295,3 +317,11 @@ func _find_node_by_name(parent: Node, target_name: String) -> Node:
 		if found != null:
 			return found
 	return null
+
+func _find_nodes_by_name(parent: Node, target_name: String) -> Array[Node]:
+	var found_nodes: Array[Node] = []
+	if parent.name == target_name:
+		found_nodes.append(parent)
+	for child in parent.get_children():
+		found_nodes.append_array(_find_nodes_by_name(child, target_name))
+	return found_nodes
