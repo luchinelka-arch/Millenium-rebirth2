@@ -1045,7 +1045,7 @@ func show_deck_panel() -> void:
 	_game.add_child(dim)
 	_game.settings_panel = dim
 	dim.set_meta("escape_closable", true)
-	_game._add_scene_backdrop(dim, _game.BATTLE_ARENA_ART, 0.44)
+	_game._add_scene_backdrop(dim, _game.TITLE_BACKGROUND_ART, 0.76)
 
 	var panel = Control.new()
 	panel.name = "DeckArchiveVelvetPanel"

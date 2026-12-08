@@ -642,31 +642,7 @@ func show_bestiary_panel() -> void:
 	if not catalogue.is_empty(): update_detail.call(catalogue[0])
 
 func _achievement_emblem_texture(achievement_id: String) -> Texture2D:
-	var groups = {
-		1: ["first_blood", "boss_slayer", "boss_x3", "boss_2", "boss_4", "boss_8", "one_turn"],
-		2: ["rich", "equip_10", "equip_30", "equip_54"],
-		3: ["survivor", "floor_15", "floor_20", "floor_50", "floor_100"],
-		4: ["ending_good", "ending_true", "ending_neutral", "ending_bad", "ending_dark"],
-		5: ["no_damage", "clean"],
-		6: ["collector", "talent_1", "talent_all"],
-		7: ["cursed", "legendary_1", "legendary_5"],
-		8: ["cards_50", "cards_100", "cards_200"],
-		9: ["relic_5", "relic_10", "relic_20"],
-		10: ["story_start", "friend"],
-		11: ["upgrader"],
-		12: ["quest_done", "quest_3", "quest_all"],
-		13: ["companion_1", "companion_3", "companion_5"],
-		14: ["cards_50"],
-		15: ["boss_x3", "boss_4", "boss_8"],
-		16: ["ending_true", "floor_100"]
-	}
-	var icon_index = 1
-	for candidate in groups:
-		if achievement_id in groups[candidate]:
-			icon_index = int(candidate)
-			break
-	var path = "res://assets/ui/achievements/achievement_%02d.png" % icon_index
-	return load(path) as Texture2D
+	return _game._make_achievement_emblem_texture(achievement_id)
 
 func show_achievements() -> void:
 	if _game.settings_panel and is_instance_valid(_game.settings_panel):
@@ -800,11 +776,42 @@ func show_achievements() -> void:
 		row.add_child(desc_label)
 		var state = Label.new()
 		state.text = "✓ ПОЛУЧЕНО" if unlocked else "ЕЩЁ НЕ ПОЛУЧЕНО"
-		state.position = Vector2(84, 101)
-		state.size = Vector2(row.custom_minimum_size.x - 98.0, 24)
-		state.add_theme_font_size_override("font_size", 15)
-		state.add_theme_color_override("font_color", Color("86d6aa") if unlocked else Color("777084"))
+		state.position = Vector2(84, 96)
+		state.size = Vector2(row.custom_minimum_size.x - 174.0, 24)
+		state.add_theme_font_size_override("font_size", 14)
+		state.add_theme_color_override("font_color", Color("86d6aa") if unlocked else Color("9b93a8"))
 		row.add_child(state)
+		var progress_data = _game._achievement_progress_info(str(id))
+		if bool(progress_data.get("show", false)):
+			var current_value = int(progress_data.get("current", 0))
+			var target_value = maxi(1, int(progress_data.get("target", 1)))
+			var progress_label = Label.new()
+			progress_label.name = "AchievementProgressValue"
+			progress_label.text = "%d / %d" % [current_value, target_value]
+			progress_label.position = Vector2(row.custom_minimum_size.x - 88.0, 97.0)
+			progress_label.size = Vector2(76.0, 20.0)
+			progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			progress_label.add_theme_font_size_override("font_size", 11)
+			progress_label.add_theme_color_override("font_color", Color("e6cc91") if unlocked else Color("c8b7df"))
+			row.add_child(progress_label)
+			var progress_track = ColorRect.new()
+			progress_track.name = "AchievementProgressTrack"
+			progress_track.position = Vector2(84.0, 124.0)
+			progress_track.size = Vector2(row.custom_minimum_size.x - 100.0, 6.0)
+			progress_track.color = Color("30283d")
+			progress_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(progress_track)
+			var progress_fill = ColorRect.new()
+			progress_fill.name = "AchievementProgressFill"
+			progress_fill.position = Vector2.ZERO
+			progress_fill.size = Vector2(progress_track.size.x * clampf(float(current_value) / float(target_value), 0.0, 1.0), 6.0)
+			progress_fill.color = Color("cfb075") if unlocked else Color("b18be5")
+			progress_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			progress_track.add_child(progress_fill)
+	var bottom_clearance := Control.new()
+	bottom_clearance.name = "AchievementBottomClearance"
+	bottom_clearance.custom_minimum_size = Vector2(12.0, 24.0)
+	grid.add_child(bottom_clearance)
 	var close = Button.new()
 	close.text = "ЗАКРЫТЬ"
 	close.position = Vector2(panel.size.x * 0.5 - 105.0, panel.size.y - 64.0)

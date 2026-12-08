@@ -1837,6 +1837,97 @@ func make_card_frame(info: Dictionary, title_text: String, show_affordability: b
 	)
 	return btn
 
+func make_achievement_emblem_texture(achievement_id: String) -> Texture2D:
+	var icon_name := "rune_medallion"
+	var icon_tint := Color("b39bd1")
+	if achievement_id == "first_blood":
+		icon_name = "blood_sword"; icon_tint = Color("e45d70")
+	elif achievement_id == "boss_slayer":
+		icon_name = "skull_blade"; icon_tint = Color("c6b6d8")
+	elif achievement_id == "boss_x3":
+		icon_name = "three_skulls"; icon_tint = Color("c18be9")
+	elif achievement_id == "rich":
+		icon_name = "coin_purse"; icon_tint = Color("e3bd5c")
+	elif achievement_id == "cursed":
+		icon_name = "cursed_rune"; icon_tint = Color("bb6ddb")
+	elif achievement_id == "collector":
+		icon_name = "treasure_chest"; icon_tint = Color("d7a65a")
+	elif achievement_id == "friend" or achievement_id == "companion_1":
+		icon_name = "single_companion"; icon_tint = Color("e8bf87")
+	elif achievement_id == "upgrader":
+		icon_name = "blacksmith_hammer"; icon_tint = Color("a9bde2")
+	elif achievement_id == "survivor":
+		icon_name = "shield"; icon_tint = Color("75b8e4")
+	elif achievement_id == "clean":
+		icon_name = "clean_heart"; icon_tint = Color("e6d6bc")
+	elif achievement_id == "story_start":
+		icon_name = "lantern"; icon_tint = Color("e4b85e")
+	elif achievement_id == "boss_2":
+		icon_name = "crossed_blades"; icon_tint = Color("a8c6f0")
+	elif achievement_id == "boss_4":
+		icon_name = "four_skulls"; icon_tint = Color("b9a6d7")
+	elif achievement_id == "boss_8":
+		icon_name = "crown_skull"; icon_tint = Color("e2bd73")
+	elif achievement_id == "floor_100":
+		icon_name = "castle_tower"; icon_tint = Color("b5a0e8")
+	elif achievement_id == "ending_good":
+		icon_name = "sun_crown"; icon_tint = Color("f0d47a")
+	elif achievement_id == "ending_true":
+		icon_name = "true_light"; icon_tint = Color("f2e6ff")
+	elif achievement_id == "ending_neutral":
+		icon_name = "balance_scales"; icon_tint = Color("b7bdd0")
+	elif achievement_id == "ending_bad":
+		icon_name = "broken_crown"; icon_tint = Color("bb8294")
+	elif achievement_id == "ending_dark":
+		icon_name = "abyss_eye"; icon_tint = Color("a66bd1")
+	elif achievement_id == "relic_5":
+		icon_name = "relic_chest"; icon_tint = Color("c8a56a")
+	elif achievement_id == "relic_10":
+		icon_name = "relic_gem"; icon_tint = Color("74c4e8")
+	elif achievement_id == "relic_20":
+		icon_name = "relic_crown"; icon_tint = Color("d9b4f2")
+	elif achievement_id == "companion_3":
+		icon_name = "three_companions"; icon_tint = Color("91c69d")
+	elif achievement_id == "companion_5":
+		icon_name = "five_companions"; icon_tint = Color("b5a1df")
+	elif achievement_id == "quest_done":
+		icon_name = "sealed_scroll"; icon_tint = Color("c8a66d")
+	elif achievement_id == "quest_3":
+		icon_name = "three_scrolls"; icon_tint = Color("d6b87d")
+	elif achievement_id == "quest_all":
+		icon_name = "open_codex"; icon_tint = Color("b9a3df")
+	elif achievement_id == "cards_50":
+		icon_name = "single_card"; icon_tint = Color("8caee8")
+	elif achievement_id == "cards_100":
+		icon_name = "twin_cards"; icon_tint = Color("ad91e0")
+	elif achievement_id == "cards_200":
+		icon_name = "card_stack"; icon_tint = Color("d3b8f4")
+	elif achievement_id == "equip_10":
+		icon_name = "helmet"; icon_tint = Color("9eb5d7")
+	elif achievement_id == "equip_30":
+		icon_name = "armor"; icon_tint = Color("a6a4c8")
+	elif achievement_id == "equip_54":
+		icon_name = "armory"; icon_tint = Color("d6b47a")
+	elif achievement_id == "legendary_1":
+		icon_name = "gold_card"; icon_tint = Color("f0d078")
+	elif achievement_id == "legendary_5":
+		icon_name = "five_gold_cards"; icon_tint = Color("f3c45f")
+	elif achievement_id == "talent_1":
+		icon_name = "sprout"; icon_tint = Color("82c78b")
+	elif achievement_id == "talent_all":
+		icon_name = "tree_of_paths"; icon_tint = Color("a4d49b")
+	elif achievement_id == "floor_15":
+		icon_name = "stone_ladder"; icon_tint = Color("8eb6d9")
+	elif achievement_id == "floor_20":
+		icon_name = "mountain_peak"; icon_tint = Color("9daddf")
+	elif achievement_id == "floor_50":
+		icon_name = "high_tower"; icon_tint = Color("b9a0e6")
+	elif achievement_id == "no_damage":
+		icon_name = "crystal_heart"; icon_tint = Color("7bd7d1")
+	elif achievement_id == "one_turn":
+		icon_name = "lightning_bolt"; icon_tint = Color("eacb68")
+	return make_game_icon_art(icon_name, "achievement", icon_tint, "achievement_" + achievement_id)
+
 func _potion_art_texture(potion_info: Dictionary) -> Texture2D:
 	# First ask the art library for the exact bottle PNG; the preload map is a safe fallback.
 	var art_texture = _game.PotionArt.get_texture(potion_info)

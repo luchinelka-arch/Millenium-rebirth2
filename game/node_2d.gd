@@ -1075,6 +1075,90 @@ func show_bestiary_panel() -> void:
 func _achievement_emblem_texture(achievement_id: String) -> Texture2D:
 	return _architecture_modules["quests"]._achievement_emblem_texture(achievement_id)
 
+func _make_achievement_emblem_texture(achievement_id: String) -> Texture2D:
+	return _architecture_modules["art"].make_achievement_emblem_texture(achievement_id)
+
+func _achievement_progress_info(achievement_id: String) -> Dictionary:
+	var current := 0
+	var target := 0
+	var meta_data: Dictionary = meta
+	var counters: Dictionary = quest_counters
+	if achievement_id == "first_blood":
+		current = int(counters.get("kills", 0)); target = 1
+	elif achievement_id == "boss_slayer":
+		current = int(meta_data.get("boss_kills", 0)); target = 1
+	elif achievement_id == "boss_2":
+		current = int(meta_data.get("boss_kills", 0)); target = 2
+	elif achievement_id == "boss_x3":
+		current = int(meta_data.get("boss_kills", 0)); target = 3
+	elif achievement_id == "boss_4":
+		current = int(meta_data.get("boss_kills", 0)); target = 4
+	elif achievement_id == "boss_8":
+		current = int(meta_data.get("boss_kills", 0)); target = 8
+	elif achievement_id == "rich":
+		current = maxi(int(counters.get("gold", 0)), int(gold)); target = 300
+	elif achievement_id == "survivor":
+		current = int(meta_data.get("best_floor", 0)); target = 10
+	elif achievement_id == "floor_15":
+		current = int(meta_data.get("best_floor", 0)); target = 15
+	elif achievement_id == "floor_20":
+		current = int(meta_data.get("best_floor", 0)); target = 20
+	elif achievement_id == "floor_50":
+		current = int(meta_data.get("best_floor", 0)); target = 50
+	elif achievement_id == "floor_100":
+		current = int(meta_data.get("best_floor", 0)); target = 100
+	elif achievement_id == "relic_5":
+		current = meta_data.get("relics_seen", []).size(); target = 5
+	elif achievement_id == "relic_10":
+		current = meta_data.get("relics_seen", []).size(); target = 10
+	elif achievement_id == "relic_20":
+		current = meta_data.get("relics_seen", []).size(); target = 51
+	elif achievement_id == "friend" or achievement_id == "companion_1":
+		current = meta_data.get("companions_seen", []).size(); target = 1
+	elif achievement_id == "companion_3":
+		current = meta_data.get("companions_seen", []).size(); target = 3
+	elif achievement_id == "companion_5":
+		current = meta_data.get("companions_seen", []).size(); target = 5
+	elif achievement_id == "quest_done":
+		current = meta_data.get("quests_done", []).size(); target = 1
+	elif achievement_id == "quest_3":
+		current = meta_data.get("quests_done", []).size(); target = 3
+	elif achievement_id == "quest_all":
+		current = meta_data.get("quests_done", []).size(); target = maxi(1, NPC_QUESTS.size())
+	elif achievement_id == "cards_50":
+		current = meta_data.get("cards_seen", []).size(); target = 50
+	elif achievement_id == "cards_100":
+		current = meta_data.get("cards_seen", []).size(); target = 100
+	elif achievement_id == "cards_200":
+		current = meta_data.get("cards_seen", []).size(); target = 200
+	elif achievement_id == "equip_10":
+		current = meta_data.get("equip_seen", []).size(); target = 10
+	elif achievement_id == "equip_30":
+		current = meta_data.get("equip_seen", []).size(); target = 30
+	elif achievement_id == "equip_54":
+		current = meta_data.get("equip_seen", []).size(); target = 61
+	elif achievement_id == "talent_1":
+		current = meta_data.get("talents", []).size(); target = 1
+	elif achievement_id == "no_damage":
+		current = int(counters.get("no_dmg_floors", 0)); target = 1
+	elif achievement_id == "upgrader":
+		current = int(counters.get("upgrades", 0)); target = 1
+	elif achievement_id == "story_start":
+		current = int(meta_data.get("runs", 0)); target = 1
+	elif achievement_id == "clean":
+		current = int(counters.get("clean_run", 0)); target = 1
+	elif achievement_id == "collector":
+		current = equipment.size(); target = 5
+	elif achievement_id == "cursed":
+		for card_value in deck:
+			if bool(card_info(str(card_value)).get("curse", false)):
+				current = 1
+				break
+		target = 1
+	else:
+		return {"show": false, "current": 0, "target": 0}
+	return {"show": target > 0, "current": maxi(0, current), "target": maxi(1, target)}
+
 func _runi_class_tint(race_name: String = "") -> Color:
 	return _architecture_modules["ui"]._runi_class_tint(race_name)
 

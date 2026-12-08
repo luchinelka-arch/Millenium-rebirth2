@@ -37,11 +37,25 @@ func show_title_screen() -> void:
 
 	# Кнопки остаются в готическом металлическом стиле, но тяжёлая подложка убрана:
 	# логотип Millennium Rebirth снова полностью открыт и читается на фоне.
+	var logo_rune_line := ColorRect.new()
+	logo_rune_line.name = "TitleLogoRuneDivider"
+	logo_rune_line.position = Vector2(_game.VW * 0.5 - 190.0, 566.0)
+	logo_rune_line.size = Vector2(380.0, 2.0)
+	logo_rune_line.color = Color("b79bda", 0.42)
+	logo_rune_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(logo_rune_line)
+	var logo_rune_gem := Polygon2D.new()
+	logo_rune_gem.name = "TitleLogoRuneGem"
+	logo_rune_gem.polygon = PackedVector2Array([Vector2(0,-5),Vector2(5,0),Vector2(0,5),Vector2(-5,0)])
+	logo_rune_gem.position = Vector2(_game.VW * 0.5, 567.0)
+	logo_rune_gem.color = Color("d7c3ef")
+	logo_rune_gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(logo_rune_gem)
 	var button_w = 450.0
 	var button_x = _game.VW * 0.5 - button_w * 0.5
-	var button_h = 70.0
+	var button_h = 80.0
 	var button_gap = 12.0
-	var button_y = 610.0
+	var button_y = 590.0
 	if FileAccess.file_exists(_game.RUN_PATH):
 		var continue_btn = Button.new()
 		continue_btn.text = "ПРОДОЛЖИТЬ ПУТЬ"
