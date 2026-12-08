@@ -968,6 +968,7 @@ func show_equip_panel() -> void:
 	details_scroll.position = Vector2(12, 88)
 	details_scroll.size = Vector2(284, 450)
 	details_scroll.visible = true
+	details_scroll.clip_contents = true
 	details_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	details_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	details.add_child(details_scroll)
@@ -983,8 +984,9 @@ func show_equip_panel() -> void:
 	details.add_child(stats_toggle)
 	var details_text = Label.new()
 	details_text.text = _game._inventory_bonus_summary() + "\n\n" + _game._talents_summary()
-	details_text.custom_minimum_size = Vector2(264, 0)
-	details_text.size = Vector2(264, 0)
+	details_text.custom_minimum_size = Vector2(264, 560)
+	details_text.size = Vector2(264, 560)
+	details_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details_text.add_theme_font_size_override("font_size", 12)
 	details_text.add_theme_color_override("font_color", Color("edf0ff"))
 	details_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1254,8 +1256,8 @@ func show_potions_panel() -> void:
 
 	# Five fixed niches keep the shelf composition stable at 0/5, 3/5 and 5/5.
 	var shelf_positions: Array[Vector2] = [
-		Vector2(238.0, 182.0), Vector2(495.0, 182.0),
-		Vector2(238.0, 387.0), Vector2(495.0, 387.0), Vector2(365.0, 558.0)
+		Vector2(280.0, 246.0), Vector2(570.0, 246.0),
+		Vector2(280.0, 432.0), Vector2(570.0, 432.0), Vector2(425.0, 618.0)
 	]
 	for i in range(_game.MAX_POTIONS):
 		var slot_pos: Vector2 = shelf_positions[i]
