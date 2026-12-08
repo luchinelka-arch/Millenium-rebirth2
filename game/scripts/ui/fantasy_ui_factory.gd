@@ -296,7 +296,6 @@ func build_ui() -> void:
 	mini_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mini_portrait.centered = true
 	mini_portrait.z_index = 2
-	mini_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mini_portrait_frame.add_child(mini_portrait)
 	_game.player_stats_panel.add_child(mini_portrait_frame)
 	# Старые отдельные подписи скрыты, чтобы не дублировать данные в HUD.
