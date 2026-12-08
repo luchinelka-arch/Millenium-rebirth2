@@ -1276,9 +1276,9 @@ func show_potions_panel() -> void:
 	var shelf = TextureRect.new()
 	shelf.name = "PotionShelfArtworkInInventory"
 	# The source is a 3x export (1254px); cache a 418px logical copy and draw it at an exact 2x scale.
-	var shelf_texture_2x := _game.get_meta("PotionShelfTexture2x", null) as Texture2D
+	var shelf_texture_2x: Texture2D = _game.get_meta("PotionShelfTexture2x", null) as Texture2D
 	if shelf_texture_2x == null and _game.V38_POTION_SHELF_ART != null:
-		var shelf_image := _game.V38_POTION_SHELF_ART.get_image()
+		var shelf_image: Image = _game.V38_POTION_SHELF_ART.get_image()
 		if shelf_image != null and not shelf_image.is_empty():
 			shelf_image.resize(418, 418, Image.INTERPOLATE_NEAREST)
 			shelf_texture_2x = ImageTexture.create_from_image(shelf_image)
