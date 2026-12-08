@@ -1037,7 +1037,7 @@ func toggle_settings() -> void:
 	dim.tree_exiting.connect(func() -> void: _game.call_deferred("_sync_modal_battle_overlay"))
 	_game._sync_modal_battle_overlay()
 
-	var viewport_size = _game.get_viewport_rect().size
+	var viewport_size = Vector2(DisplayServer.window_get_size())
 	var settings_vw = maxf(480.0, viewport_size.x)
 	var settings_vh = maxf(360.0, viewport_size.y)
 	var panel_width = minf(1500.0, settings_vw - 40.0)
@@ -1207,17 +1207,18 @@ func toggle_settings() -> void:
 	panel.add_child(footer_close)
 
 	# Recalculate the floating layout when the user changes window resolution while settings are open.
-	if not _game.get_viewport().size_changed.is_connected(_game._settings_relayout_overlay):
-		_game.get_viewport().size_changed.connect(_game._settings_relayout_overlay)
+	var settings_root_window: Window = _game.get_window()
+	if not settings_root_window.size_changed.is_connected(_game._settings_relayout_overlay):
+		settings_root_window.size_changed.connect(_game._settings_relayout_overlay)
 	dim.tree_exiting.connect(func() -> void:
-		if _game.get_viewport().size_changed.is_connected(_game._settings_relayout_overlay):
-			_game.get_viewport().size_changed.disconnect(_game._settings_relayout_overlay))
+		if is_instance_valid(settings_root_window) and settings_root_window.size_changed.is_connected(_game._settings_relayout_overlay):
+			settings_root_window.size_changed.disconnect(_game._settings_relayout_overlay))
 
 func _settings_relayout_overlay() -> void:
 	if _game.settings_window_layer == null or not is_instance_valid(_game.settings_window_layer): return
 	var panel = _game.settings_window_layer.find_child("SettingsPanel", true, false) as Control
 	if panel == null: return
-	var viewport_size = _game.get_viewport_rect().size
+	var viewport_size = Vector2(DisplayServer.window_get_size())
 	var panel_width = minf(1500.0, viewport_size.x - 40.0)
 	var panel_height = minf(880.0, viewport_size.y - 40.0)
 	panel.position = Vector2((viewport_size.x - panel_width) * 0.5, (viewport_size.y - panel_height) * 0.5)
