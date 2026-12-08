@@ -710,7 +710,7 @@ func show_upgrade_chooser() -> void:
 			_game.unlock_achievement("upgrader")
 			_game.quest_counters["upgrades"] = int(_game.quest_counters.get("upgrades", 0)) + 1
 			_game.save_run_file()
-			var flash_tween := _game.create_tween()
+			var flash_tween: Tween = _game.create_tween()
 			flash_tween.tween_property(flash, "color:a", 0.0, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			flash_tween.finished.connect(func() -> void:
 				if is_instance_valid(dim):
