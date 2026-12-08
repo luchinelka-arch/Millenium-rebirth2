@@ -803,12 +803,12 @@ func show_talent_tree(race_override: String = "", read_only_preview: bool = fals
 		link.default_color = Color(branch_color.r, branch_color.g, branch_color.b, 0.16)
 		panel.add_child(link)
 		var link_tail = Line2D.new()
-		link_tail.points = PackedVector2Array([Vector2(branch_x, 326), Vector2(branch_x, node_ys[0] - 33)])
+		link_tail.points = PackedVector2Array([Vector2(branch_x, 326), Vector2(branch_x, node_ys[0] - 48)])
 		link_tail.width = 5.0
 		link_tail.default_color = Color(branch_color.r, branch_color.g, branch_color.b, 0.16)
 		panel.add_child(link_tail)
 		var link_core = Line2D.new()
-		link_core.points = PackedVector2Array([root_center, Vector2(branch_x, 244), Vector2(branch_x, node_ys[0] - 33)])
+		link_core.points = PackedVector2Array([root_center, Vector2(branch_x, 244), Vector2(branch_x, node_ys[0] - 48)])
 		link_core.width = 1.8
 		link_core.default_color = Color(branch_color.r, branch_color.g, branch_color.b, 0.78)
 		panel.add_child(link_core)
@@ -816,7 +816,7 @@ func show_talent_tree(race_override: String = "", read_only_preview: bool = fals
 			var owned_line = str(branch["tiers"][tier_i]["id"]) in owned
 			var next_line = str(branch["tiers"][tier_i + 1]["id"]) in owned
 			var edge = Line2D.new()
-			edge.points = PackedVector2Array([Vector2(branch_x, node_ys[tier_i] + 33), Vector2(branch_x, node_ys[tier_i + 1] - 33)])
+			edge.points = PackedVector2Array([Vector2(branch_x, node_ys[tier_i] + 48), Vector2(branch_x, node_ys[tier_i + 1] - 48)])
 			edge.width = 3.0
 			edge.default_color = branch_color if owned_line and next_line else Color(branch_color.r, branch_color.g, branch_color.b, 0.28)
 			panel.add_child(edge)
@@ -879,9 +879,9 @@ func show_talent_tree(race_override: String = "", read_only_preview: bool = fals
 			var node_btn = Button.new()
 			node_btn.name = "TalentNode_%d_%d" % [branch_i, tier_i]
 			node_btn.text = ""
-			node_btn.position = Vector2(branch_centers[branch_i] - 33, node_ys[tier_i] - 33)
-			node_btn.size = Vector2(66, 66)
-			node_btn.custom_minimum_size = Vector2(66, 66)
+			node_btn.position = Vector2(branch_centers[branch_i] - 48, node_ys[tier_i] - 48)
+			node_btn.size = Vector2(96, 96)
+			node_btn.custom_minimum_size = Vector2(96, 96)
 			node_btn.clip_contents = false
 			node_btn.focus_mode = Control.FOCUS_NONE
 			var empty_skin = StyleBoxEmpty.new()
@@ -895,19 +895,19 @@ func show_talent_tree(race_override: String = "", read_only_preview: bool = fals
 			node_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			node_art.texture = _game._talent_art_texture(talent)
 			node_art.custom_minimum_size = Vector2.ZERO
-			node_art.position = Vector2(2, 2)
-			node_art.size = Vector2(62, 62)
+			node_art.position = Vector2(4, 4)
+			node_art.size = Vector2(88, 88)
 			node_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			node_art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			node_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			node_art.modulate = Color.WHITE if read_only_preview or is_owned or can_buy else Color(0.72, 0.70, 0.80, 1.0)
 			node_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			node_btn.add_child(node_art)
-			node_art.position = Vector2(2, 2)
-			node_art.size = Vector2(62, 62)
+			node_art.position = Vector2(4, 4)
+			node_art.size = Vector2(88, 88)
 			var node_badge = Panel.new()
 			node_badge.name = "TalentNodeCostBadge"
-			node_badge.position = Vector2(49, 49)
-			node_badge.size = Vector2(15, 15)
+			node_badge.position = Vector2(75, 75)
+			node_badge.size = Vector2(18, 18)
 			var badge_style = StyleBoxFlat.new()
 			badge_style.bg_color = Color("170f25", 0.96)
 			badge_style.border_color = Color("a98ac8", 0.92)
@@ -918,10 +918,10 @@ func show_talent_tree(race_override: String = "", read_only_preview: bool = fals
 			var node_mark = Label.new()
 			node_mark.text = "✓" if is_owned else str(int(talent["cost"]))
 			node_mark.position = Vector2(0, 0)
-			node_mark.size = Vector2(15, 15)
+			node_mark.size = Vector2(18, 18)
 			node_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			node_mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			node_mark.add_theme_font_size_override("font_size", 9)
+			node_mark.add_theme_font_size_override("font_size", 10)
 			node_mark.add_theme_color_override("font_color", Color("9df2c0") if is_owned else Color("f5dc9a"))
 			node_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			node_badge.add_child(node_mark)

@@ -583,7 +583,7 @@ func show_upgrade_chooser() -> void:
 	scroll.name = "UpgradeCardsScroll"
 	var scroll_y = maxf(112.0, (_game.VH - grid_h - 78.0) * 0.5) if rows == 1 else 112.0
 	scroll.position = Vector2((_game.VW - grid_w - 24.0) * 0.5, scroll_y)
-	scroll.size = Vector2(grid_w + 24.0, _game.VH - scroll_y - 88.0)
+	scroll.size = Vector2(grid_w + 24.0, _game.VH - scroll_y - 132.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.clip_contents = true
@@ -619,16 +619,7 @@ func show_upgrade_chooser() -> void:
 		prev.mouse_filter = Control.MOUSE_FILTER_PASS
 		wrap.add_child(prev)
 		if cc.ends_with("+"):
-			var gold_mark = Label.new()
-			gold_mark.text = "✦"
-			gold_mark.position = Vector2(cell_w - 31.0, 7.0)
-			gold_mark.size = Vector2(22, 22)
-			gold_mark.add_theme_font_size_override("font_size", 20)
-			gold_mark.add_theme_color_override("font_color", Color("ffd36b"))
-			gold_mark.add_theme_color_override("font_outline_color", Color("24142c"))
-			gold_mark.add_theme_constant_override("outline_size", 3)
-			wrap.add_child(gold_mark)
-		var count_lbl = Label.new()
+			 var count_lbl = Label.new()
 		count_lbl.text = "×%d В КОЛОДЕ" % copies
 		count_lbl.position = Vector2(8, card_h + 9.0)
 		count_lbl.size = Vector2(cell_w - 16.0, 16)
@@ -638,36 +629,16 @@ func show_upgrade_chooser() -> void:
 		wrap.add_child(count_lbl)
 		var action = Button.new()
 		action.name = "UpgradeActionButton"
-		action.text = "✦ УЛУЧШИТЬ" if not cc.ends_with("+") else "✦ УЖЕ УЛУЧШЕНА"
+		action.text = "УЛУЧШИТЬ" if not cc.ends_with("+") else "УЛУЧШЕНА"
 		action.position = Vector2(10, card_h + 30.0)
-		action.size = Vector2(cell_w - 48.0, 42.0)
+		action.size = Vector2(cell_w - 86.0, 38.0)
 		action.disabled = cc.ends_with("+")
 		_game._style_upgrade_action_button(action, Color("b49a55"), false)
-		action.tooltip_text = _game._card_upgrade_preview_text(cc)
+		action.tooltip_text = "Что даёт улучшение:\n" + _game._card_upgrade_preview_text(cc)
 		action.mouse_entered.connect(func() -> void:
-			var face = prev.get_node_or_null("CardFace")
-			if face != null:
-				var desc_node = face.get_node_or_null("CardDescriptionText") as RichTextLabel
-				if desc_node != null:
-					desc_node.bbcode_enabled = true
-					var changes: Dictionary = _game.CARD_UPGRADES[cc].duplicate(true) if _game.CARD_UPGRADES.has(cc) else _game._generated_card_upgrade_values(_game.card_info(cc))
-					var current_info = _game.card_info(cc)
-					var parts: Array[String] = []
-					var labels = {"dmg":"УРОН", "block":"БЛОК", "heal":"ЛЕЧЕНИЕ", "draw":"ДОБОР", "strength":"СИЛА", "poison":"ЯД", "burn":"ПОДЖОГ", "bleed":"КРОВОТЕЧЕНИЕ", "vuln":"УЯЗВИМОСТЬ", "max_hp":"МАКС. HP"}
-					for key in changes.keys():
-						if not current_info.has(key) or not changes[key] is int and not changes[key] is float: continue
-						if current_info[key] == changes[key]: continue
-						parts.append("%s: %s → %s" % [str(labels.get(key, key.to_upper())), str(current_info[key]), str(changes[key])])
-					if not parts.is_empty(): desc_node.text = "[color=#9993a8][s]%s[/s][/color]  [color=#ffd36b]%s[/color]" % [str(current_info.get("desc", "")), "\n".join(parts)]
-				prev.scale = Vector2(1.035, 1.035)
-				prev.pivot_offset = prev.size * 0.5)
+			prev.pivot_offset = prev.size * 0.5
+			prev.scale = Vector2(1.025, 1.025))
 		action.mouse_exited.connect(func() -> void:
-			var face = prev.get_node_or_null("CardFace")
-			if face != null:
-				var desc_node = face.get_node_or_null("CardDescriptionText") as RichTextLabel
-				if desc_node != null:
-					desc_node.bbcode_enabled = false
-					desc_node.text = str(_game.card_info(cc).get("desc", ""))
 			prev.scale = Vector2.ONE)
 		action.pressed.connect(func() -> void:
 			if cc.ends_with("+"): return
@@ -679,10 +650,10 @@ func show_upgrade_chooser() -> void:
 		wrap.add_child(action)
 		var remove_btn = Button.new()
 		remove_btn.name = "RemoveCardIcon"
-		remove_btn.text = "×"
-		remove_btn.position = Vector2(cell_w - 38.0, card_h + 31.0)
-		remove_btn.size = Vector2(30, 40)
-		remove_btn.tooltip_text = "Удалить одну копию навсегда"
+		remove_btn.text = "⌫"
+		remove_btn.position = Vector2(cell_w - 40.0, card_h + 30.0)
+		remove_btn.size = Vector2(30, 38)
+		remove_btn.tooltip_text = "Убрать карту из колоды"
 		_game._style_upgrade_action_button(remove_btn, Color("8b465a"), false)
 		wrap.add_child(remove_btn)
 		var confirm = Panel.new()
@@ -732,8 +703,8 @@ func show_upgrade_chooser() -> void:
 		dim.add_child(empty)
 	var close = Button.new()
 	close.text = "ВЕРНУТЬСЯ"
-	close.position = Vector2(_game.VW * 0.5 - 100.0, _game.VH - 52.0)
-	close.size = Vector2(200, 38)
+	close.position = Vector2(_game.VW * 0.5 - 100.0, _game.VH - 62.0)
+	close.size = Vector2(200, 42)
 	_game._style_upgrade_action_button(close, Color("8a7da8"), false)
 	close.pressed.connect(func() -> void:
 		dim.queue_free(); _game.settings_panel = null; _game.show_map())

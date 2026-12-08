@@ -1046,8 +1046,9 @@ func show_deck_panel() -> void:
 	var title_icon = TextureRect.new()
 	title_icon.name = "DeckArchiveHeaderGem"
 	title_icon.texture = _game.MAP_RARITY_ICON_ART.get("epic", _game.MAP_RARITY_ICON_ART["rare"])
-	title_icon.position = Vector2(556.0, 21.0)
-	title_icon.size = Vector2(58.0, 48.0)
+	title_icon.position = Vector2(570.0, 3.0)
+	title_icon.size = Vector2(30.0, 26.0)
+	title_icon.modulate = Color(0.78, 0.72, 0.94, 0.42)
 	title_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	title_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	title_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1093,7 +1094,7 @@ func show_deck_panel() -> void:
 	var scroll = ScrollContainer.new()
 	scroll.name = "DeckArchiveScroll"
 	scroll.position = Vector2(42.0, 126.0)
-	scroll.size = Vector2(1086.0, 584.0)
+	scroll.size = Vector2(1086.0, 560.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.clip_contents = true
@@ -1211,32 +1212,22 @@ func show_potions_panel() -> void:
 	var shelf = TextureRect.new()
 	shelf.name = "PotionShelfArtworkInInventory"
 	shelf.texture = _game.V38_POTION_SHELF_ART
-	shelf.position = Vector2(180.0, 105.0)
-	shelf.size = Vector2(660.0, 660.0)
+	shelf.position = Vector2(260.0, 140.0)
+	shelf.size = Vector2(500.0, 500.0)
 	shelf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shelf.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	shelf.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(shelf)
 
-	if _game.potions.is_empty():
-		var empty = Label.new()
-		empty.text = "ПОЛКА ПОКА ПУСТА\nИщи зелья в сундуках, событиях и у странников."
-		empty.position = Vector2(250.0, 400.0)
-		empty.size = Vector2(520.0, 100.0)
-		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty.add_theme_font_size_override("font_size", 17)
-		empty.add_theme_color_override("font_color", Color("e5d7f0"))
-		panel.add_child(empty)
-	else:
-		# Positions are aligned to the wooden ledges in the shelf PNG.
-		var shelf_positions: Array[Vector2] = [
-			Vector2(380.0, 344.0), Vector2(570.0, 344.0),
-			Vector2(330.0, 481.0), Vector2(510.0, 481.0), Vector2(690.0, 481.0)
-		]
-		for i in range(mini(_game.potions.size(), shelf_positions.size())):
+	# Five fixed niches keep the shelf composition stable at 0/5, 3/5 and 5/5.
+	var shelf_positions: Array[Vector2] = [
+		Vector2(410.0, 317.0), Vector2(554.0, 317.0),
+		Vector2(372.0, 421.0), Vector2(508.0, 421.0), Vector2(645.0, 421.0)
+	]
+	for i in range(_game.MAX_POTIONS):
+		var slot_pos: Vector2 = shelf_positions[i]
+		if i < _game.potions.size():
 			var pname = str(_game.potions[i])
 			if not _game.POTION_DEFS.has(pname): continue
 			var pdef: Dictionary = _game.POTION_DEFS[pname]
@@ -1244,8 +1235,8 @@ func show_potions_panel() -> void:
 			var accent = Color(pdef.get("color", Color("b48ada")))
 			var btn = Button.new()
 			btn.name = "PotionShelfBottle_%d" % i
-			btn.position = shelf_positions[i]
-			btn.size = Vector2(108.0, 108.0)
+			btn.position = slot_pos
+			btn.size = Vector2(86.0, 90.0)
 			btn.custom_minimum_size = btn.size
 			btn.text = ""
 			btn.clip_contents = true
@@ -1253,10 +1244,10 @@ func show_potions_panel() -> void:
 			btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			btn.tooltip_text = "%s\n%s\nОдноразовое зелье" % [pname, str(pdef.get("desc", ""))]
 			var normal = StyleBoxFlat.new()
-			normal.bg_color = Color(0.015, 0.012, 0.035, 0.06)
-			normal.border_color = Color(accent.r, accent.g, accent.b, 0.42)
+			normal.bg_color = Color(0.015, 0.012, 0.035, 0.10)
+			normal.border_color = Color(accent.r, accent.g, accent.b, 0.48)
 			normal.set_border_width_all(1)
-			normal.set_corner_radius_all(8)
+			normal.set_corner_radius_all(4)
 			btn.add_theme_stylebox_override("normal", normal)
 			var hover = normal.duplicate() as StyleBoxFlat
 			hover.bg_color = Color(accent.r, accent.g, accent.b, 0.16)
@@ -1269,8 +1260,8 @@ func show_potions_panel() -> void:
 			bottle.name = "PotionBottleArt"
 			bottle.texture = _game._potion_art_texture(pdef)
 			if bottle.texture == null: bottle.texture = _game._potion_pixel_icon_texture(pdef)
-			bottle.position = Vector2(7.0, 3.0)
-			bottle.size = Vector2(94.0, 98.0)
+			bottle.position = Vector2(5.0, 3.0)
+			bottle.size = Vector2(76.0, 80.0)
 			bottle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			bottle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			bottle.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1281,6 +1272,39 @@ func show_potions_panel() -> void:
 				if _game.settings_panel == dim: _game.settings_panel = null
 				_game.use_potion(pi))
 			panel.add_child(btn)
+		else:
+			var empty_slot = Panel.new()
+			empty_slot.name = "PotionShelfEmptySlot_%d" % i
+			empty_slot.position = slot_pos
+			empty_slot.size = Vector2(86.0, 90.0)
+			var empty_style = StyleBoxFlat.new()
+			empty_style.bg_color = Color("100c1b", 0.62)
+			empty_style.border_color = Color("716386", 0.42)
+			empty_style.set_border_width_all(1)
+			empty_style.set_corner_radius_all(4)
+			empty_slot.add_theme_stylebox_override("panel", empty_style)
+			empty_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			panel.add_child(empty_slot)
+			var empty_bottle = TextureRect.new()
+			empty_bottle.name = "EmptyPotionBottleSilhouette"
+			empty_bottle.texture = _game.make_game_icon_art("Пустой флакон", "potion", Color("655b78"), "empty_bottle")
+			empty_bottle.position = Vector2(20.0, 8.0)
+			empty_bottle.size = Vector2(46.0, 56.0)
+			empty_bottle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			empty_bottle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			empty_bottle.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			empty_bottle.modulate = Color(0.62, 0.58, 0.72, 0.62)
+			empty_bottle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			empty_slot.add_child(empty_bottle)
+			var empty_label = Label.new()
+			empty_label.text = "ПУСТО"
+			empty_label.position = Vector2(4.0, 66.0)
+			empty_label.size = Vector2(78.0, 16.0)
+			empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			empty_label.add_theme_font_size_override("font_size", 9)
+			empty_label.add_theme_color_override("font_color", Color("9d92b1"))
+			empty_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			empty_slot.add_child(empty_label)
 
 	var close = Button.new()
 	close.text = "ЗАКРЫТЬ"
