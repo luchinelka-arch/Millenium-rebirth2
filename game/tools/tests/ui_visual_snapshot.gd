@@ -138,6 +138,11 @@ func _close_modal(game: Node2D) -> void:
 	if game.settings_panel != null and is_instance_valid(game.settings_panel):
 		game.settings_panel.queue_free()
 	game.settings_panel = null
+	if game.race_talent_preview_layer != null and is_instance_valid(game.race_talent_preview_layer):
+		game.race_talent_preview_layer.queue_free()
+	game.race_talent_preview_layer = null
+	game.talent_tree_preview_mode = false
+	game.talent_tree_preview_race = ""
 	await process_frame
 	await process_frame
 

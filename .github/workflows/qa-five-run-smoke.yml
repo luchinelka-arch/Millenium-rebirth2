@@ -89,6 +89,33 @@ jobs:
             echo "Extended Escape navigation test encountered a Godot script/type error."
             exit 1
           fi
+      - name: Capture UI review screenshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          mkdir -p "$RUNNER_TEMP/ui-screenshots"
+          export UI_SCREENSHOT_DIR="$RUNNER_TEMP/ui-screenshots"
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          xvfb-run -a -s "-screen 0 1920x1080x24" "$GODOT" --path game --rendering-method gl_compatibility --resolution 1920x1080 --script res://tools/tests/ui_visual_snapshot.gd 2>&1 | tee "$RUNNER_TEMP/ui-screenshots.log"
+          grep -F "UI_SNAPSHOT_SUMMARY captured=11 failed=0" "$RUNNER_TEMP/ui-screenshots.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/ui-screenshots.log"; then
+            echo "UI screenshot smoke test encountered a Godot script/type error."
+            exit 1
+          fi
+          test -s "$RUNNER_TEMP/ui-screenshots/01_title.png"
+          test -s "$RUNNER_TEMP/ui-screenshots/11_battle_hud.png"
+
+      - name: Upload UI review screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: Millenium-Rebirth-UI-Screenshots
+          path: ${{ runner.temp }}/ui-screenshots/
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Verify the tested game folder
         shell: bash
         run: |
