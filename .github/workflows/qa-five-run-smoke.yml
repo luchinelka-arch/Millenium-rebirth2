@@ -106,7 +106,7 @@ jobs:
             exit 1
           fi
           test -s "$RUNNER_TEMP/ui-screenshots/01_title.png"
-          test -s "$RUNNER_TEMP/ui-screenshots/11_battle_hud.png"
+          test -s "$RUNNER_TEMP/ui-screenshots/13_battle_hud.png"
 
       - name: Upload UI review screenshots
         uses: actions/upload-artifact@v4

@@ -661,6 +661,19 @@ func _settings_style_option_button(option: OptionButton) -> void:
 	popup_style.shadow_color = Color(0.32, 0.17, 0.48, 0.28)
 	popup_style.shadow_size = 6
 	popup.add_theme_stylebox_override("panel", popup_style)
+	var popup_hover_style = _game._settings_soft_button_style(Color("35254d", 0.99), 7)
+	popup_hover_style.border_color = Color("b18be5", 0.92)
+	popup_hover_style.set_border_width_all(1)
+	popup_hover_style.content_margin_left = 12.0
+	popup_hover_style.content_margin_right = 12.0
+	popup_hover_style.content_margin_top = 6.0
+	popup_hover_style.content_margin_bottom = 6.0
+	popup.add_theme_stylebox_override("hover", popup_hover_style)
+	popup.add_theme_stylebox_override("pressed", popup_hover_style)
+	popup.add_theme_constant_override("v_separation", 8)
+	popup.add_theme_constant_override("item_start_padding", 12)
+	popup.add_theme_constant_override("item_end_padding", 12)
+	popup.add_theme_font_size_override("font_size", 16)
 	popup.add_theme_color_override("font_color", Color("e5d7f0"))
 	popup.add_theme_color_override("font_hover_color", Color("fff0d2"))
 	popup.add_theme_color_override("font_selected_color", Color("f3d9a8"))

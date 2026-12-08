@@ -771,7 +771,21 @@ func show_equip_panel() -> void:
 			var equipped_tint: Color = _game.RARITY_COLORS.get(equipped_rarity, Color("a8a8a8"))
 			slot_icon.texture = _game._fit_ui_icon_texture(_game._equipment_art_texture(item_name, slot), Vector2i(58, 58))
 			row_btn.tooltip_text = item_name + "\n" + str(_game.EQUIP_DEFS[item_name].get("desc", ""))
-			_game.style_button(row_btn, equipped_tint)
+			var equipped_surface := StyleBoxFlat.new()
+			equipped_surface.bg_color = Color("17182a", 0.98)
+			equipped_surface.border_color = equipped_tint
+			equipped_surface.set_border_width_all(1)
+			equipped_surface.set_corner_radius_all(7)
+			equipped_surface.shadow_color = Color(equipped_tint.r, equipped_tint.g, equipped_tint.b, 0.30)
+			equipped_surface.shadow_size = 5
+			var equipped_hover := equipped_surface.duplicate() as StyleBoxFlat
+			equipped_hover.bg_color = Color("262238", 0.99)
+			equipped_hover.border_color = equipped_tint.lightened(0.20)
+			equipped_hover.set_border_width_all(2)
+			for style_name in ["normal", "hover", "pressed", "focus", "disabled"]:
+				row_btn.add_theme_stylebox_override(style_name, equipped_hover if style_name == "hover" else equipped_surface)
+			row_btn.add_theme_color_override("font_color", Color("fff0ce"))
+			row_btn.add_theme_color_override("font_hover_color", Color("fff7de"))
 			var equipped_aura = ColorRect.new()
 			equipped_aura.name = "EquippedSlotRarityAura"
 			equipped_aura.position = Vector2(8, 10)
@@ -813,8 +827,6 @@ func show_equip_panel() -> void:
 		var rarity = str(_game.EQUIP_DEFS[str(_game.equipment[slot])].get("rarity", "common")) if has_item else "common"
 		var rarity_color: Color = _game.RARITY_COLORS.get(rarity, Color("a8a8a8")) if has_item else Color("9291a8")
 		if has_item:
-			_game._add_runi_card_frame(row_btn, Color.WHITE, rarity)
-		if has_item:
 			var rarity_edge = ColorRect.new()
 			rarity_edge.position = Vector2(3, 8)
 			rarity_edge.size = Vector2(4, 72)
@@ -822,10 +834,10 @@ func show_equip_panel() -> void:
 			rarity_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row_btn.add_child(rarity_edge)
 		var slot_tag = Label.new()
-		slot_tag.text = ("ЭКИПИРОВАНО · " if has_item else "СЛОТ · ") + str(_game.EQUIP_SLOT_NAMES[slot]).to_upper()
+		slot_tag.text = "✓ ЭКИПИРОВАНО" if has_item else "СЛОТ · " + str(_game.EQUIP_SLOT_NAMES[slot]).to_upper()
 		slot_tag.position = Vector2(82, 4)
 		slot_tag.size = Vector2(174, 14)
-		slot_tag.add_theme_font_size_override("font_size", 9)
+		slot_tag.add_theme_font_size_override("font_size", 10)
 		slot_tag.add_theme_color_override("font_color", _game.EQUIP_COLORS[slot])
 		slot_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_btn.add_child(slot_tag)
@@ -833,7 +845,7 @@ func show_equip_panel() -> void:
 		item_title.text = str(_game.equipment[slot]) if has_item else "Не экипировано"
 		item_title.position = Vector2(82, 18)
 		item_title.size = Vector2(174, 24)
-		item_title.add_theme_font_size_override("font_size", 12)
+		item_title.add_theme_font_size_override("font_size", 11)
 		item_title.add_theme_color_override("font_color", Color("fff0ce") if has_item else Color("9da4b8"))
 		item_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		item_title.clip_text = true
@@ -852,7 +864,7 @@ func show_equip_panel() -> void:
 		item_desc.text = str(_game.EQUIP_DEFS[str(_game.equipment[slot])].get("desc", "")) if has_item else "Найди в лавке или событии"
 		item_desc.position = Vector2(82, 59)
 		item_desc.size = Vector2(174, 24)
-		item_desc.add_theme_font_size_override("font_size", 10)
+		item_desc.add_theme_font_size_override("font_size", 9)
 		item_desc.add_theme_color_override("font_color", Color("c7cde0"))
 		item_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		item_desc.clip_text = true

@@ -89,9 +89,17 @@ func _run() -> void:
 	await _capture("10_memory_forge")
 	await _close_modal(game)
 
-	game._architecture_modules["race"].show_talent_tree("Человек", true)
+	var talent_preview_host := Control.new()
+	talent_preview_host.name = "TalentTreeScreenshotHost"
+	talent_preview_host.position = Vector2.ZERO
+	talent_preview_host.size = Vector2(game.VW, game.VH)
+	game.add_child(talent_preview_host)
+	game._architecture_modules["race"].show_talent_tree("Человек", true, talent_preview_host)
 	await _capture("11_talent_tree")
 	await _close_modal(game)
+	if is_instance_valid(talent_preview_host):
+		talent_preview_host.queue_free()
+	await process_frame
 
 	game.show_help()
 	await process_frame
