@@ -154,6 +154,7 @@ func _run() -> void:
 				if game.enemies.is_empty():
 					_failures.append("Battle did not open for HUD capture")
 				else:
+					_dump_runi_visual_nodes(game)
 					await _capture("13_battle_hud")
 
 	game.queue_free()
@@ -193,6 +194,24 @@ func _capture(file_stem: String) -> void:
 		return
 	_captured.append(file_path)
 	print("UI_SNAPSHOT ", file_path, " ", viewport_image.get_width(), "x", viewport_image.get_height())
+
+func _dump_runi_visual_nodes(parent: Node) -> void:
+	for child in parent.get_children():
+		if child is Sprite2D:
+			var sprite := child as Sprite2D
+			var texture_path := sprite.texture.resource_path if sprite.texture != null else "<no texture>"
+			print("UI_VISUAL_NODE class=Sprite2D name=%s global=%s scale=%s texture=%s" % [str(sprite.get_path()), str(sprite.global_position), str(sprite.global_scale), texture_path])
+		elif child is AnimatedSprite2D:
+			var animated := child as AnimatedSprite2D
+			var frame_texture := animated.sprite_frames.get_frame_texture(animated.animation, animated.frame) if animated.sprite_frames != null else null
+			var texture_path := frame_texture.resource_path if frame_texture != null else "<no frame texture>"
+			print("UI_VISUAL_NODE class=AnimatedSprite2D name=%s global=%s scale=%s animation=%s texture=%s" % [str(animated.get_path()), str(animated.global_position), str(animated.global_scale), animated.animation, texture_path])
+		elif child is TextureRect:
+			var texture_rect := child as TextureRect
+			var texture_path := texture_rect.texture.resource_path if texture_rect.texture != null else "<no texture>"
+			if texture_rect.name.to_lower().contains("runi") or texture_path.contains("Runi_hero"):
+				print("UI_VISUAL_NODE class=TextureRect name=%s global=%s scale=%s size=%s texture=%s" % [str(texture_rect.get_path()), str(texture_rect.global_position), str(texture_rect.global_scale), str(texture_rect.size), texture_path])
+		_dump_runi_visual_nodes(child)
 
 func _find_node_by_name(parent: Node, target_name: String) -> Node:
 	if parent.name == target_name:

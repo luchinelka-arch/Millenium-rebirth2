@@ -1537,16 +1537,16 @@ func _animate_card_flight_ghost(ghost: Control, target_index: int, card_info_dat
 	trail.emitting = true
 	ghost.add_child(trail)
 	var flight := create_tween()
-	# Calm 500 ms flight: lift (120 ms), curved travel (230 ms), then a short hit pulse/fade (150 ms).
-	flight.tween_property(ghost, "global_position", start_pos + Vector2(0.0, -18.0), 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	# 500 ms: lift 120 ms, true quadratic Bezier travel 230 ms, hit pulse 80 ms, fade 70 ms.
+	var flight_start := start_pos + Vector2(0.0, -18.0)
+	flight.tween_property(ghost, "global_position", flight_start, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	flight.parallel().tween_property(ghost, "scale", base_scale * 1.15, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	flight.tween_property(ghost, "global_position", arc_mid, 0.11).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	flight.tween_property(ghost, "global_position", target_pos, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	flight.parallel().tween_property(ghost, "scale", base_scale * 0.72, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	flight.tween_property(ghost, "scale", base_scale * 0.84, 0.06).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	flight.parallel().tween_property(ghost, "modulate:a", 0.42, 0.06)
-	flight.tween_property(ghost, "scale", base_scale * 0.60, 0.09).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	flight.parallel().tween_property(ghost, "modulate:a", 0.0, 0.09)
+	flight.tween_method(Callable(self, "_update_card_flight_bezier").bind(ghost, flight_start, arc_mid, target_pos), 0.0, 1.0, 0.23).set_trans(Tween.TRANS_LINEAR)
+	flight.parallel().tween_property(ghost, "scale", base_scale * 1.15, 0.23)
+	flight.tween_property(ghost, "scale", base_scale * 1.22, 0.08).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	flight.parallel().tween_property(ghost, "modulate:a", 1.0, 0.08)
+	flight.tween_property(ghost, "scale", base_scale * 1.10, 0.07).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	flight.parallel().tween_property(ghost, "modulate:a", 0.0, 0.07)
 	flight.finished.connect(func() -> void:
 		_spawn_card_impact_ring(target_pos, trail_color)
 		if is_instance_valid(ghost): ghost.queue_free())
@@ -1647,6 +1647,13 @@ func _handle_card_drop(index: int, drop_position: Vector2) -> void:
 	# Drop outside a target is cancelled; the card remains in the hand.
 	if hand_box != null and is_instance_valid(hand_box):
 		call_deferred("refresh_hand")
+
+func _update_card_flight_bezier(progress: float, ghost: Control, start_point: Vector2, control_point: Vector2, end_point: Vector2) -> void:
+	if ghost == null or not is_instance_valid(ghost):
+		return
+	var t := clampf(progress, 0.0, 1.0)
+	var inverse_t := 1.0 - t
+	ghost.global_position = inverse_t * inverse_t * start_point + 2.0 * inverse_t * t * control_point + t * t * end_point
 
 func _make_card_flight_ghost(index: int) -> Control:
 	if hand_strip == null or not is_instance_valid(hand_strip):

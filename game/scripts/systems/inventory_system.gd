@@ -1256,8 +1256,8 @@ func show_potions_panel() -> void:
 
 	# Five fixed niches keep the shelf composition stable at 0/5, 3/5 and 5/5.
 	var shelf_positions: Array[Vector2] = [
-		Vector2(280.0, 246.0), Vector2(570.0, 246.0),
-		Vector2(280.0, 432.0), Vector2(570.0, 432.0), Vector2(425.0, 618.0)
+		Vector2(340.0, 246.0), Vector2(550.0, 246.0),
+		Vector2(340.0, 432.0), Vector2(550.0, 432.0), Vector2(445.0, 618.0)
 	]
 	for i in range(_game.MAX_POTIONS):
 		var slot_pos: Vector2 = shelf_positions[i]

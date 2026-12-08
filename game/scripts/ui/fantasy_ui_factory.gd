@@ -150,8 +150,8 @@ func build_ui() -> void:
 	hero_hp_icon.custom_minimum_size = Vector2.ZERO
 	hero_hp_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	hero_hp_icon.modulate = Color(1.18, 1.12, 1.22, 1.0)
-	hero_hp_icon.position = Vector2(45.0, 54.0)
-	hero_hp_icon.size = Vector2(42.0, 42.0)
+	hero_hp_icon.position = Vector2(52.0, 60.0)
+	hero_hp_icon.size = Vector2(28.0, 28.0)
 	hero_hp_icon.z_index = 80
 	hero_hp_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_hp_icon.tooltip_text = "Здоровье Руни"
@@ -215,8 +215,8 @@ func build_ui() -> void:
 		var tick_mark = ColorRect.new()
 		tick_mark.name = "RuniHealthEightPointTick_%d" % hp_tick
 		tick_mark.position = Vector2(300.0 * float(hp_tick) / maxf(1.0, float(_game.player_max_hp)) - 1.0, 0.0)
-		tick_mark.size = Vector2(2.0, 20.0)
-		tick_mark.color = Color("241724", 0.92)
+		tick_mark.size = Vector2(1.0, 20.0)
+		tick_mark.color = Color("241724", 0.72)
 		tick_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hp_track.add_child(tick_mark)
 	_game.player_block_bar = ColorRect.new()
