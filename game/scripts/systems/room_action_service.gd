@@ -823,7 +823,9 @@ func show_shop_room(is_reroll := false) -> void:
 			_game.show_card_chooser("Выберите карту для удаления", false, func(cname: String) -> void:
 				_game._deck_remove_one(cname)
 				_game.save_run_file()
-				_game.show_shop_room(true)))
+				_game.show_shop_room(true))
+			if _game.settings_panel != null and is_instance_valid(_game.settings_panel):
+				_game.settings_panel.set_meta("escape_action", Callable(self, "_escape_shop_card_chooser").bind(_game.settings_panel)))
 	overlay.add_child(remove_btn)
 
 	var reroll_btn = Button.new()
@@ -2168,6 +2170,14 @@ func _show_curse_removal_chooser(return_to_shop: bool = false) -> void:
 	overlay.size = Vector2(_game.VW, _game.VH)
 	overlay.color = Color(0.01, 0.01, 0.03, 0.94)
 	_game.add_child(overlay)
+	if _game.busy:
+		if return_to_shop:
+			overlay.set_meta("escape_action", Callable(self, "_escape_curse_removal").bind(overlay, true))
+			_game.settings_panel = overlay
+			overlay.tree_exiting.connect(func() -> void:
+				if _game.settings_panel == overlay: _game.settings_panel = null)
+		else:
+			_bind_room_escape_action(overlay, true)
 	var head = Label.new()
 	head.text = "ОЧИЩЕНИЕ КОЛОДЫ · ВЫБЕРИ ПРОКЛЯТИЕ"
 	head.position = Vector2(_game.VW * 0.5 - 360, 150)
@@ -2327,8 +2337,11 @@ func show_rest_room() -> void:
 
 	var up_btn = _game._make_campfire_action_button(overlay, Vector2(button_x, first_y + 2.0 * (button_h + button_gap)), Vector2(button_w, button_h), "КОВКА", "Улучши выбранную карту из своей колоды", forge_icon, Color("b47de3"), _game.deck.is_empty())
 	up_btn.pressed.connect(func() -> void:
+		if _game.settings_panel == overlay: _game.settings_panel = null
 		overlay.queue_free()
-		_game.show_upgrade_chooser())
+		_game.show_upgrade_chooser()
+		if _game.settings_panel != null and is_instance_valid(_game.settings_panel):
+			_bind_room_escape_action(_game.settings_panel, true))
 
 	var has_curse = false
 	for curse_card in _game.deck:
@@ -2338,6 +2351,7 @@ func show_rest_room() -> void:
 	var cleanse_btn = _game._make_campfire_action_button(overlay, Vector2(button_x, first_y + 3.0 * (button_h + button_gap)), Vector2(button_w, button_h), "ОЧИЩЕНИЕ", "Удали одно проклятие из колоды", cleanse_icon, Color("c276a5"), not has_curse)
 	cleanse_btn.tooltip_text = "В колоде нет проклятий" if not has_curse else "Выбери проклятие для удаления"
 	cleanse_btn.pressed.connect(func() -> void:
+		if _game.settings_panel == overlay: _game.settings_panel = null
 		overlay.queue_free()
 		_game._show_curse_removal_chooser())
 
