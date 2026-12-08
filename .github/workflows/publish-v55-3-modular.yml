@@ -43,7 +43,11 @@ jobs:
           mkdir -p "$TMP/v55" "$TMP/v51" "$TMP/godot" "$TMP/tools"
           unzip -q "Millennium_Rebirth_V55_3_QA_PATCHED.zip" -d "$TMP/v55"
           unzip -q "Millennium_Rebirth_V51_2_Architecture_FIXED_V3 (1).zip" -d "$TMP/v51"
-          base64 -d tools/migration/migration-tools.tar.gz.b64 > "$TMP/migration-tools.tar.gz"
+          cat tools/migration/migration-tools.part0 tools/migration/migration-tools.part1 tools/migration/migration-tools.part2 tools/migration/migration-tools.part3 > "$TMP/migration-tools.tar.gz.b64"
+          test "$(wc -c < "$TMP/migration-tools.tar.gz.b64")" -eq 11668
+          base64 -d "$TMP/migration-tools.tar.gz.b64" > "$TMP/migration-tools.tar.gz"
+          echo "e69e6208c51e6c99e62c5e743ea7ad1c5e337db14cea5bf410cc35719fed9332  $TMP/migration-tools.tar.gz" | sha256sum -c -
+          tar -tzf "$TMP/migration-tools.tar.gz" >/dev/null
           tar -xzf "$TMP/migration-tools.tar.gz" -C "$TMP"
           MR_WORKDIR="$TMP" python "$TMP/merge_architecture.py"
           MR_WORKDIR="$TMP" python "$TMP/repair_modules.py"
@@ -157,7 +161,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH" "$GITHUB_SHA"
-          rm -f tools/migration/migration-tools.tar.gz.b64
+          rm -f tools/migration/migration-tools.tar.gz.b64 tools/migration/migration-tools.part0 tools/migration/migration-tools.part1 tools/migration/migration-tools.part2 tools/migration/migration-tools.part3
           rm -f .github/workflows/publish-v55-3-modular.yml
           git add -A
           git status --short
