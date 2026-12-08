@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
           git lfs install
-          git lfs fetch origin main --include="Godot_v4.7.2-stable_linux.x86_64 (1).zip"
+          git lfs fetch origin "$GITHUB_SHA" --include="Godot_v4.7.2-stable_linux.x86_64 (1).zip"
           git lfs checkout
           test "$(stat -c%s "Godot_v4.7.2-stable_linux.x86_64 (1).zip")" -gt 50000000
           mkdir -p "$RUNNER_TEMP/godot"
