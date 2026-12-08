@@ -1,0 +1,167 @@
+extends SceneTree
+
+const MAIN_SCENE: PackedScene = preload("res://node_2d.tscn")
+
+var _output_dir := ""
+var _captured: Array[String] = []
+var _failures: Array[String] = []
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	_output_dir = OS.get_environment("UI_SCREENSHOT_DIR")
+	if _output_dir.is_empty():
+		_output_dir = "/tmp/runi-ui-screenshots"
+	DirAccess.make_dir_recursive_absolute(_output_dir)
+	DisplayServer.window_set_size(Vector2i(1920, 1080))
+
+	var game: Node2D = MAIN_SCENE.instantiate()
+	root.add_child(game)
+	for _frame in range(8):
+		await process_frame
+	await create_timer(0.7).timeout
+	await _capture("01_title")
+
+	# Seed only in-memory preview data so every requested screen has representative content.
+	game.player_race = "Человек"
+	game._apply_race("Человек")
+	game.deck = game._race_starter_deck("Человек")
+	game.potions = ["Зелье силы", "Ядовитая склянка", "Эликсир второй жизни"]
+	game.gold = 240
+	game.equipment = {
+		"weapon":"Меч бродяги",
+		"armor":"Кольчуга",
+		"amulet":"Амулет жизни",
+		"ring":"Кольцо ярости",
+		"rune":"Руна огня"
+	}
+	game.companions = game.NPC_DEFS.keys().slice(0, 3)
+	game.meta["boss_kills"] = 3
+	game.meta["best_floor"] = 11
+	game.meta["cards_seen"] = game.CARDS.keys()
+	game.meta["relics_seen"] = game.RELICS.keys()
+	game.meta["companions_seen"] = game.NPC_DEFS.keys()
+	game.meta["equip_seen"] = game.EQUIP_DEFS.keys()
+	game.meta["talents"] = ["preview_talent_1", "preview_talent_2"]
+	game.meta["quests_done"] = ["q_kill10", "q_boss1"]
+	game.quest_counters["kills"] = 11
+	game.quest_counters["gold"] = 240
+	game.quest_counters["upgrades"] = 2
+	game.quest_counters["no_dmg_floors"] = 1
+
+	game.show_achievements()
+	await _capture("02_achievements")
+	await _close_modal(game)
+
+	game._architecture_modules["quests"].show_quests_panel()
+	await _capture("03_quest_journal")
+	await _close_modal(game)
+
+	game._architecture_modules["inventory"].show_equip_panel()
+	await _capture("04_equipment")
+	await _close_modal(game)
+
+	game._architecture_modules["inventory"].show_deck_panel()
+	await _capture("05_card_chronicle")
+	await _close_modal(game)
+
+	game._architecture_modules["inventory"].show_potions_panel()
+	await _capture("06_potion_shelf_3_of_5")
+	await _close_modal(game)
+
+	game.show_companions_panel()
+	await _capture("07_companions")
+	await _close_modal(game)
+
+	game._architecture_modules["deck"].show_upgrade_chooser()
+	await _capture("08_memory_forge")
+	await _close_modal(game)
+
+	game._architecture_modules["race"].show_talent_tree("Человек", true)
+	await _capture("09_talent_tree")
+	await _close_modal(game)
+
+	game.show_help()
+	await process_frame
+	var race_option := _find_node_by_name(game, "HelpRaceDropdown") as OptionButton
+	if race_option != null:
+		race_option.show_popup()
+		await _capture("10_race_dropdown")
+	else:
+		_failures.append("HelpRaceDropdown was not found in the knowledge archive")
+	await _close_modal(game)
+
+	# Use the actual race/prologue/map transition to capture the combat HUD.
+	game._leave_title_and_start(true)
+	for _frame in range(5):
+		await process_frame
+	if game.race_offers.is_empty() or game.settings_panel == null:
+		_failures.append("Race chooser did not open for battle HUD capture")
+	else:
+		var race_name := str(game.race_offers[0])
+		game._architecture_modules["race"]._pick_race(race_name, game.settings_panel)
+		for _frame in range(4):
+			await process_frame
+		game._finish_intro_and_open_map()
+		for _frame in range(5):
+			await process_frame
+		var tiers: Array = game.biome_map.get("tiers", [])
+		if tiers.is_empty():
+			_failures.append("The map did not create its first tier for battle HUD capture")
+		else:
+			var first_tier: Array = tiers[0]
+			var battle_index := first_tier.find("battle")
+			if battle_index < 0:
+				_failures.append("No battle node was available for battle HUD capture")
+			else:
+				game._travel_to("battle", game._map_node_pos(0, battle_index), null, 0, battle_index)
+				await create_timer(1.25).timeout
+				for _frame in range(8):
+					await process_frame
+				if game.enemies.is_empty():
+					_failures.append("Battle did not open for HUD capture")
+				else:
+					await _capture("11_battle_hud")
+
+	game.queue_free()
+	for _frame in range(3):
+		await process_frame
+	print("UI_SNAPSHOT_SUMMARY captured=%d failed=%d" % [_captured.size(), _failures.size()])
+	for file_name in _captured:
+		print("UI_SNAPSHOT_FILE ", file_name)
+	for failure in _failures:
+		push_error("UI_SNAPSHOT_FAILURE: " + failure)
+	quit(1 if not _failures.is_empty() else 0)
+
+func _close_modal(game: Node2D) -> void:
+	if game.settings_panel != null and is_instance_valid(game.settings_panel):
+		game.settings_panel.queue_free()
+	game.settings_panel = null
+	await process_frame
+	await process_frame
+
+func _capture(file_stem: String) -> void:
+	for _frame in range(4):
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var viewport_image := root.get_texture().get_image()
+	if viewport_image == null or viewport_image.is_empty():
+		_failures.append("%s produced an empty viewport image" % file_stem)
+		return
+	var file_path := _output_dir.path_join(file_stem + ".png")
+	var save_error := viewport_image.save_png(file_path)
+	if save_error != OK:
+		_failures.append("Could not save %s (%s)" % [file_path, error_string(save_error)])
+		return
+	_captured.append(file_path)
+	print("UI_SNAPSHOT ", file_path, " ", viewport_image.get_width(), "x", viewport_image.get_height())
+
+func _find_node_by_name(parent: Node, target_name: String) -> Node:
+	if parent.name == target_name:
+		return parent
+	for child in parent.get_children():
+		var found := _find_node_by_name(child, target_name)
+		if found != null:
+			return found
+	return null
