@@ -66,20 +66,31 @@ func _run() -> void:
 	await _capture("05_card_chronicle")
 	await _close_modal(game)
 
+	game.potions = []
 	game._architecture_modules["inventory"].show_potions_panel()
-	await _capture("06_potion_shelf_3_of_5")
+	await _capture("06_potion_shelf_0_of_5")
+	await _close_modal(game)
+
+	game.potions = ["Зелье силы", "Ядовитая склянка", "Эликсир второй жизни"]
+	game._architecture_modules["inventory"].show_potions_panel()
+	await _capture("07_potion_shelf_3_of_5")
+	await _close_modal(game)
+
+	game.potions = game.POTION_DEFS.keys().slice(0, 5)
+	game._architecture_modules["inventory"].show_potions_panel()
+	await _capture("08_potion_shelf_5_of_5")
 	await _close_modal(game)
 
 	game.show_companions_panel()
-	await _capture("07_companions")
+	await _capture("09_companions")
 	await _close_modal(game)
 
 	game._architecture_modules["deck"].show_upgrade_chooser()
-	await _capture("08_memory_forge")
+	await _capture("10_memory_forge")
 	await _close_modal(game)
 
 	game._architecture_modules["race"].show_talent_tree("Человек", true)
-	await _capture("09_talent_tree")
+	await _capture("11_talent_tree")
 	await _close_modal(game)
 
 	game.show_help()
@@ -87,7 +98,7 @@ func _run() -> void:
 	var race_option := _find_node_by_name(game, "HelpRaceDropdown") as OptionButton
 	if race_option != null:
 		race_option.show_popup()
-		await _capture("10_race_dropdown")
+		await _capture("12_race_dropdown")
 	else:
 		_failures.append("HelpRaceDropdown was not found in the knowledge archive")
 	await _close_modal(game)
@@ -122,7 +133,7 @@ func _run() -> void:
 				if game.enemies.is_empty():
 					_failures.append("Battle did not open for HUD capture")
 				else:
-					await _capture("11_battle_hud")
+					await _capture("13_battle_hud")
 
 	game.queue_free()
 	for _frame in range(3):
