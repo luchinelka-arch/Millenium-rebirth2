@@ -380,6 +380,7 @@ func _map_node_texture(kind: String) -> Texture2D:
 	return tex as Texture2D
 
 func show_map() -> void:
+	_game._stop_campfire_ambience()
 	var font_scale = _game._map_display_font_scale()
 	var layout_scale = _game._map_layout_scale()
 	_game.busy = true

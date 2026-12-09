@@ -124,6 +124,22 @@ const AUDIO_FEDOR_AGAIN_PATH = GameAssetCatalog.AUDIO_FEDOR_AGAIN_PATH
 
 const AUDIO_ENDING_THEME_PATH = GameAssetCatalog.AUDIO_ENDING_THEME_PATH
 
+const AUDIO_UI_HOVER_PATH = GameAssetCatalog.AUDIO_UI_HOVER_PATH
+
+const AUDIO_UI_SELECT_PATH = GameAssetCatalog.AUDIO_UI_SELECT_PATH
+
+const AUDIO_SHOP_ENTER_PATH = GameAssetCatalog.AUDIO_SHOP_ENTER_PATH
+
+const AUDIO_SHOP_PURCHASE_PATH = GameAssetCatalog.AUDIO_SHOP_PURCHASE_PATH
+
+const AUDIO_CAMPFIRE_LOOP_PATH = GameAssetCatalog.AUDIO_CAMPFIRE_LOOP_PATH
+
+const TITLE_LOGO_MARK_ART: Texture2D = GameAssetCatalog.TITLE_LOGO_MARK_ART
+
+const TITLE_LOGO_MARK_GLOW_ART: Texture2D = GameAssetCatalog.TITLE_LOGO_MARK_GLOW_ART
+
+const TITLE_MENU_FONT_PATH = GameAssetCatalog.TITLE_MENU_FONT_PATH
+
 const PROLOGUE_MANGA_PAGES = GameAssetCatalog.PROLOGUE_MANGA_PAGES
 
 const ENDING_MANGA_PAGES = GameAssetCatalog.ENDING_MANGA_PAGES
@@ -2219,6 +2235,20 @@ var radio_track_index: int:
 	set(value):
 
 		settings_data.radio_track_index = value
+
+
+var radio_playlist_mode: bool:
+
+	get:
+
+		return settings_data.radio_playlist_mode
+
+	set(value):
+
+		settings_data.radio_playlist_mode = value
+
+# Живой звук костра: один проигрыватель на всё время пребывания у костра.
+var campfire_ambience_player: AudioStreamPlayer = null
 
 
 

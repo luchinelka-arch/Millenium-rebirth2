@@ -32,91 +32,58 @@ func show_title_screen() -> void:
 	global_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(global_shade)
 
-	# Два прозрачных световых слоя усиливают свечение логотипа, не меняя титульный арт.
-	_game._add_title_logo_glow(root)
+	# Мягкое круговое затемнение под меню: читаемость надписей без рамок и плашек.
+	var menu_shade = TextureRect.new()
+	menu_shade.name = "TitleMenuShade"
+	var shade_gradient = Gradient.new()
+	shade_gradient.colors = PackedColorArray([Color(0.01, 0.005, 0.045, 0.72), Color(0.01, 0.005, 0.045, 0.45), Color(0.01, 0.005, 0.045, 0.0)])
+	shade_gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	var shade_tex = GradientTexture2D.new()
+	shade_tex.gradient = shade_gradient
+	shade_tex.fill = GradientTexture2D.FILL_RADIAL
+	shade_tex.fill_from = Vector2(0.5, 0.5)
+	shade_tex.fill_to = Vector2(1.0, 0.5)
+	shade_tex.width = 256
+	shade_tex.height = 256
+	menu_shade.texture = shade_tex
+	menu_shade.position = Vector2(-300.0, 360.0)
+	menu_shade.size = Vector2(1100.0, 760.0)
+	menu_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	menu_shade.stretch_mode = TextureRect.STRETCH_SCALE
+	menu_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(menu_shade)
 
-	# Кнопки остаются в готическом металлическом стиле, но тяжёлая подложка убрана:
-	# логотип Millennium Rebirth снова полностью открыт и читается на фоне.
-	var logo_rune_line := ColorRect.new()
-	logo_rune_line.name = "TitleLogoRuneDivider"
-	logo_rune_line.position = Vector2(_game.VW * 0.5 - 190.0, 566.0)
-	logo_rune_line.size = Vector2(380.0, 2.0)
-	logo_rune_line.color = Color("b79bda", 0.42)
-	logo_rune_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(logo_rune_line)
-	var logo_rune_gem := Polygon2D.new()
-	logo_rune_gem.name = "TitleLogoRuneGem"
-	logo_rune_gem.polygon = PackedVector2Array([Vector2(0,-5),Vector2(5,0),Vector2(0,5),Vector2(-5,0)])
-	logo_rune_gem.position = Vector2(_game.VW * 0.5, 567.0)
-	logo_rune_gem.color = Color("d7c3ef")
-	root.add_child(logo_rune_gem)
-	var button_w = 450.0
-	var button_x = _game.VW * 0.5 - button_w * 0.5
-	var button_h = 80.0
-	var button_gap = 12.0
-	var button_y = 590.0
+	# Название игры живёт в левом верхнем углу: свечение, плавное появление и лёгкое «дыхание»
+	# (оно управляется из _process, чтобы не плодить бесконечные Tween).
+	_game._add_title_logo_corner(root)
+
+	# Меню — надписи без рамок у левого края под названием игры; выбранный пункт подсвечивается, сдвигается
+	# вправо, получает рунический маркер и звук. Нажатие даёт вспышку и отдельный звук выбора.
+	var menu_w = 560.0
+	var menu_x = 76.0
+	var item_h = 76.0
+	var menu_y = 490.0
+	var entries: Array = []
 	if FileAccess.file_exists(_game.RUN_PATH):
-		var continue_btn = Button.new()
-		continue_btn.text = "ПРОДОЛЖИТЬ ПУТЬ"
-		continue_btn.position = Vector2(button_x, button_y)
-		continue_btn.size = Vector2(button_w, button_h)
-		continue_btn.add_theme_font_size_override("font_size", 17)
-		_game.style_button(continue_btn, Color("c49a5d"), true, false, false)
-		continue_btn.pressed.connect(_game._leave_title_and_start.bind(false))
-		root.add_child(continue_btn)
-		_game._reveal_title_button(continue_btn, 0.10)
-		button_y += button_h + button_gap
-
-	var new_btn = Button.new()
-	new_btn.text = "НОВАЯ ИГРА"
-	new_btn.position = Vector2(button_x, button_y)
-	new_btn.size = Vector2(button_w, button_h)
-	new_btn.add_theme_font_size_override("font_size", 17)
-	_game.style_button(new_btn, Color("c49a5d"), true, false, false)
-	new_btn.pressed.connect(_game._leave_title_and_start.bind(true))
-	root.add_child(new_btn)
-	_game._reveal_title_button(new_btn, 0.18)
-	button_y += button_h + button_gap
-
-	var achievements_btn = Button.new()
-	achievements_btn.text = "ЛЕТОПИСЬ ДОСТИЖЕНИЙ"
-	achievements_btn.position = Vector2(button_x, button_y)
-	achievements_btn.size = Vector2(button_w, button_h)
-	achievements_btn.add_theme_font_size_override("font_size", 16)
-	_game.style_button(achievements_btn, Color("8275a3"), true, false, false)
-	achievements_btn.pressed.connect(_game.show_achievements)
-	root.add_child(achievements_btn)
-	_game._reveal_title_button(achievements_btn, 0.26)
-	button_y += button_h + button_gap
-	var title_divider = ColorRect.new()
-	title_divider.name = "TitleMenuSectionDivider"
-	title_divider.position = Vector2(button_x + 60.0, button_y + 4.0)
-	title_divider.size = Vector2(button_w - 120.0, 2.0)
-	title_divider.color = Color("b89be0", 0.32)
-	title_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(title_divider)
-	button_y += 16.0
-
-	var settings_btn = Button.new()
-	settings_btn.text = "НАСТРОЙКИ"
-	settings_btn.position = Vector2(button_x, button_y)
-	settings_btn.size = Vector2(button_w, button_h)
-	settings_btn.add_theme_font_size_override("font_size", 16)
-	_game.style_button(settings_btn, Color("8275a3"), true, false, false)
-	settings_btn.pressed.connect(_game.toggle_settings)
-	root.add_child(settings_btn)
-	_game._reveal_title_button(settings_btn, 0.34)
-	button_y += button_h + button_gap
-
-	var exit_btn = Button.new()
-	exit_btn.text = "ВЫХОД"
-	exit_btn.position = Vector2(button_x, button_y)
-	exit_btn.size = Vector2(button_w, button_h)
-	exit_btn.add_theme_font_size_override("font_size", 16)
-	_game.style_button(exit_btn, Color("655a78"), true, false, false)
-	exit_btn.pressed.connect(func() -> void: _game.get_tree().quit())
-	root.add_child(exit_btn)
-	_game._reveal_title_button(exit_btn, 0.42)
+		entries.append({"text": "ПРОДОЛЖИТЬ ПУТЬ", "color": Color("f0cf8e"), "action": _game._leave_title_and_start.bind(false)})
+	entries.append({"text": "НОВАЯ ИГРА", "color": Color("f0cf8e"), "action": _game._leave_title_and_start.bind(true)})
+	entries.append({"text": "ЛЕТОПИСЬ ДОСТИЖЕНИЙ", "color": Color("d9c8f0"), "action": _game.show_achievements})
+	entries.append({"text": "НАСТРОЙКИ", "color": Color("d9c8f0"), "action": _game.toggle_settings})
+	entries.append({"text": "ВЫХОД", "color": Color("b3a6c6"), "action": func() -> void: _game.get_tree().quit()})
+	var menu_line = ColorRect.new()
+	menu_line.name = "TitleMenuAccentLine"
+	menu_line.position = Vector2(menu_x - 34.0, menu_y + 6.0)
+	menu_line.size = Vector2(2.0, item_h * entries.size() - 12.0)
+	menu_line.color = Color("b79bda", 0.30)
+	menu_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(menu_line)
+	var index = 0
+	for entry in entries:
+		var item = _game._make_title_menu_item(str(entry["text"]), entry["color"], Vector2(menu_x, menu_y + item_h * index), Vector2(menu_w, item_h - 8.0))
+		item.pressed.connect(entry["action"])
+		root.add_child(item)
+		_game._reveal_title_button(item, 0.10 + 0.08 * index)
+		index += 1
 
 func _leave_title_and_start(new_run: bool) -> void:
 	if _game.title_screen_layer and is_instance_valid(_game.title_screen_layer):
@@ -322,12 +289,14 @@ func _process(delta: float) -> void:
 	_game._update_enemy_hover_state()
 	# Мягкое дыхание логотипа работает только на титульном экране и не создаёт циклических Tween.
 	if _game.title_screen_layer != null and is_instance_valid(_game.title_screen_layer):
-		var soft_glow = _game.title_screen_layer.get_node_or_null("TitleLogoSoftGlow") as CanvasItem
-		var core_glow = _game.title_screen_layer.get_node_or_null("TitleLogoCoreGlow") as CanvasItem
-		if soft_glow != null:
-			soft_glow.modulate.a = 0.43 + 0.13 * sin(_game.t * 1.25)
-		if core_glow != null:
-			core_glow.modulate.a = 0.21 + 0.075 * sin(_game.t * 1.55 + 0.8)
+		var logo_glow = _game.title_screen_layer.get_node_or_null("TitleLogoCornerGlow") as CanvasItem
+		var logo_mark = _game.title_screen_layer.get_node_or_null("TitleLogoCornerMark") as CanvasItem
+		if logo_glow != null:
+			logo_glow.modulate.a = 0.52 + 0.22 * sin(_game.t * 1.25)
+		if logo_mark != null and bool(logo_mark.get_meta("revealed", false)):
+			logo_mark.position.y = float(logo_mark.get_meta("base_y", 0.0)) + 3.0 * sin(_game.t * 0.9)
+			var shimmer = 0.5 + 0.5 * sin(_game.t * 1.6)
+			logo_mark.modulate = Color(1.0 + 0.10 * shimmer, 1.0 + 0.05 * shimmer, 1.0 + 0.14 * shimmer, 1.0)
 	# На карте Руни слегка покачивается в idle; при движении управление передаётся tween пути.
 	if _game._map_runi_sprite != null and is_instance_valid(_game._map_runi_sprite) and not _game._traveling:
 		_game._map_runi_sprite.position.y = _game._map_runi_idle_base_y + sin(_game.t * 2.15) * 2.2
@@ -505,6 +474,7 @@ func _finish_encounter_to_map(overlay: Control = null) -> void:
 	if _game._encounter_return_pending:
 		return
 	_game._encounter_return_pending = true
+	_game._stop_campfire_ambience()
 	if overlay != null and is_instance_valid(overlay):
 		overlay.hide()
 		overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
