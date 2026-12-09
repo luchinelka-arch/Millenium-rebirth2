@@ -237,7 +237,7 @@ def validate_archive(archive_path: str, catalog_path: str) -> tuple[int, int]:
     expected_paths = {f"{ACHIEVEMENT_PREFIX}{slug}.png" for slug in slugs}
     expected_paths.update(f"inventory_v60/empty_{slot}.png" for slot in SLOT_NAMES)
     expected_paths.update({
-        "inventory_v60/inventory_background.jpg",
+        "inventory_v60/inventory_background.png",
         "inventory_v60/runi_inventory.png",
     })
     expected_paths.update(f"decor_v60/{name}" for name in DECOR_NAMES)
@@ -285,7 +285,7 @@ def validate_archive(archive_path: str, catalog_path: str) -> tuple[int, int]:
                 raise ValidationError(f"{path}: transparency channel is required")
 
         for slug in sorted(slugs):
-            check_png(f"{ACHIEVEMENT_PREFIX}{slug}.png", (48, 48), True)
+            check_png(f"{ACHIEVEMENT_PREFIX}{slug}.png", (128, 128), True)
 
         for slot in SLOT_NAMES:
             check_png(f"inventory_v60/empty_{slot}.png", (64, 64), True)
@@ -295,9 +295,9 @@ def validate_archive(archive_path: str, catalog_path: str) -> tuple[int, int]:
             archive.read("inventory_v60/inventory_background.jpg"),
             "inventory_v60/inventory_background.jpg",
         )
-        if background != ImageInfo(1920, 1080, False, "JPEG"):
+        if background != ImageInfo(1920, 1080, False, "PNG"):
             raise ValidationError(
-                "inventory_v60/inventory_background.jpg: expected opaque JPEG 1920x1080"
+                "inventory_v60/inventory_background.jpg: expected opaque PNG 1920x1080"
             )
 
         for name in DECOR_NAMES:
