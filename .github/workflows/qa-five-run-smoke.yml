@@ -5,6 +5,7 @@ on:
     branches:
       - architecture/v55.3-modular
       - fix/escape-race-cancel-softlock
+      - fix/ui-revisions-from-screenshots
     paths:
       - "game/**"
       - ".github/workflows/qa-five-run-smoke.yml"
@@ -88,3 +89,53 @@ jobs:
             echo "Extended Escape navigation test encountered a Godot script/type error."
             exit 1
           fi
+      - name: Capture UI review screenshots at Full HD and QHD
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          mkdir -p "$RUNNER_TEMP/ui-screenshots"
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          for resolution in "1920 1080" "2560 1440"; do
+            read -r width height <<< "$resolution"
+            size="${width}x${height}"
+            export UI_SCREENSHOT_DIR="$RUNNER_TEMP/ui-screenshots/$size"
+            export UI_SCREENSHOT_WIDTH="$width"
+            export UI_SCREENSHOT_HEIGHT="$height"
+            mkdir -p "$UI_SCREENSHOT_DIR"
+            xvfb-run -a -s "-screen 0 ${size}x24" "$GODOT" --path game --rendering-method gl_compatibility --resolution "$size" --script res://tools/tests/ui_visual_snapshot.gd 2>&1 | tee "$RUNNER_TEMP/ui-screenshots-$size.log"
+            grep -F "UI_SNAPSHOT_SUMMARY captured=15 failed=0" "$RUNNER_TEMP/ui-screenshots-$size.log"
+            if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/ui-screenshots-$size.log"; then
+              echo "UI screenshot smoke test encountered a Godot script/type error at $size."
+              exit 1
+            fi
+            test -s "$UI_SCREENSHOT_DIR/01_title.png"
+            test -s "$UI_SCREENSHOT_DIR/13_battle_hud.png"
+          done
+
+      - name: Upload UI review screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Millenium-Rebirth-UI-Screenshots
+          path: ${{ runner.temp }}/ui-screenshots/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Verify the tested game folder
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f game/project.godot
+          test -f game/node_2d.gd
+          test -d game/assets
+          echo "Godot project files verified for artifact packaging."
+      - name: Upload tested game folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: Millenium-Rebirth-V55_3-UI-fixes
+          path: game/
+          if-no-files-found: error
+          retention-days: 30

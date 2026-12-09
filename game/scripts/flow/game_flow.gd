@@ -37,18 +37,31 @@ func show_title_screen() -> void:
 
 	# Кнопки остаются в готическом металлическом стиле, но тяжёлая подложка убрана:
 	# логотип Millennium Rebirth снова полностью открыт и читается на фоне.
+	var logo_rune_line := ColorRect.new()
+	logo_rune_line.name = "TitleLogoRuneDivider"
+	logo_rune_line.position = Vector2(_game.VW * 0.5 - 190.0, 566.0)
+	logo_rune_line.size = Vector2(380.0, 2.0)
+	logo_rune_line.color = Color("b79bda", 0.42)
+	logo_rune_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(logo_rune_line)
+	var logo_rune_gem := Polygon2D.new()
+	logo_rune_gem.name = "TitleLogoRuneGem"
+	logo_rune_gem.polygon = PackedVector2Array([Vector2(0,-5),Vector2(5,0),Vector2(0,5),Vector2(-5,0)])
+	logo_rune_gem.position = Vector2(_game.VW * 0.5, 567.0)
+	logo_rune_gem.color = Color("d7c3ef")
+	root.add_child(logo_rune_gem)
 	var button_w = 450.0
 	var button_x = _game.VW * 0.5 - button_w * 0.5
-	var button_h = 54.0
-	var button_gap = 9.0
-	var button_y = 650.0
+	var button_h = 80.0
+	var button_gap = 12.0
+	var button_y = 590.0
 	if FileAccess.file_exists(_game.RUN_PATH):
 		var continue_btn = Button.new()
 		continue_btn.text = "ПРОДОЛЖИТЬ ПУТЬ"
 		continue_btn.position = Vector2(button_x, button_y)
 		continue_btn.size = Vector2(button_w, button_h)
-		continue_btn.add_theme_font_size_override("font_size", 18)
-		_game.style_button(continue_btn, Color("9b83c5"), true, false, false)
+		continue_btn.add_theme_font_size_override("font_size", 17)
+		_game.style_button(continue_btn, Color("c49a5d"), true, false, false)
 		continue_btn.pressed.connect(_game._leave_title_and_start.bind(false))
 		root.add_child(continue_btn)
 		_game._reveal_title_button(continue_btn, 0.10)
@@ -58,8 +71,8 @@ func show_title_screen() -> void:
 	new_btn.text = "НОВАЯ ИГРА"
 	new_btn.position = Vector2(button_x, button_y)
 	new_btn.size = Vector2(button_w, button_h)
-	new_btn.add_theme_font_size_override("font_size", 18)
-	_game.style_button(new_btn, Color("9b83c5"), true, false, false)
+	new_btn.add_theme_font_size_override("font_size", 17)
+	_game.style_button(new_btn, Color("c49a5d"), true, false, false)
 	new_btn.pressed.connect(_game._leave_title_and_start.bind(true))
 	root.add_child(new_btn)
 	_game._reveal_title_button(new_btn, 0.18)
@@ -68,31 +81,39 @@ func show_title_screen() -> void:
 	var achievements_btn = Button.new()
 	achievements_btn.text = "ЛЕТОПИСЬ ДОСТИЖЕНИЙ"
 	achievements_btn.position = Vector2(button_x, button_y)
-	achievements_btn.size = Vector2(button_w, 50)
-	achievements_btn.add_theme_font_size_override("font_size", 15)
-	_game.style_button(achievements_btn, Color("9b83c5"), true, false, false)
+	achievements_btn.size = Vector2(button_w, button_h)
+	achievements_btn.add_theme_font_size_override("font_size", 16)
+	_game.style_button(achievements_btn, Color("8275a3"), true, false, false)
 	achievements_btn.pressed.connect(_game.show_achievements)
 	root.add_child(achievements_btn)
 	_game._reveal_title_button(achievements_btn, 0.26)
-	button_y += 50.0 + button_gap
+	button_y += button_h + button_gap
+	var title_divider = ColorRect.new()
+	title_divider.name = "TitleMenuSectionDivider"
+	title_divider.position = Vector2(button_x + 60.0, button_y + 4.0)
+	title_divider.size = Vector2(button_w - 120.0, 2.0)
+	title_divider.color = Color("b89be0", 0.32)
+	title_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(title_divider)
+	button_y += 16.0
 
 	var settings_btn = Button.new()
 	settings_btn.text = "НАСТРОЙКИ"
 	settings_btn.position = Vector2(button_x, button_y)
-	settings_btn.size = Vector2(button_w, 50)
-	settings_btn.add_theme_font_size_override("font_size", 15)
-	_game.style_button(settings_btn, Color("9b83c5"), true, false, false)
+	settings_btn.size = Vector2(button_w, button_h)
+	settings_btn.add_theme_font_size_override("font_size", 16)
+	_game.style_button(settings_btn, Color("8275a3"), true, false, false)
 	settings_btn.pressed.connect(_game.toggle_settings)
 	root.add_child(settings_btn)
 	_game._reveal_title_button(settings_btn, 0.34)
-	button_y += 50.0 + button_gap
+	button_y += button_h + button_gap
 
 	var exit_btn = Button.new()
 	exit_btn.text = "ВЫХОД"
 	exit_btn.position = Vector2(button_x, button_y)
-	exit_btn.size = Vector2(button_w, 46)
-	exit_btn.add_theme_font_size_override("font_size", 14)
-	_game.style_button(exit_btn, Color("9b83c5"), true, false, false)
+	exit_btn.size = Vector2(button_w, button_h)
+	exit_btn.add_theme_font_size_override("font_size", 16)
+	_game.style_button(exit_btn, Color("655a78"), true, false, false)
 	exit_btn.pressed.connect(func() -> void: _game.get_tree().quit())
 	root.add_child(exit_btn)
 	_game._reveal_title_button(exit_btn, 0.42)

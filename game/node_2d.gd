@@ -961,11 +961,25 @@ func _card_inventory_total() -> int:
 func _ensure_race_starter_deck_integrity() -> bool:
 	return _architecture_modules["race"]._ensure_race_starter_deck_integrity()
 
+func _decorate_race_dropdown_checkmark(option: OptionButton) -> void:
+	if option == null or not is_instance_valid(option):
+		return
+	var popup := option.get_popup()
+	if popup == null:
+		return
+	var check_icon: Texture2D = make_game_icon_art("checkmark", "achievement", Color("9ce5b5"), "achievement_checkmark")
+	for item_index in range(option.item_count):
+		popup.set_item_as_checkable(item_index, false)
+		popup.set_item_as_radio_checkable(item_index, false)
+		popup.set_item_icon(item_index, check_icon if item_index == option.selected else null)
+
 func _update_help_race_detail(option: OptionButton, detail: Label) -> void:
 	_architecture_modules["race"]._update_help_race_detail(option, detail)
+	_decorate_race_dropdown_checkmark(option)
 
 func _filter_help_races(query: String, option: OptionButton, detail: Label) -> void:
 	_architecture_modules["race"]._filter_help_races(query, option, detail)
+	_decorate_race_dropdown_checkmark(option)
 
 func _pick_race(rname: String, overlay: Control) -> void:
 	_architecture_modules["race"]._pick_race(rname, overlay)
@@ -1073,10 +1087,179 @@ func show_bestiary_panel() -> void:
 	_architecture_modules["quests"].show_bestiary_panel()
 
 func _achievement_emblem_texture(achievement_id: String) -> Texture2D:
-	return _architecture_modules["quests"]._achievement_emblem_texture(achievement_id)
+	return _architecture_modules["art"].make_achievement_emblem_texture(achievement_id)
+
+func _make_achievement_emblem_texture(achievement_id: String) -> Texture2D:
+	return _architecture_modules["art"].make_achievement_emblem_texture(achievement_id)
+
+func _achievement_progress_info(achievement_id: String) -> Dictionary:
+	var current := 0
+	var target := 0
+	var meta_data: Dictionary = meta
+	var counters: Dictionary = quest_counters
+	if achievement_id == "first_blood":
+		current = int(counters.get("kills", 0)); target = 1
+	elif achievement_id == "boss_slayer":
+		current = int(meta_data.get("boss_kills", 0)); target = 1
+	elif achievement_id == "boss_2":
+		current = int(meta_data.get("boss_kills", 0)); target = 2
+	elif achievement_id == "boss_x3":
+		current = int(meta_data.get("boss_kills", 0)); target = 3
+	elif achievement_id == "boss_4":
+		current = int(meta_data.get("boss_kills", 0)); target = 4
+	elif achievement_id == "boss_8":
+		current = int(meta_data.get("boss_kills", 0)); target = 8
+	elif achievement_id == "rich":
+		current = maxi(int(counters.get("gold", 0)), int(gold)); target = 300
+	elif achievement_id == "survivor":
+		current = int(meta_data.get("best_floor", 0)); target = 10
+	elif achievement_id == "floor_15":
+		current = int(meta_data.get("best_floor", 0)); target = 15
+	elif achievement_id == "floor_20":
+		current = int(meta_data.get("best_floor", 0)); target = 20
+	elif achievement_id == "floor_50":
+		current = int(meta_data.get("best_floor", 0)); target = 50
+	elif achievement_id == "floor_100":
+		current = int(meta_data.get("best_floor", 0)); target = 100
+	elif achievement_id == "relic_5":
+		current = meta_data.get("relics_seen", []).size(); target = 5
+	elif achievement_id == "relic_10":
+		current = meta_data.get("relics_seen", []).size(); target = 10
+	elif achievement_id == "relic_20":
+		current = meta_data.get("relics_seen", []).size(); target = 51
+	elif achievement_id == "friend" or achievement_id == "companion_1":
+		current = meta_data.get("companions_seen", []).size(); target = 1
+	elif achievement_id == "companion_3":
+		current = meta_data.get("companions_seen", []).size(); target = 3
+	elif achievement_id == "companion_5":
+		current = meta_data.get("companions_seen", []).size(); target = 5
+	elif achievement_id == "quest_done":
+		current = meta_data.get("quests_done", []).size(); target = 1
+	elif achievement_id == "quest_3":
+		current = meta_data.get("quests_done", []).size(); target = 3
+	elif achievement_id == "quest_all":
+		current = meta_data.get("quests_done", []).size(); target = maxi(1, NPC_QUESTS.size())
+	elif achievement_id == "cards_50":
+		current = meta_data.get("cards_seen", []).size(); target = 50
+	elif achievement_id == "cards_100":
+		current = meta_data.get("cards_seen", []).size(); target = 100
+	elif achievement_id == "cards_200":
+		current = meta_data.get("cards_seen", []).size(); target = 200
+	elif achievement_id == "equip_10":
+		current = meta_data.get("equip_seen", []).size(); target = 10
+	elif achievement_id == "equip_30":
+		current = meta_data.get("equip_seen", []).size(); target = 30
+	elif achievement_id == "equip_54":
+		current = meta_data.get("equip_seen", []).size(); target = 61
+	elif achievement_id == "talent_1":
+		current = meta_data.get("talents", []).size(); target = 1
+	elif achievement_id == "talent_all":
+		current = meta_data.get("talents", []).size()
+		for tree_key in RACE_TREES.keys():
+			var talent_tree: Dictionary = RACE_TREES[tree_key]
+			for branch_value in talent_tree.get("branches", []):
+				var talent_branch: Dictionary = branch_value
+				target += talent_branch.get("tiers", []).size()
+	elif achievement_id == "legendary_1" or achievement_id == "legendary_5":
+		var cards_seen: Array = meta_data.get("cards_seen", [])
+		for seen_card in cards_seen:
+			var seen_definition: Dictionary = card_info(str(seen_card))
+			if str(seen_definition.get("rarity", "")).to_lower() == "legendary":
+				current += 1
+		if achievement_id == "legendary_1":
+			target = 1
+		else:
+			target = 5
+	elif achievement_id == "one_turn":
+		current = 1 if has_achievement("one_turn") else 0
+		target = 1
+	elif achievement_id == "no_damage":
+		current = int(counters.get("no_dmg_floors", 0)); target = 1
+	elif achievement_id == "upgrader":
+		current = int(counters.get("upgrades", 0)); target = 1
+	elif achievement_id == "story_start":
+		current = int(meta_data.get("runs", 0)); target = 1
+	elif achievement_id == "clean":
+		current = int(counters.get("clean_run", 0)); target = 1
+	elif achievement_id == "collector":
+		current = equipment.size(); target = 5
+	elif achievement_id == "cursed":
+		for card_value in deck:
+			if bool(card_info(str(card_value)).get("curse", false)):
+				current = 1
+				break
+		target = 1
+	else:
+		return {"show": false, "current": 0, "target": 0}
+	if has_achievement(achievement_id) and target > 0:
+		current = maxi(current, target)
+	return {"show": target > 0, "current": maxi(0, current), "target": maxi(1, target)}
+
+func _decorate_achievement_progress() -> void:
+	if settings_panel == null or not is_instance_valid(settings_panel):
+		return
+	var grid_node := settings_panel.find_child("AchievementsGrid", true, false)
+	if grid_node == null:
+		return
+	var achievement_ids: Array = ACHIEVEMENTS.keys()
+	var row_count := mini(achievement_ids.size(), grid_node.get_child_count())
+	for row_index in range(row_count):
+		var row := grid_node.get_child(row_index) as Control
+		if row == null or row.has_meta("achievement_progress_decorated"):
+			continue
+		var achievement_id := str(achievement_ids[row_index])
+		var progress_data: Dictionary = _achievement_progress_info(achievement_id)
+		if not bool(progress_data.get("show", false)):
+			continue
+		row.set_meta("achievement_progress_decorated", true)
+		var status_label: Label = null
+		for child in row.get_children():
+			if child is Label:
+				var candidate := child as Label
+				if candidate.text.begins_with("✓ ПОЛУЧЕНО") or candidate.text == "ЕЩЁ НЕ ПОЛУЧЕНО":
+					status_label = candidate
+					break
+		if status_label != null:
+			status_label.size.x = row.custom_minimum_size.x - 174.0
+			status_label.add_theme_font_size_override("font_size", 14)
+		var current_value := int(progress_data.get("current", 0))
+		var target_value := maxi(1, int(progress_data.get("target", 1)))
+		var value_label := Label.new()
+		value_label.name = "AchievementProgressValue"
+		value_label.text = "%d / %d" % [current_value, target_value]
+		value_label.position = Vector2(row.custom_minimum_size.x - 88.0, 98.0)
+		value_label.size = Vector2(76.0, 20.0)
+		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		value_label.add_theme_font_size_override("font_size", 11)
+		value_label.add_theme_color_override("font_color", Color("e6cc91") if has_achievement(achievement_id) else Color("c8b7df"))
+		row.add_child(value_label)
+		var progress_track := ColorRect.new()
+		progress_track.name = "AchievementProgressTrack"
+		progress_track.position = Vector2(84.0, 126.0)
+		progress_track.size = Vector2(row.custom_minimum_size.x - 100.0, 6.0)
+		progress_track.color = Color("30283d")
+		progress_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(progress_track)
+		var progress_fill := ColorRect.new()
+		progress_fill.name = "AchievementProgressFill"
+		progress_fill.position = Vector2.ZERO
+		progress_fill.size = Vector2(progress_track.size.x * clampf(float(current_value) / float(target_value), 0.0, 1.0), 6.0)
+		progress_fill.color = Color("cfb075") if has_achievement(achievement_id) else Color("b18be5")
+		progress_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		progress_track.add_child(progress_fill)
+	var existing_clearance := grid_node.get_node_or_null("AchievementScrollBottomClearance")
+	if existing_clearance == null:
+		var bottom_clearance := Control.new()
+		bottom_clearance.name = "AchievementScrollBottomClearance"
+		bottom_clearance.custom_minimum_size = Vector2(12.0, 64.0)
+		grid_node.add_child(bottom_clearance)
+
+func _runi_class_tint(race_name: String = "") -> Color:
+	return _architecture_modules["ui"]._runi_class_tint(race_name)
 
 func show_achievements() -> void:
 	_architecture_modules["quests"].show_achievements()
+	_decorate_achievement_progress()
 
 func _ensure_global_settings_button() -> void:
 	_architecture_modules["settings"]._ensure_global_settings_button()
@@ -1354,14 +1537,16 @@ func _animate_card_flight_ghost(ghost: Control, target_index: int, card_info_dat
 	trail.emitting = true
 	ghost.add_child(trail)
 	var flight := create_tween()
-	# Rise slightly out of the hand, enlarge, then travel along a shallow arc.
-	# Total duration is about 0.48 s; input is not held while the ghost animates.
-	flight.tween_property(ghost, "global_position", start_pos + Vector2(0.0, -16.0), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	flight.parallel().tween_property(ghost, "scale", base_scale * 1.18, 0.06).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	flight.tween_property(ghost, "global_position", arc_mid, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	flight.tween_property(ghost, "global_position", target_pos, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	flight.parallel().tween_property(ghost, "scale", base_scale * 0.56, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	flight.tween_property(ghost, "modulate:a", 0.0, 0.11)
+	# 500 ms: lift 120 ms, true quadratic Bezier travel 230 ms, hit pulse 80 ms, fade 70 ms.
+	var flight_start := start_pos + Vector2(0.0, -18.0)
+	flight.tween_property(ghost, "global_position", flight_start, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	flight.parallel().tween_property(ghost, "scale", base_scale * 1.15, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	flight.tween_method(Callable(self, "_update_card_flight_bezier").bind(ghost, flight_start, arc_mid, target_pos), 0.0, 1.0, 0.23).set_trans(Tween.TRANS_LINEAR)
+	flight.parallel().tween_property(ghost, "scale", base_scale * 1.15, 0.23)
+	flight.tween_property(ghost, "scale", base_scale * 1.22, 0.08).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	flight.parallel().tween_property(ghost, "modulate:a", 1.0, 0.08)
+	flight.tween_property(ghost, "scale", base_scale * 1.10, 0.07).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	flight.parallel().tween_property(ghost, "modulate:a", 0.0, 0.07)
 	flight.finished.connect(func() -> void:
 		_spawn_card_impact_ring(target_pos, trail_color)
 		if is_instance_valid(ghost): ghost.queue_free())
@@ -1462,6 +1647,13 @@ func _handle_card_drop(index: int, drop_position: Vector2) -> void:
 	# Drop outside a target is cancelled; the card remains in the hand.
 	if hand_box != null and is_instance_valid(hand_box):
 		call_deferred("refresh_hand")
+
+func _update_card_flight_bezier(progress: float, ghost: Control, start_point: Vector2, control_point: Vector2, end_point: Vector2) -> void:
+	if ghost == null or not is_instance_valid(ghost):
+		return
+	var t := clampf(progress, 0.0, 1.0)
+	var inverse_t := 1.0 - t
+	ghost.global_position = inverse_t * inverse_t * start_point + 2.0 * inverse_t * t * control_point + t * t * end_point
 
 func _make_card_flight_ghost(index: int) -> Control:
 	if hand_strip == null or not is_instance_valid(hand_strip):
@@ -1594,6 +1786,7 @@ func show_companions_panel() -> void:
 	dim.color = Color(0.015, 0.01, 0.03, 0.84)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(dim)
+	_add_scene_backdrop(dim, EVENT_RUINS_ART, 0.72)
 	settings_panel = dim
 	dim.set_meta("escape_closable", true)
 	var panel := Panel.new()
@@ -1665,7 +1858,7 @@ func show_companions_panel() -> void:
 		card.add_child(portrait_wash)
 		var portrait := TextureRect.new()
 		portrait.position = Vector2(12.0, 12.0)
-		portrait.size = Vector2(card.custom_minimum_size.x - 24.0, 150.0)
+		portrait.size = Vector2(card.custom_minimum_size.x - 24.0, 176.0)
 		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1675,7 +1868,7 @@ func show_companions_panel() -> void:
 		card.add_child(portrait)
 		var name_lbl := Label.new()
 		name_lbl.text = npc
-		name_lbl.position = Vector2(10.0, 166.0)
+		name_lbl.position = Vector2(10.0, 190.0)
 		name_lbl.size = Vector2(card.custom_minimum_size.x - 20.0, 28.0)
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_lbl.add_theme_font_size_override("font_size", 17)
@@ -1683,7 +1876,7 @@ func show_companions_panel() -> void:
 		card.add_child(name_lbl)
 		var role_lbl := Label.new()
 		role_lbl.text = str(def.get("title", "Спутник"))
-		role_lbl.position = Vector2(10.0, 198.0)
+		role_lbl.position = Vector2(10.0, 222.0)
 		role_lbl.size = Vector2(card.custom_minimum_size.x - 20.0, 34.0)
 		role_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		role_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1692,7 +1885,7 @@ func show_companions_panel() -> void:
 		card.add_child(role_lbl)
 		var ability := Label.new()
 		ability.text = str(def.get("desc", "Помогает в пути"))
-		ability.position = Vector2(12.0, 238.0)
+		ability.position = Vector2(12.0, 262.0)
 		ability.size = Vector2(card.custom_minimum_size.x - 24.0, 68.0)
 		ability.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ability.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

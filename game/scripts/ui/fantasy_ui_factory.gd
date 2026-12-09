@@ -90,7 +90,9 @@ func build_ui() -> void:
 	player_aura.add_to_group("battle_scene_backdrop")
 	player_aura.position = Vector2(0.24 * _game.VW, ground - (126.0 if _game.runi_hero_texture != null else 102.0))
 	player_aura.scale = Vector2(0.72, 1.18)
-	player_aura.color = Color("342354", 0.18)
+	var player_class_tint: Color = _runi_class_tint(_game.player_race)
+	player_aura.color = Color(player_class_tint.r, player_class_tint.g, player_class_tint.b, 0.20)
+	player_aura.add_to_group("runi_class_aura")
 	_game.add_child(player_aura)
 	_game.add_child(_game.player_visual)
 	_game.refresh_hero_look()
@@ -144,12 +146,12 @@ func build_ui() -> void:
 	hero_hp_icon.name = "HeroHealthHeartIcon"
 	hero_hp_icon.texture = _game.HUD_HEART_ART
 	hero_hp_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	hero_hp_icon.stretch_mode = TextureRect.STRETCH_SCALE
+	hero_hp_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	hero_hp_icon.custom_minimum_size = Vector2.ZERO
 	hero_hp_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	hero_hp_icon.modulate = Color(1.30, 1.18, 1.18, 1.0)
-	hero_hp_icon.position = Vector2(36.0, 45.0)
-	hero_hp_icon.size = Vector2(60.0, 60.0)
+	hero_hp_icon.modulate = Color(1.18, 1.12, 1.22, 1.0)
+	hero_hp_icon.position = Vector2(52.0, 60.0)
+	hero_hp_icon.size = Vector2(28.0, 28.0)
 	hero_hp_icon.z_index = 80
 	hero_hp_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_hp_icon.tooltip_text = "Здоровье Руни"
@@ -183,8 +185,8 @@ func build_ui() -> void:
 	_game.player_hp_trail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hp_track.add_child(_game.player_hp_trail)
 	var hero_hp_gradient = Gradient.new()
-	hero_hp_gradient.set_color(0, Color("f6a04b"))
-	hero_hp_gradient.set_color(1, Color("b92f49"))
+	hero_hp_gradient.set_color(0, Color("5c498f"))
+	hero_hp_gradient.set_color(1, Color("aa83df"))
 	var hero_hp_gradient_texture = GradientTexture2D.new()
 	hero_hp_gradient_texture.gradient = hero_hp_gradient
 	hero_hp_gradient_texture.width = 256
@@ -213,8 +215,8 @@ func build_ui() -> void:
 		var tick_mark = ColorRect.new()
 		tick_mark.name = "RuniHealthEightPointTick_%d" % hp_tick
 		tick_mark.position = Vector2(300.0 * float(hp_tick) / maxf(1.0, float(_game.player_max_hp)) - 1.0, 0.0)
-		tick_mark.size = Vector2(2.0, 20.0)
-		tick_mark.color = Color("241724", 0.92)
+		tick_mark.size = Vector2(1.0, 20.0)
+		tick_mark.color = Color("241724", 0.72)
 		tick_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hp_track.add_child(tick_mark)
 	_game.player_block_bar = ColorRect.new()
@@ -229,13 +231,73 @@ func build_ui() -> void:
 	_game.armor_label = null
 	_game.player_status_strip = HBoxContainer.new()
 	_game.player_status_strip.name = "RuniStatusEffectsV512"
-	_game.player_status_strip.position = Vector2(110.0, 103.0)
+	_game.armor_label = Label.new()
+	_game.armor_label.name = "RuniBlockValueV55"
+	_game.armor_label.text = str(maxi(0, _game.player_block + _game.stone_armor + _game.armor_per_turn()))
+	_game.armor_label.position = Vector2(132.0, 88.0)
+	_game.armor_label.size = Vector2(64.0, 18.0)
+	_game.armor_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_game.armor_label.add_theme_font_size_override("font_size", 12)
+	_game.armor_label.add_theme_color_override("font_color", Color("9ed5ff"))
+	_game.armor_label.add_theme_color_override("font_outline_color", Color("090711", 0.96))
+	_game.armor_label.add_theme_constant_override("outline_size", 2)
+	_game.armor_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_game.armor_label.tooltip_text = "Блок и постоянная броня"
+	var shield_icon = TextureRect.new()
+	shield_icon.name = "RuniBlockShieldIconV55"
+	shield_icon.texture = _game.make_game_icon_art("Щит", "relic", Color("83caff"), "shield")
+	shield_icon.position = Vector2(110.0, 87.0)
+	shield_icon.size = Vector2(18.0, 18.0)
+	shield_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shield_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	shield_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	shield_icon.tooltip_text = "Текущий блок и постоянная броня"
+	shield_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_game.player_stats_panel.add_child(shield_icon)
+	_game.player_stats_panel.add_child(_game.armor_label)
+	_game.player_status_strip.position = Vector2(110.0, 112.0)
 	_game.player_status_strip.size = Vector2(300.0, 30.0)
 	_game.player_status_strip.add_theme_constant_override("separation", 6)
 	_game.player_status_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_game.player_stats_panel.add_child(_game.player_status_strip)
 	# Draw the supplied heart sprite last so the gothic frame and HP fill cannot cover it.
 	_game.player_stats_panel.add_child(hero_hp_icon)
+	# Compact Runi portrait with a race/class-tinted pixel frame and a dark drop shadow.
+	var mini_portrait_frame := Panel.new()
+	mini_portrait_frame.name = "RuniMiniPortraitClassFrame"
+	mini_portrait_frame.position = Vector2(16.0, 101.0)
+	mini_portrait_frame.size = Vector2(38.0, 38.0)
+	var mini_frame_style := StyleBoxFlat.new()
+	mini_frame_style.bg_color = Color("100c1b", 0.98)
+	mini_frame_style.border_color = _runi_class_tint(_game.player_race)
+	mini_frame_style.set_border_width_all(2)
+	mini_frame_style.set_corner_radius_all(4)
+	mini_frame_style.shadow_color = Color(0.0, 0.0, 0.0, 0.78)
+	mini_frame_style.shadow_size = 5
+	mini_portrait_frame.add_theme_stylebox_override("panel", mini_frame_style)
+	mini_portrait_frame.clip_contents = true
+	mini_portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mini_portrait_texture: Texture2D = _game._get_runi_hero_texture()
+	var mini_portrait_scale := 0.5
+	if mini_portrait_texture != null:
+		var mini_portrait_crop := AtlasTexture.new()
+		mini_portrait_crop.atlas = mini_portrait_texture
+		var hero_tex_size := mini_portrait_texture.get_size()
+		mini_portrait_crop.region = Rect2(0.0, 0.0, hero_tex_size.x, minf(hero_tex_size.y, 330.0))
+		mini_portrait_texture = mini_portrait_crop
+		mini_portrait_scale = 0.10
+	else:
+		mini_portrait_texture = _game.make_game_icon_art("Руни", "race", _runi_class_tint(_game.player_race), "runi")
+	var mini_portrait := Sprite2D.new()
+	mini_portrait.name = "RuniMiniPortrait"
+	mini_portrait.texture = mini_portrait_texture
+	mini_portrait.position = Vector2(19.0, 19.0)
+	mini_portrait.scale = Vector2.ONE * mini_portrait_scale
+	mini_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mini_portrait.centered = true
+	mini_portrait.z_index = 2
+	mini_portrait_frame.add_child(mini_portrait)
+	_game.player_stats_panel.add_child(mini_portrait_frame)
 	# Старые отдельные подписи скрыты, чтобы не дублировать данные в HUD.
 	# Legacy detached enemy HP bar removed; each enemy owns its own anchored mini bar after damage.
 	_game.enemy_bar = null
@@ -251,12 +313,13 @@ func build_ui() -> void:
 	epsb.bg_color = Color("120d20", 0.98)
 	epsb.border_color = Color("a984d9", 0.92)
 	epsb.set_border_width_all(2)
-	epsb.set_corner_radius_all(10)
+	epsb.set_corner_radius_all(3)
 	epsb.shadow_color = Color("4d2b7c", 0.40)
 	epsb.shadow_size = 5
 	_game.energy_panel.add_theme_stylebox_override("panel", epsb)
 	_game.energy_panel.position = Vector2(24.0, _game.VH - 290.0)
 	_game.energy_panel.size = Vector2(148.0, 78.0)
+	_add_rune_frame_diamonds(_game.energy_panel, Color("b18be5"))
 	_game.energy_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	_game.energy_panel.z_index = 47
 	_game.energy_panel.z_as_relative = false
@@ -351,7 +414,7 @@ func build_ui() -> void:
 	bag_normal.bg_color = Color("171126", 0.96)
 	bag_normal.border_color = Color("8b70bc", 0.88)
 	bag_normal.set_border_width_all(2)
-	bag_normal.set_corner_radius_all(10)
+	bag_normal.set_corner_radius_all(3)
 	bag_normal.shadow_color = Color("10071f", 0.55)
 	bag_normal.shadow_size = 6
 	_game.potion_bag_button.add_theme_stylebox_override("normal", bag_normal)
@@ -396,6 +459,7 @@ func build_ui() -> void:
 	_game.potion_bag_count_label.add_theme_color_override("font_color", Color("c5b5df"))
 	_game.potion_bag_count_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_game.potion_bag_button.add_child(_game.potion_bag_count_label)
+	_add_rune_frame_diamonds(_game.potion_bag_button, Color("b18be5"))
 	_game.potion_bag_button.pressed.connect(_game._toggle_battle_potion_bag)
 	_game.add_child(_game.potion_bag_button)
 	_game.hand_panel = Panel.new()
@@ -580,6 +644,66 @@ func _style_fantasy_panel(panel: Panel, fill: Color = Color("111522"), edge: Col
 				frame.visible = panel.size.x >= 170.0 and panel.size.y >= 120.0
 		)
 		panel.set_meta("gothic_frame_added", true)
+
+func _runi_class_tint(race_name: String = "") -> Color:
+	var selected_race := race_name if not race_name.is_empty() else str(_game.player_race)
+	if not _game.RACES.has(selected_race):
+		return Color("b18be5")
+	var race_def: Dictionary = _game.RACES[selected_race]
+	var effects: Dictionary = race_def.get("eff", {})
+	if not effects.get("curse_cards", []).is_empty():
+		return Color("bd79e8")
+	if int(effects.get("atk_poison", 0)) > 0:
+		return Color("65c98f")
+	if int(effects.get("atk_burn", 0)) > 0:
+		return Color("ed9b59")
+	if float(effects.get("crit", 0.0)) > 0.0:
+		return Color("8d9be9")
+	if float(effects.get("dodge", 0.0)) > 0.0:
+		return Color("68bfd8")
+	if int(effects.get("thorns", 0)) > 0:
+		return Color("a8b8d5")
+	if int(effects.get("regen", 0)) > 0 or int(effects.get("lifesteal", 0)) > 0:
+		return Color("83cda9")
+	return Color("b18be5")
+
+func _add_rune_frame_diamonds(target: Control, tint: Color) -> void:
+	if target == null or not is_instance_valid(target) or target.has_meta("rune_frame_diamonds_added"):
+		return
+	target.set_meta("rune_frame_diamonds_added", true)
+	# Reusable nine-slice rune metalwork; its transparent centre leaves the panel surface and text untouched.
+	if _game.UI_PANEL_FRAME_ART != null:
+		var rune_frame := NinePatchRect.new()
+		rune_frame.name = "ReusableRuneNineSliceFrame"
+		rune_frame.texture = _game.UI_PANEL_FRAME_ART
+		rune_frame.patch_margin_left = 58
+		rune_frame.patch_margin_right = 58
+		rune_frame.patch_margin_top = 58
+		rune_frame.patch_margin_bottom = 58
+		rune_frame.draw_center = false
+		rune_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		rune_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		rune_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rune_frame.modulate = Color(0.92, 0.84, 1.0, 0.90)
+		target.add_child(rune_frame)
+		target.move_child(rune_frame, 0)
+	var points := [
+		Vector2(7.0, 7.0),
+		Vector2(target.size.x - 7.0, 7.0),
+		Vector2(7.0, target.size.y - 7.0),
+		Vector2(target.size.x - 7.0, target.size.y - 7.0)
+	]
+	for index in points.size():
+		var gem := Polygon2D.new()
+		gem.name = "RuneFrameCornerGem_%d" % index
+		gem.polygon = PackedVector2Array([
+			Vector2(0.0, -4.0), Vector2(4.0, 0.0),
+			Vector2(0.0, 4.0), Vector2(-4.0, 0.0)
+		])
+		gem.position = points[index]
+		gem.color = tint
+		gem.z_index = 2
+		target.add_child(gem)
 
 func _add_title_logo_glow(parent: Control) -> void:
 	if parent == null or not is_instance_valid(parent):
@@ -1200,9 +1324,17 @@ func show_help() -> void:
 	race_search.add_theme_stylebox_override("focus", tab_selected)
 	races_root.add_child(race_search)
 	var race_option = OptionButton.new()
-	race_option.custom_minimum_size = Vector2(1400, 42)
+	race_option.name = "HelpRaceDropdown"
+	race_option.custom_minimum_size = Vector2(320, 44)
+	race_option.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	race_option.add_theme_font_size_override("font_size", 15)
-	_game.style_button(race_option, Color("8068aa"), false, false, false)
+	_game._settings_style_option_button(race_option)
+	var race_popup = race_option.get_popup()
+	race_popup.min_size = Vector2i(280, 0)
+	race_popup.max_size = Vector2i(340, int(_game.VH * 0.68))
+	race_popup.add_theme_color_override("font_color", Color("e5d7f0"))
+	race_popup.about_to_popup.connect(func() -> void:
+		_game._decorate_race_dropdown_checkmark(race_option))
 	races_root.add_child(race_option)
 	var race_scroll = ScrollContainer.new()
 	race_scroll.custom_minimum_size = Vector2(1400, 590)
@@ -1218,7 +1350,8 @@ func show_help() -> void:
 	race_detail.clip_text = false
 	race_scroll.add_child(race_detail)
 	race_search.text_changed.connect(func(value: String) -> void: _game._filter_help_races(value, race_option, race_detail))
-	race_option.item_selected.connect(func(_idx: int) -> void: _game._update_help_race_detail(race_option, race_detail))
+	race_option.item_selected.connect(func(_selected_idx: int) -> void:
+		_game._update_help_race_detail(race_option, race_detail))
 	_game._filter_help_races("", race_option, race_detail)
 
 	var cards_scroll = ScrollContainer.new()

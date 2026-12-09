@@ -17,6 +17,14 @@ func show_quests_panel() -> void:
 	panel.position = Vector2(_game.VW / 2.0 - 560.0, _game.VH / 2.0 - 390.0)
 	panel.size = Vector2(1120, 780)
 	_game._style_fantasy_panel(panel, Color("101624"), Color("b48a45"), 16)
+	# Keep the NinePatch as the only visible outer outline.
+	var journal_single_surface := StyleBoxFlat.new()
+	journal_single_surface.bg_color = Color("101624", 0.97)
+	journal_single_surface.border_color = Color(0.0, 0.0, 0.0, 0.0)
+	journal_single_surface.set_border_width_all(0)
+	journal_single_surface.set_corner_radius_all(14)
+	journal_single_surface.shadow_size = 0
+	panel.add_theme_stylebox_override("panel", journal_single_surface)
 	dim.add_child(panel)
 	var title = Label.new()
 	title.text = "ЖУРНАЛ КВЕСТОВ"
@@ -36,19 +44,26 @@ func show_quests_panel() -> void:
 	panel.add_child(hint)
 
 	var scroll_panel = Panel.new()
+	scroll_panel.name = "QuestJournalContentSurface"
 	scroll_panel.position = Vector2(22, 94)
 	scroll_panel.size = Vector2(1076, 624)
-	_game._style_fantasy_panel(scroll_panel, Color("151c2d"), Color("465477"), 12)
+	var content_surface = StyleBoxFlat.new()
+	content_surface.bg_color = Color("101624", 0.34)
+	content_surface.border_color = Color(0.0, 0.0, 0.0, 0.0)
+	content_surface.set_border_width_all(0)
+	content_surface.set_corner_radius_all(4)
+	scroll_panel.add_theme_stylebox_override("panel", content_surface)
 	panel.add_child(scroll_panel)
 	var scroll = ScrollContainer.new()
-	scroll.position = Vector2(64, 28)
-	scroll.size = Vector2(976, 576)
+	scroll.position = Vector2(32, 20)
+	scroll.size = Vector2(1012, 584)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.clip_contents = true
 	scroll_panel.add_child(scroll)
 	var vb = VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
-	vb.custom_minimum_size = Vector2(956, 0)
+	vb.add_theme_constant_override("separation", 12)
+	vb.custom_minimum_size = Vector2(1000, 0)
 	scroll.add_child(vb)
 
 	var active_list: Array = []
@@ -105,6 +120,11 @@ func show_quests_panel() -> void:
 					vb.add_child(_game._make_quest_row(q, false))
 					break
 
+	var quest_bottom_clearance := Control.new()
+	quest_bottom_clearance.name = "QuestJournalBottomClearance"
+	quest_bottom_clearance.custom_minimum_size = Vector2(1000.0, 64.0)
+	vb.add_child(quest_bottom_clearance)
+
 	var close = Button.new()
 	close.text = "Закрыть"
 	close.position = Vector2(488, 736)
@@ -123,9 +143,9 @@ func _make_quest_row(q: Dictionary, active: bool) -> Button:
 	var row = Button.new()
 	row.text = ""
 	# Карточка квеста почти на всю ширину колонки: текст не прижимается к краю.
-	row.custom_minimum_size = Vector2(956, 100)
+	row.custom_minimum_size = Vector2(1000, 112)
 	row.clip_contents = true
-	row.add_theme_font_size_override("font_size", 13)
+	row.add_theme_font_size_override("font_size", 14)
 	var claimed = bool(st.get("claimed", false))
 	var row_text = ""
 	if done and active and not claimed:
@@ -140,14 +160,26 @@ func _make_quest_row(q: Dictionary, active: bool) -> Button:
 		row_text = "%s %s\n%s · %d/%d\nНаграда: %s" % ["…" if active else "•", q["name"], q["desc"], prog, goal, _game._quest_reward_str(q["reward"])]
 		_game.style_button(row, Color("8271a8"), true, false, false)
 		row.disabled = true
+	var row_surface = StyleBoxFlat.new()
+	row_surface.bg_color = Color("20263a", 0.48)
+	row_surface.border_color = Color("78809a", 0.10)
+	row_surface.set_border_width_all(1)
+	row_surface.set_corner_radius_all(6)
+	var row_hover_surface = row_surface.duplicate() as StyleBoxFlat
+	row_hover_surface.bg_color = Color("34314b", 0.60)
+	row_hover_surface.border_color = Color("aa91c9", 0.30)
+	for state_name in ["normal", "disabled"]:
+		row.add_theme_stylebox_override(state_name, row_surface)
+	for state_name in ["hover", "pressed", "focus"]:
+		row.add_theme_stylebox_override(state_name, row_hover_surface)
 	var body = Label.new()
 	body.text = row_text
-	body.position = Vector2(24, 10)
-	body.size = Vector2(908, 80)
+	body.position = Vector2(24, 8)
+	body.size = Vector2(952, 96)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.clip_text = false
+	body.clip_text = true
 	body.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	body.add_theme_font_size_override("font_size", 13)
+	body.add_theme_font_size_override("font_size", 15)
 	body.add_theme_color_override("font_color", Color("f0ecd8"))
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(body)
@@ -715,7 +747,7 @@ func show_achievements() -> void:
 	var sc = ScrollContainer.new()
 	sc.name = "AchievementsScroll"
 	sc.position = Vector2(30, 150)
-	sc.size = Vector2(panel.size.x - 60.0, 630)
+	sc.size = Vector2(panel.size.x - 60.0, 586)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	sc.clip_contents = true
@@ -731,7 +763,7 @@ func show_achievements() -> void:
 		var def: Dictionary = _game.ACHIEVEMENTS[id]
 		var unlocked = _game.has_achievement(str(id))
 		var row = Panel.new()
-		row.custom_minimum_size = Vector2((sc.size.x - 50.0) * 0.5, 130.0)
+		row.custom_minimum_size = Vector2((sc.size.x - 50.0) * 0.5, 140.0)
 		var row_style = StyleBoxFlat.new()
 		row_style.bg_color = Color(0.075, 0.082, 0.12, 0.96) if unlocked else Color(0.045, 0.047, 0.073, 0.94)
 		row_style.border_color = Color("b18b5b") if unlocked else Color("544b66")
@@ -740,8 +772,8 @@ func show_achievements() -> void:
 		row.add_theme_stylebox_override("panel", row_style)
 		grid.add_child(row)
 		var emblem = Panel.new()
-		emblem.position = Vector2(10, 22)
-		emblem.size = Vector2(66, 82)
+		emblem.position = Vector2(14, 24)
+		emblem.size = Vector2(58, 58)
 		emblem.clip_contents = true
 		var emblem_style = StyleBoxFlat.new()
 		emblem_style.bg_color = Color("34264a") if unlocked else Color("22202f")
@@ -753,8 +785,8 @@ func show_achievements() -> void:
 		var emblem_art = TextureRect.new()
 		emblem_art.name = "AchievementEmblem"
 		emblem_art.texture = _game._achievement_emblem_texture(str(id))
-		emblem_art.position = Vector2(7, 10)
-		emblem_art.size = Vector2(52, 62)
+		emblem_art.position = Vector2(5, 5)
+		emblem_art.size = Vector2(48, 48)
 		emblem_art.clip_contents = true
 		emblem_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		emblem_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -764,27 +796,27 @@ func show_achievements() -> void:
 		emblem.add_child(emblem_art)
 		var name_label = Label.new()
 		name_label.text = str(def.get("name", "Достижение"))
-		name_label.position = Vector2(88, 12)
-		name_label.size = Vector2(row.custom_minimum_size.x - 102.0, 30)
-		name_label.add_theme_font_size_override("font_size", 19)
+		name_label.position = Vector2(84, 12)
+		name_label.size = Vector2(row.custom_minimum_size.x - 98.0, 28)
+		name_label.add_theme_font_size_override("font_size", 17)
 		name_label.add_theme_color_override("font_color", Color("f1d49a") if unlocked else Color("d3c8dc"))
 		name_label.clip_text = true
 		row.add_child(name_label)
 		var desc_label = Label.new()
 		desc_label.text = str(def.get("desc", ""))
-		desc_label.position = Vector2(88, 46)
-		desc_label.size = Vector2(row.custom_minimum_size.x - 102.0, 48)
-		desc_label.add_theme_font_size_override("font_size", 15)
+		desc_label.position = Vector2(84, 43)
+		desc_label.size = Vector2(row.custom_minimum_size.x - 98.0, 48)
+		desc_label.add_theme_font_size_override("font_size", 14)
 		desc_label.add_theme_color_override("font_color", Color("d2d0dc") if unlocked else Color("938da0"))
 		desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc_label.clip_text = true
 		row.add_child(desc_label)
 		var state = Label.new()
-		state.text = "ПОЛУЧЕНО" if unlocked else "ЕЩЁ НЕ ПОЛУЧЕНО"
-		state.position = Vector2(88, 103)
-		state.size = Vector2(row.custom_minimum_size.x - 102.0, 18)
-		state.add_theme_font_size_override("font_size", 12)
-		state.add_theme_color_override("font_color", Color("86d6aa") if unlocked else Color("777084"))
+		state.text = "✓ ПОЛУЧЕНО" if unlocked else "ЕЩЁ НЕ ПОЛУЧЕНО"
+		state.position = Vector2(84, 101)
+		state.size = Vector2(row.custom_minimum_size.x - 98.0, 24)
+		state.add_theme_font_size_override("font_size", 15)
+		state.add_theme_color_override("font_color", Color("e5c27a") if unlocked else Color("858091"))
 		row.add_child(state)
 	var close = Button.new()
 	close.text = "ЗАКРЫТЬ"

@@ -715,6 +715,123 @@ func make_game_icon_art(display_name: String, category: String, tint: Color, var
 				_game._art_rect(img, 19, 17, 26, 30, tint)
 				_game._art_rect(img, 24, 11, 16, 6, light)
 				_game._art_line(img, Vector2i(20, 43), Vector2i(44, 22), light, 2)
+		"achievement":
+			var emblem_name := display_name.to_lower()
+			if emblem_name.contains("check"):
+				_game._art_line(img, Vector2i(12, 34), Vector2i(25, 47), light, 5)
+				_game._art_line(img, Vector2i(25, 47), Vector2i(53, 14), light, 5)
+				_game._art_line(img, Vector2i(11, 34), Vector2i(25, 48), tint, 2)
+			elif emblem_name.contains("trash"):
+				_game._art_rect(img, 17, 18, 30, 36, Color("70485b"))
+				_game._art_rect(img, 20, 22, 24, 28, Color("b56f83"))
+				_game._art_rect(img, 14, 14, 36, 5, light)
+				_game._art_rect(img, 24, 9, 16, 5, tint)
+				_game._art_line(img, Vector2i(26, 27), Vector2i(26, 44), dark, 3)
+				_game._art_line(img, Vector2i(38, 27), Vector2i(38, 44), dark, 3)
+			elif emblem_name.contains("sword") or emblem_name.contains("blade"):
+				_game._art_line(img, Vector2i(16, 49), Vector2i(47, 12), light, 4)
+				_game._art_line(img, Vector2i(11, 42), Vector2i(25, 55), Color("d8b36a"), 3)
+				_game._art_line(img, Vector2i(22, 57), Vector2i(32, 46), dark, 3)
+				if emblem_name.contains("blood"):
+					_game._art_circle(img, 47, 48, 7, Color("df526d"))
+					_game._art_line(img, Vector2i(47, 51), Vector2i(47, 59), Color("df526d"), 3)
+			elif emblem_name.contains("skull"):
+				_game._art_circle(img, 32, 28, 17, Color("d7d0c4"))
+				_game._art_rect(img, 20, 39, 24, 12, Color("c0b7ad"))
+				_game._art_rect(img, 23, 27, 7, 7, dark)
+				_game._art_rect(img, 35, 27, 7, 7, dark)
+				_game._art_rect(img, 28, 39, 8, 8, dark)
+				if emblem_name.contains("three") or emblem_name.contains("four") or emblem_name.contains("five"):
+					_game._art_circle(img, 12, 49, 7, light)
+					_game._art_circle(img, 52, 49, 7, light)
+			elif emblem_name.contains("wallet") or emblem_name.contains("coin"):
+				_game._art_rect(img, 13, 23, 38, 29, Color("865b36"))
+				_game._art_rect(img, 16, 27, 32, 21, Color("b88643"))
+				_game._art_rect(img, 36, 31, 16, 11, dark)
+				_game._art_circle(img, 31, 38, 7, Color("f6d46f"))
+			elif emblem_name.contains("chest") or emblem_name.contains("armory"):
+				_game._art_rect(img, 11, 28, 42, 25, Color("80512c"))
+				_game._art_rect(img, 14, 20, 36, 13, light)
+				_game._art_rect(img, 27, 31, 10, 13, Color("f0c55e"))
+				_game._art_line(img, Vector2i(13, 52), Vector2i(51, 52), dark, 3)
+			elif emblem_name.contains("companion") or emblem_name.contains("figures"):
+				_game._art_circle(img, 22, 23, 10, light)
+				_game._art_circle(img, 42, 23, 10, tint)
+				_game._art_rect(img, 13, 34, 18, 19, tint)
+				_game._art_rect(img, 33, 34, 18, 19, light)
+				if emblem_name.contains("three") or emblem_name.contains("five"):
+					_game._art_circle(img, 32, 14, 8, Color("f5e5bb"))
+			elif emblem_name.contains("hammer"):
+				_game._art_rect(img, 12, 13, 29, 13, light)
+				_game._art_rect(img, 18, 23, 18, 7, tint)
+				_game._art_line(img, Vector2i(29, 29), Vector2i(42, 54), Color("a8794b"), 5)
+			elif emblem_name.contains("shield") or emblem_name.contains("armor") or emblem_name.contains("helmet"):
+				_game._art_line(img, Vector2i(14, 16), Vector2i(50, 16), light, 4)
+				_game._art_line(img, Vector2i(14, 16), Vector2i(18, 43), tint, 4)
+				_game._art_line(img, Vector2i(50, 16), Vector2i(46, 43), tint, 4)
+				_game._art_line(img, Vector2i(18, 43), Vector2i(32, 56), light, 4)
+				_game._art_line(img, Vector2i(46, 43), Vector2i(32, 56), tint, 4)
+			elif emblem_name.contains("heart"):
+				_game._art_circle(img, 23, 25, 12, tint)
+				_game._art_circle(img, 41, 25, 12, tint)
+				_game._art_line(img, Vector2i(12, 28), Vector2i(32, 55), light, 4)
+				_game._art_line(img, Vector2i(52, 28), Vector2i(32, 55), light, 4)
+			elif emblem_name.contains("lantern"):
+				_game._art_line(img, Vector2i(23, 10), Vector2i(41, 10), light, 3)
+				_game._art_line(img, Vector2i(25, 12), Vector2i(25, 18), tint, 2)
+				_game._art_line(img, Vector2i(39, 12), Vector2i(39, 18), tint, 2)
+				_game._art_rect(img, 18, 18, 28, 35, dark)
+				_game._art_rect(img, 23, 23, 18, 24, Color("e4a948"))
+				_game._art_line(img, Vector2i(32, 27), Vector2i(32, 44), Color("fff0a1"), 3)
+			elif emblem_name.contains("crown") or emblem_name.contains("tower"):
+				_game._art_line(img, Vector2i(12, 42), Vector2i(17, 18), light, 3)
+				_game._art_line(img, Vector2i(17, 18), Vector2i(29, 33), tint, 3)
+				_game._art_line(img, Vector2i(29, 33), Vector2i(44, 15), light, 3)
+				_game._art_line(img, Vector2i(44, 15), Vector2i(52, 42), tint, 3)
+				_game._art_rect(img, 12, 43, 40, 8, light)
+				if emblem_name.contains("tower"):
+					_game._art_rect(img, 23, 12, 18, 43, tint)
+					_game._art_rect(img, 27, 21, 4, 6, light)
+					_game._art_rect(img, 34, 21, 4, 6, light)
+			elif emblem_name.contains("eye") or emblem_name.contains("abyss"):
+				_game._art_circle(img, 32, 32, 21, light)
+				_game._art_circle(img, 32, 32, 14, Color("e9e2ef"))
+				_game._art_circle(img, 32, 32, 9, tint)
+				_game._art_circle(img, 32, 32, 4, dark)
+			elif emblem_name.contains("book") or emblem_name.contains("scroll") or emblem_name.contains("codex"):
+				_game._art_rect(img, 13, 15, 38, 38, Color("724d39"))
+				_game._art_rect(img, 18, 18, 28, 31, Color("ddc994"))
+				_game._art_line(img, Vector2i(32, 18), Vector2i(32, 49), tint, 2)
+				_game._art_line(img, Vector2i(22, 26), Vector2i(28, 26), dark, 1)
+				_game._art_line(img, Vector2i(36, 26), Vector2i(42, 26), dark, 1)
+			elif emblem_name.contains("card"):
+				_game._art_rect(img, 12, 17, 25, 34, Color("d8d1c8"))
+				_game._art_rect(img, 21, 13, 29, 38, light)
+				_game._art_rect(img, 25, 19, 21, 25, tint)
+				_game._art_circle(img, 35, 30, 7, Color("fff0b0"))
+			elif emblem_name.contains("tree") or emblem_name.contains("sprout"):
+				_game._art_line(img, Vector2i(32, 28), Vector2i(32, 55), Color("8b6846"), 4)
+				_game._art_circle(img, 23, 24, 12, Color("4b9b67"))
+				_game._art_circle(img, 41, 24, 12, light)
+				_game._art_circle(img, 32, 13, 10, tint)
+			elif emblem_name.contains("lightning") or emblem_name.contains("sun") or emblem_name.contains("true_light"):
+				_game._art_line(img, Vector2i(37, 5), Vector2i(24, 30), light, 4)
+				_game._art_line(img, Vector2i(24, 30), Vector2i(37, 30), tint, 3)
+				_game._art_line(img, Vector2i(37, 30), Vector2i(22, 58), light, 4)
+				_game._art_circle(img, 45, 16, 5, Color("fff2a1"))
+			elif emblem_name.contains("ladder") or emblem_name.contains("mountain"):
+				_game._art_line(img, Vector2i(19, 9), Vector2i(19, 55), light, 3)
+				_game._art_line(img, Vector2i(45, 9), Vector2i(45, 55), tint, 3)
+				for step_i in range(5):
+					_game._art_line(img, Vector2i(19, 15 + step_i * 8), Vector2i(45, 15 + step_i * 8), light, 2)
+			else:
+				_game._art_circle(img, 32, 32, 16, light)
+				_game._art_line(img, Vector2i(15, 32), Vector2i(49, 32), tint, 3)
+				_game._art_line(img, Vector2i(32, 15), Vector2i(32, 49), tint, 3)
+			for glint_i in range(3):
+				var glint_x := 7 + int((seed_value >> (glint_i * 5)) % 50)
+				var glint_y := 7 + int((seed_value >> (glint_i * 6 + 2)) % 50)
+				_game._art_rect(img, glint_x, glint_y, 2, 2, Color(1.0, 0.92, 0.72, 0.86))
 		"race":
 			# silhouette portrait with lineage-specific ears/horns and a distinct crown accent
 			_game._art_circle(img, 32, 27, 15, light)
@@ -1730,6 +1847,97 @@ func make_card_frame(info: Dictionary, title_text: String, show_affordability: b
 		restore_tween.tween_property(btn, "scale", Vector2.ONE, 0.12)
 	)
 	return btn
+
+func make_achievement_emblem_texture(achievement_id: String) -> Texture2D:
+	var icon_name := "rune_medallion"
+	var icon_tint := Color("b39bd1")
+	if achievement_id == "first_blood":
+		icon_name = "blood_sword"; icon_tint = Color("e45d70")
+	elif achievement_id == "boss_slayer":
+		icon_name = "skull_blade"; icon_tint = Color("c6b6d8")
+	elif achievement_id == "boss_x3":
+		icon_name = "three_skulls"; icon_tint = Color("c18be9")
+	elif achievement_id == "rich":
+		icon_name = "coin_purse"; icon_tint = Color("e3bd5c")
+	elif achievement_id == "cursed":
+		icon_name = "cursed_rune"; icon_tint = Color("bb6ddb")
+	elif achievement_id == "collector":
+		icon_name = "treasure_chest"; icon_tint = Color("d7a65a")
+	elif achievement_id == "friend" or achievement_id == "companion_1":
+		icon_name = "single_companion"; icon_tint = Color("e8bf87")
+	elif achievement_id == "upgrader":
+		icon_name = "blacksmith_hammer"; icon_tint = Color("a9bde2")
+	elif achievement_id == "survivor":
+		icon_name = "shield"; icon_tint = Color("75b8e4")
+	elif achievement_id == "clean":
+		icon_name = "clean_heart"; icon_tint = Color("e6d6bc")
+	elif achievement_id == "story_start":
+		icon_name = "lantern"; icon_tint = Color("e4b85e")
+	elif achievement_id == "boss_2":
+		icon_name = "crossed_blades"; icon_tint = Color("a8c6f0")
+	elif achievement_id == "boss_4":
+		icon_name = "four_skulls"; icon_tint = Color("b9a6d7")
+	elif achievement_id == "boss_8":
+		icon_name = "crown_skull"; icon_tint = Color("e2bd73")
+	elif achievement_id == "floor_100":
+		icon_name = "castle_tower"; icon_tint = Color("b5a0e8")
+	elif achievement_id == "ending_good":
+		icon_name = "sun_crown"; icon_tint = Color("f0d47a")
+	elif achievement_id == "ending_true":
+		icon_name = "true_light"; icon_tint = Color("f2e6ff")
+	elif achievement_id == "ending_neutral":
+		icon_name = "balance_scales"; icon_tint = Color("b7bdd0")
+	elif achievement_id == "ending_bad":
+		icon_name = "broken_crown"; icon_tint = Color("bb8294")
+	elif achievement_id == "ending_dark":
+		icon_name = "abyss_eye"; icon_tint = Color("a66bd1")
+	elif achievement_id == "relic_5":
+		icon_name = "relic_chest"; icon_tint = Color("c8a56a")
+	elif achievement_id == "relic_10":
+		icon_name = "relic_gem"; icon_tint = Color("74c4e8")
+	elif achievement_id == "relic_20":
+		icon_name = "relic_crown"; icon_tint = Color("d9b4f2")
+	elif achievement_id == "companion_3":
+		icon_name = "three_companions"; icon_tint = Color("91c69d")
+	elif achievement_id == "companion_5":
+		icon_name = "five_companions"; icon_tint = Color("b5a1df")
+	elif achievement_id == "quest_done":
+		icon_name = "sealed_scroll"; icon_tint = Color("c8a66d")
+	elif achievement_id == "quest_3":
+		icon_name = "three_scrolls"; icon_tint = Color("d6b87d")
+	elif achievement_id == "quest_all":
+		icon_name = "open_codex"; icon_tint = Color("b9a3df")
+	elif achievement_id == "cards_50":
+		icon_name = "single_card"; icon_tint = Color("8caee8")
+	elif achievement_id == "cards_100":
+		icon_name = "twin_cards"; icon_tint = Color("ad91e0")
+	elif achievement_id == "cards_200":
+		icon_name = "card_stack"; icon_tint = Color("d3b8f4")
+	elif achievement_id == "equip_10":
+		icon_name = "helmet"; icon_tint = Color("9eb5d7")
+	elif achievement_id == "equip_30":
+		icon_name = "armor"; icon_tint = Color("a6a4c8")
+	elif achievement_id == "equip_54":
+		icon_name = "armory"; icon_tint = Color("d6b47a")
+	elif achievement_id == "legendary_1":
+		icon_name = "gold_card"; icon_tint = Color("f0d078")
+	elif achievement_id == "legendary_5":
+		icon_name = "five_gold_cards"; icon_tint = Color("f3c45f")
+	elif achievement_id == "talent_1":
+		icon_name = "sprout"; icon_tint = Color("82c78b")
+	elif achievement_id == "talent_all":
+		icon_name = "tree_of_paths"; icon_tint = Color("a4d49b")
+	elif achievement_id == "floor_15":
+		icon_name = "stone_ladder"; icon_tint = Color("8eb6d9")
+	elif achievement_id == "floor_20":
+		icon_name = "mountain_peak"; icon_tint = Color("9daddf")
+	elif achievement_id == "floor_50":
+		icon_name = "high_tower"; icon_tint = Color("b9a0e6")
+	elif achievement_id == "no_damage":
+		icon_name = "crystal_heart"; icon_tint = Color("7bd7d1")
+	elif achievement_id == "one_turn":
+		icon_name = "lightning_bolt"; icon_tint = Color("eacb68")
+	return make_game_icon_art(icon_name, "achievement", icon_tint, "achievement_" + achievement_id)
 
 func _potion_art_texture(potion_info: Dictionary) -> Texture2D:
 	# First ask the art library for the exact bottle PNG; the preload map is a safe fallback.
