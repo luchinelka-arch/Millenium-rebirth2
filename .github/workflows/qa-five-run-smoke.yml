@@ -86,7 +86,7 @@ jobs:
           python3 game/tools/validate_v60_ui_pack.py --archive game/assets/ui/v60/v60_ui_pack.zip --catalog game/scripts/data/game_catalog.gd
 
       - name: Validate V60 inventory and achievement art in Godot when available
-        if: ${{ hashFiles('game/assets/ui/v60/inventory_v60/inventory_background.jpg') != '' }}
+        if: ${{ hashFiles('game/assets/ui/v60/inventory_v60/inventory_background.png') != '' }}
         shell: bash
         run: |
           set -euo pipefail
