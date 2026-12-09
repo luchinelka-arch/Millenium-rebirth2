@@ -28,9 +28,13 @@ func _run() -> void:
 	for _frame in range(8):
 		await process_frame
 	await create_timer(0.7).timeout
-	print("UI_WINDOW requested=%s canvas=%sx%s viewport=%s" % [str(_expected_window_size), str(game.VW), str(game.VH), str(root.get_visible_rect().size)])
-	if absf(game.VW - float(_expected_window_size.x)) > 2.0 or absf(game.VH - float(_expected_window_size.y)) > 2.0:
-		_failures.append("Logical UI canvas does not match requested test size: %sx%s" % [str(game.VW), str(game.VH)])
+	var logical_aspect := game.VW / maxf(1.0, game.VH)
+	var requested_aspect := float(_expected_window_size.x) / maxf(1.0, float(_expected_window_size.y))
+	print("UI_WINDOW requested=%s logical_canvas=%sx%s viewport=%s" % [str(_expected_window_size), str(game.VW), str(game.VH), str(root.get_visible_rect().size)])
+	# canvas_items stretch intentionally keeps the 1920x1080 design canvas and scales
+	# it to the physical window; validate aspect here and exact PNG dimensions in _capture().
+	if game.VW < 1.0 or game.VH < 1.0 or absf(logical_aspect - requested_aspect) > 0.02:
+		_failures.append("Logical UI canvas aspect does not match requested display: %sx%s vs %s" % [str(game.VW), str(game.VH), str(requested_aspect)])
 	await _capture("01_title")
 
 	# Seed only in-memory preview data so every requested screen has representative content.
