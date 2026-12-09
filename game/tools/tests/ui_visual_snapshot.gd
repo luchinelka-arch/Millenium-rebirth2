@@ -28,8 +28,8 @@ func _run() -> void:
 	for _frame in range(8):
 		await process_frame
 	await create_timer(0.7).timeout
-	var logical_aspect := game.VW / maxf(1.0, game.VH)
-	var requested_aspect := float(_expected_window_size.x) / maxf(1.0, float(_expected_window_size.y))
+	var logical_aspect: float = float(game.VW) / maxf(1.0, float(game.VH))
+	var requested_aspect: float = float(_expected_window_size.x) / maxf(1.0, float(_expected_window_size.y))
 	print("UI_WINDOW requested=%s logical_canvas=%sx%s viewport=%s" % [str(_expected_window_size), str(game.VW), str(game.VH), str(root.get_visible_rect().size)])
 	# canvas_items stretch intentionally keeps the 1920x1080 design canvas and scales
 	# it to the physical window; validate aspect here and exact PNG dimensions in _capture().
