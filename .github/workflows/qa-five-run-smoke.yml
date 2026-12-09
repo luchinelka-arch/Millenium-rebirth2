@@ -71,6 +71,13 @@ jobs:
             exit 1
           fi
 
+      - name: Validate V60 UI art pack when available
+        if: ${{ hashFiles('game/assets/ui/v60/v60_ui_pack.zip') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 game/tools/validate_v60_ui_pack.py --archive game/assets/ui/v60/v60_ui_pack.zip --catalog game/scripts/data/game_catalog.gd
+
       - name: Create read-only asset size audit
         shell: bash
         run: |
