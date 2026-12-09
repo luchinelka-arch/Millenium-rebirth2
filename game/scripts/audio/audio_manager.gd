@@ -54,6 +54,7 @@ func _load_radio_preferences() -> void:
 	var cfg = ConfigFile.new()
 	if cfg.load(_game.MUSIC_SETTINGS_PATH) == OK:
 		_game.radio_track_index = wrapi(int(cfg.get_value("radio", "track_index", 1)), 0, _game.RADIO_TRACKS.size())
+		_game.radio_playlist_mode = bool(cfg.get_value("radio", "playlist_mode", false))
 		_game.music_on = bool(cfg.get_value("audio", "music_on", true))
 		_game.sfx_on = bool(cfg.get_value("audio", "sfx_on", true))
 		_game.music_vol = clampf(float(cfg.get_value("audio", "music_vol", -12.0)), -34.0, 0.0)
@@ -68,6 +69,7 @@ func _save_radio_preferences() -> void:
 	# Merge the old radio preference with the new audio/game settings so existing
 	# players keep their selected track while volume and toggles now persist too.
 	cfg.set_value("radio", "track_index", _game.radio_track_index)
+	cfg.set_value("radio", "playlist_mode", _game.radio_playlist_mode)
 	cfg.set_value("audio", "music_on", _game.music_on)
 	cfg.set_value("audio", "sfx_on", _game.sfx_on)
 	cfg.set_value("audio", "music_vol", _game.music_vol)
@@ -87,10 +89,21 @@ func _cycle_radio_track(step: int) -> void:
 	_game._play_radio_track(_game.radio_track_index + step)
 
 func _on_radio_track_finished() -> void:
-	# Не переключаем пользователя на случайный следующий трек: повторяем выбранную композицию.
+	# Режим «один трек» повторяет выбранную композицию, режим «подряд» включает следующую
+	# по списку; после последней трека снова стартует первая.
 	if _game.radio_mode_active and _game.music_on:
 		_game.current_music_key = ""
-		_game._play_radio_track(_game.radio_track_index)
+		if _game.radio_playlist_mode:
+			_game._play_radio_track(_game.radio_track_index + 1)
+		else:
+			_game._play_radio_track(_game.radio_track_index)
+
+func _set_radio_playlist_mode(playlist: bool) -> void:
+	_game.radio_playlist_mode = playlist
+	# Уже играющий трек переключается между «зациклить» и «дойти до конца и перейти дальше».
+	if _game.music_player != null and is_instance_valid(_game.music_player) and _game.music_player.stream is AudioStreamMP3:
+		(_game.music_player.stream as AudioStreamMP3).loop = not playlist
+	_game._save_radio_preferences()
 
 func _play_radio_track(requested_index: int) -> void:
 	if _game.RADIO_TRACKS.is_empty():
@@ -127,7 +140,7 @@ func _play_radio_track(requested_index: int) -> void:
 		push_error("Не удалось загрузить резервную музыку: " + stream_path)
 		return
 	if radio_stream is AudioStreamMP3:
-		(radio_stream as AudioStreamMP3).loop = true
+		(radio_stream as AudioStreamMP3).loop = not _game.radio_playlist_mode
 	if _game.music_player != null and is_instance_valid(_game.music_player):
 		var old_player = _game.music_player
 		_game.music_player = null
@@ -325,3 +338,51 @@ func play_sfx(wav: AudioStreamWAV, volume_db := 0.0) -> void:
 		_game.sfx_players.erase(p)
 		p.queue_free())
 	p.play()
+
+func _play_ui_hover() -> void:
+	_game._play_external_audio(_game.AUDIO_UI_HOVER_PATH, 0.0)
+
+func _play_ui_select() -> void:
+	_game._play_external_audio(_game.AUDIO_UI_SELECT_PATH, 2.0)
+
+func _play_shop_enter_sound() -> void:
+	_game._play_external_audio(_game.AUDIO_SHOP_ENTER_PATH, 0.0)
+
+func _play_shop_purchase_sound() -> void:
+	_game._play_external_audio(_game.AUDIO_SHOP_PURCHASE_PATH, 0.0)
+
+func _start_campfire_ambience() -> void:
+	# Треск костра идёт без пауз всё время, пока игрок на привале (включая ковку и очищение).
+	if not _game.sfx_on:
+		return
+	if _game.campfire_ambience_player != null and is_instance_valid(_game.campfire_ambience_player):
+		return
+	var stream = load(_game.AUDIO_CAMPFIRE_LOOP_PATH) as AudioStream
+	if stream == null:
+		push_warning("Не найден звук костра: " + _game.AUDIO_CAMPFIRE_LOOP_PATH)
+		return
+	if stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = true
+	var player = AudioStreamPlayer.new()
+	player.name = "CampfireAmbiencePlayer"
+	player.stream = stream
+	player.bus = "Master"
+	var target_db = clampf(_game.sfx_vol + 6.0, -36.0, 4.0)
+	player.volume_db = -50.0
+	_game.add_child(player)
+	_game.campfire_ambience_player = player
+	player.play()
+	var fade = player.create_tween()
+	fade.tween_property(player, "volume_db", target_db, 0.9)
+
+func _stop_campfire_ambience() -> void:
+	var player = _game.campfire_ambience_player
+	_game.campfire_ambience_player = null
+	if player == null or not is_instance_valid(player):
+		return
+	var fade = player.create_tween()
+	fade.tween_property(player, "volume_db", -50.0, 0.6)
+	fade.tween_callback(func() -> void:
+		if is_instance_valid(player):
+			player.stop()
+			player.queue_free())

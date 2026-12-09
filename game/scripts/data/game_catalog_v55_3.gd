@@ -90,6 +90,22 @@ const AUDIO_FEDOR_AGAIN_PATH := "res://assets/audio/fedor_again_work.mp3"
 
 const AUDIO_ENDING_THEME_PATH := "res://assets/audio/ending_theme.mp3"
 
+const AUDIO_UI_HOVER_PATH := "res://assets/audio/ui_hover.ogg"
+
+const AUDIO_UI_SELECT_PATH := "res://assets/audio/ui_select.ogg"
+
+const AUDIO_SHOP_ENTER_PATH := "res://assets/audio/shop_enter.mp3"
+
+const AUDIO_SHOP_PURCHASE_PATH := "res://assets/audio/shop_purchase.mp3"
+
+const AUDIO_CAMPFIRE_LOOP_PATH := "res://assets/audio/campfire_crackle.ogg"
+
+const TITLE_LOGO_MARK_ART: Texture2D = preload("res://assets/scene_art/title_logo_mark.png")
+
+const TITLE_LOGO_MARK_GLOW_ART: Texture2D = preload("res://assets/scene_art/title_logo_mark_glow.png")
+
+const TITLE_MENU_FONT_PATH := "res://assets/fonts/CormorantSC-Bold.ttf"
+
 const PROLOGUE_MANGA_PAGES := [
 	"res://assets/story_comics/prologue/page_01.png",
 	"res://assets/story_comics/prologue/page_02.png",
@@ -208,11 +224,12 @@ const DISPLAY_RESOLUTIONS := [
 ]
 
 const RADIO_TRACKS := [
-	{"name":"Спокойный джингл", "path":"res://assets/music/calm_jingle.mp3"},
-	{"name":"Обычная музыка", "path":"res://assets/music/ambient.mp3"},
-	{"name":"Костёр и магазин", "path":"res://assets/music/campfire_shop.mp3"},
-	{"name":"Ещё эпичнее", "path":"res://assets/music/epic.mp3"},
-	{"name":"Файт", "path":"res://assets/music/fight.mp3"}
+	{"name":"Колыбель Угасающих Звёзд", "path":"res://assets/music/calm_jingle.mp3"},
+	{"name":"Эхо Забытого Королевства", "path":"res://assets/music/ambient.mp3"},
+	{"name":"Огонь Последнего Привала", "path":"res://assets/music/campfire_shop.mp3"},
+	{"name":"Гимн Павших Героев", "path":"res://assets/music/epic.mp3"},
+	{"name":"Зов Кровавой Битвы", "path":"res://assets/music/fight.mp3"},
+	{"name":"Пульс Древнего Ритуала", "path":"res://assets/music/ritual_pulse.mp3"}
 ]
 
 const CAMP_ACTION_ICONS := {

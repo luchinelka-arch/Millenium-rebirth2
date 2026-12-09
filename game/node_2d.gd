@@ -85,6 +85,12 @@ func _style_fantasy_panel(panel: Panel, fill: Color = Color("111522"), edge: Col
 func _add_title_logo_glow(parent: Control) -> void:
 	_architecture_modules["ui"]._add_title_logo_glow(parent)
 
+func _add_title_logo_corner(parent: Control) -> void:
+	_architecture_modules["ui"]._add_title_logo_corner(parent)
+
+func _make_title_menu_item(text_value: String, tint: Color, pos: Vector2, item_size: Vector2) -> Button:
+	return _architecture_modules["ui"]._make_title_menu_item(text_value, tint, pos, item_size)
+
 func _reveal_title_button(button: Control, delay: float = 0.0) -> void:
 	_architecture_modules["ui"]._reveal_title_button(button, delay)
 
@@ -660,6 +666,27 @@ func _refill_shop_item_slot(slot_index: int) -> void:
 
 func _play_external_audio(path: String, extra_volume_db: float = 0.0) -> void:
 	_architecture_modules["audio"]._play_external_audio(path, extra_volume_db)
+
+func _play_ui_hover() -> void:
+	_architecture_modules["audio"]._play_ui_hover()
+
+func _play_ui_select() -> void:
+	_architecture_modules["audio"]._play_ui_select()
+
+func _play_shop_enter_sound() -> void:
+	_architecture_modules["audio"]._play_shop_enter_sound()
+
+func _play_shop_purchase_sound() -> void:
+	_architecture_modules["audio"]._play_shop_purchase_sound()
+
+func _start_campfire_ambience() -> void:
+	_architecture_modules["audio"]._start_campfire_ambience()
+
+func _stop_campfire_ambience() -> void:
+	_architecture_modules["audio"]._stop_campfire_ambience()
+
+func _set_radio_playlist_mode(playlist: bool) -> void:
+	_architecture_modules["audio"]._set_radio_playlist_mode(playlist)
 
 func _shop_need_more_gold() -> void:
 	_architecture_modules["rooms"]._shop_need_more_gold()
@@ -1316,6 +1343,9 @@ func _settings_apply_button_frame(button: Button, profile: String = "secondary_s
 
 func _settings_apply_round_button_frame(button: Button, accent: Color = Color("b895e2")) -> void:
 	_architecture_modules["settings"]._settings_apply_round_button_frame(button, accent)
+
+func _settings_add_radio_mode_row(content: VBoxContainer) -> void:
+	_architecture_modules["settings"]._settings_add_radio_mode_row(content)
 
 func _settings_style_text_button(button: Button, color: Color = Color("d9c8ee"), font_size: int = 15, profile: String = "secondary_silver") -> void:
 	_architecture_modules["settings"]._settings_style_text_button(button, color, font_size, profile)

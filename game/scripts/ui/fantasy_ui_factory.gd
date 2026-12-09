@@ -715,33 +715,182 @@ func _add_rune_frame_diamonds(target: Control, tint: Color) -> void:
 		target.add_child(gem)
 
 func _add_title_logo_glow(parent: Control) -> void:
+	# Совместимость: прежнее имя ведёт на новый логотип в левом верхнем углу.
+	_add_title_logo_corner(parent)
+
+func _add_title_logo_corner(parent: Control) -> void:
 	if parent == null or not is_instance_valid(parent):
 		return
-	var soft = TextureRect.new()
-	soft.name = "TitleLogoSoftGlow"
-	soft.texture = _game.TITLE_LOGO_GLOW_SOFT_ART
-	soft.position = Vector2(540.0, 252.0)
-	soft.size = Vector2(850.0, 407.0)
-	soft.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	soft.stretch_mode = TextureRect.STRETCH_SCALE
-	soft.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	soft.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	soft.modulate = Color(0.88, 0.72, 1.0, 0.36)
-	soft.z_index = 2
-	parent.add_child(soft)
-	var core = TextureRect.new()
-	core.name = "TitleLogoCoreGlow"
-	core.texture = _game.TITLE_LOGO_GLOW_CORE_ART
-	core.position = soft.position
-	core.size = soft.size
-	core.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	core.stretch_mode = TextureRect.STRETCH_SCALE
-	core.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	core.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	core.modulate = Color(1.0, 0.90, 1.0, 0.18)
-	core.z_index = 3
-	parent.add_child(core)
-	# Пульсация управляется из _process: так слой не плодит бесконечные Tween при смене экранов.
+	var logo_size = Vector2(780.0, 780.0 * float(_game.TITLE_LOGO_MARK_ART.get_height()) / float(_game.TITLE_LOGO_MARK_ART.get_width()))
+	var logo_pos = Vector2(-14.0, -12.0)
+	var glow = TextureRect.new()
+	glow.name = "TitleLogoCornerGlow"
+	glow.texture = _game.TITLE_LOGO_MARK_GLOW_ART
+	glow.position = logo_pos
+	glow.size = logo_size
+	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glow.stretch_mode = TextureRect.STRETCH_SCALE
+	glow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glow.modulate.a = 0.0
+	glow.z_index = 2
+	parent.add_child(glow)
+	var mark = TextureRect.new()
+	mark.name = "TitleLogoCornerMark"
+	mark.texture = _game.TITLE_LOGO_MARK_ART
+	mark.position = logo_pos + Vector2(0.0, 26.0)
+	mark.size = logo_size
+	mark.pivot_offset = Vector2(logo_size.x * 0.30, logo_size.y * 0.5)
+	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mark.stretch_mode = TextureRect.STRETCH_SCALE
+	mark.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	mark.scale = Vector2(0.94, 0.94)
+	mark.z_index = 3
+	mark.set_meta("base_y", logo_pos.y)
+	mark.set_meta("revealed", false)
+	parent.add_child(mark)
+	# Появление: логотип выплывает сверху-слева, затем включается постоянное «дыхание» из _process.
+	var tween = mark.create_tween()
+	tween.tween_property(mark, "position", logo_pos, 1.1).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(mark, "modulate:a", 1.0, 0.9)
+	tween.parallel().tween_property(mark, "scale", Vector2.ONE, 1.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(func() -> void:
+		if is_instance_valid(mark):
+			mark.set_meta("revealed", true))
+
+func _make_title_menu_item(text_value: String, tint: Color, pos: Vector2, item_size: Vector2) -> Button:
+	# Пункт главного меню: только надпись (без рамки). Состояния:
+	#  - наведение/фокус: надпись светлеет, сдвигается вправо, слева загорается руна-ромб и линия;
+	#  - нажатие: надпись «вдавливается» и вспыхивает, играет звук выбора.
+	var btn = Button.new()
+	btn.name = "TitleMenuItem"
+	btn.text = ""
+	btn.position = pos
+	btn.size = item_size
+	btn.flat = true
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var empty = StyleBoxEmpty.new()
+	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		btn.add_theme_stylebox_override(state, empty)
+	btn.set_meta("title_menu_label", text_value)
+
+	var holder = Control.new()
+	holder.name = "MenuItemHolder"
+	holder.position = Vector2.ZERO
+	holder.size = item_size
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(holder)
+
+	var underline = ColorRect.new()
+	underline.name = "MenuItemUnderline"
+	underline.position = Vector2(54.0, item_size.y - 14.0)
+	underline.size = Vector2(0.0, 2.0)
+	underline.color = Color(tint.r, tint.g, tint.b, 0.85)
+	underline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(underline)
+
+	var gem = Polygon2D.new()
+	gem.name = "MenuItemGem"
+	gem.polygon = PackedVector2Array([Vector2(0, -9), Vector2(9, 0), Vector2(0, 9), Vector2(-9, 0)])
+	gem.position = Vector2(26.0, item_size.y * 0.5 - 6.0)
+	gem.color = Color(tint.r, tint.g, tint.b, 1.0)
+	gem.scale = Vector2.ZERO
+	gem.modulate.a = 0.0
+	holder.add_child(gem)
+
+	var label = Label.new()
+	label.name = "MenuItemLabel"
+	label.text = text_value
+	label.position = Vector2(54.0, 0.0)
+	label.size = Vector2(item_size.x - 54.0, item_size.y - 8.0)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var font_res = load(_game.TITLE_MENU_FONT_PATH) as Font
+	if font_res != null:
+		label.add_theme_font_override("font", font_res)
+	label.add_theme_font_size_override("font_size", 40)
+	label.add_theme_constant_override("outline_size", 6)
+	label.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.07, 0.95))
+	label.add_theme_color_override("font_color", Color(tint.r, tint.g, tint.b, 0.82))
+	label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.7))
+	label.add_theme_constant_override("shadow_offset_x", 0)
+	label.add_theme_constant_override("shadow_offset_y", 3)
+	label.pivot_offset = Vector2(0.0, label.size.y * 0.5)
+	holder.add_child(label)
+
+	btn.mouse_entered.connect(_title_menu_set_active.bind(btn, true, tint, true))
+	btn.mouse_exited.connect(_title_menu_set_active.bind(btn, false, tint, false))
+	btn.focus_entered.connect(_title_menu_set_active.bind(btn, true, tint, true))
+	btn.focus_exited.connect(_title_menu_set_active.bind(btn, false, tint, false))
+	btn.button_down.connect(_title_menu_press.bind(btn, tint, true))
+	btn.button_up.connect(_title_menu_press.bind(btn, tint, false))
+	return btn
+
+func _title_menu_set_active(btn: Button, active: bool, tint: Color, with_sound: bool) -> void:
+	if btn == null or not is_instance_valid(btn):
+		return
+	var holder = btn.get_node_or_null("MenuItemHolder") as Control
+	var label = holder.get_node_or_null("MenuItemLabel") as Label if holder != null else null
+	var gem = holder.get_node_or_null("MenuItemGem") as Polygon2D if holder != null else null
+	var underline = holder.get_node_or_null("MenuItemUnderline") as ColorRect if holder != null else null
+	if label == null or gem == null or underline == null:
+		return
+	if active and with_sound and not bool(btn.get_meta("title_menu_active", false)):
+		_game._play_ui_hover()
+	btn.set_meta("title_menu_active", active)
+	var previous = btn.get_meta("title_menu_tween") if btn.has_meta("title_menu_tween") else null
+	if previous is Tween and previous.is_running():
+		previous.kill()
+	var tween = btn.create_tween()
+	btn.set_meta("title_menu_tween", tween)
+	tween.set_parallel(true)
+	tween.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	var duration = 0.22
+	var bright = Color(minf(tint.r + 0.18, 1.0), minf(tint.g + 0.18, 1.0), minf(tint.b + 0.18, 1.0), 1.0)
+	if active:
+		tween.tween_property(label, "position:x", 76.0, duration)
+		tween.tween_property(label, "scale", Vector2(1.07, 1.07), duration)
+		tween.tween_property(label, "theme_override_colors/font_color", bright, duration)
+		tween.tween_property(gem, "scale", Vector2.ONE, duration).set_trans(Tween.TRANS_BACK)
+		tween.tween_property(gem, "modulate:a", 1.0, duration)
+		tween.tween_property(underline, "size:x", minf(btn.size.x - 130.0, 360.0), duration + 0.1)
+		tween.tween_property(underline, "position:x", 76.0, duration)
+	else:
+		tween.tween_property(label, "position:x", 54.0, duration)
+		tween.tween_property(label, "scale", Vector2.ONE, duration)
+		tween.tween_property(label, "theme_override_colors/font_color", Color(tint.r, tint.g, tint.b, 0.82), duration)
+		tween.tween_property(gem, "scale", Vector2.ZERO, duration)
+		tween.tween_property(gem, "modulate:a", 0.0, duration)
+		tween.tween_property(underline, "size:x", 0.0, duration)
+		tween.tween_property(underline, "position:x", 54.0, duration)
+
+func _title_menu_press(btn: Button, tint: Color, down: bool) -> void:
+	if btn == null or not is_instance_valid(btn):
+		return
+	var holder = btn.get_node_or_null("MenuItemHolder") as Control
+	var label = holder.get_node_or_null("MenuItemLabel") as Label if holder != null else null
+	var gem = holder.get_node_or_null("MenuItemGem") as Polygon2D if holder != null else null
+	if label == null or gem == null:
+		return
+	var previous = btn.get_meta("title_menu_press_tween") if btn.has_meta("title_menu_press_tween") else null
+	if previous is Tween and previous.is_running():
+		previous.kill()
+	var tween = btn.create_tween()
+	btn.set_meta("title_menu_press_tween", tween)
+	tween.set_parallel(true)
+	if down:
+		_game._play_ui_select()
+		tween.tween_property(label, "scale", Vector2(0.96, 0.96), 0.07)
+		tween.tween_property(label, "theme_override_colors/font_color", Color(1.0, 0.97, 0.88, 1.0), 0.07)
+		tween.tween_property(gem, "scale", Vector2(1.6, 1.6), 0.07)
+	else:
+		var hovered = btn.is_hovered() or btn.has_focus()
+		tween.tween_property(label, "scale", Vector2(1.07, 1.07) if hovered else Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(gem, "scale", Vector2.ONE if hovered else Vector2.ZERO, 0.16)
 
 func _reveal_title_button(button: Control, delay: float = 0.0) -> void:
 	if button == null or not is_instance_valid(button):
