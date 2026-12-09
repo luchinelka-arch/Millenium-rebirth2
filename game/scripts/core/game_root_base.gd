@@ -82,6 +82,8 @@ const MAP_SETTINGS_GEAR_ART: Texture2D = GameAssetCatalog.MAP_SETTINGS_GEAR_ART
 
 const MAP_RARITY_ICON_ART = GameAssetCatalog.MAP_RARITY_ICON_ART
 
+const MAP_PROGRESS_CHECK_ART: Texture2D = GameAssetCatalog.MAP_PROGRESS_CHECK_ART
+
 const NAV_ICON_ART = GameAssetCatalog.NAV_ICON_ART
 
 const CUSTOM_TALENT_TREE_ART: Texture2D = GameAssetCatalog.CUSTOM_TALENT_TREE_ART
