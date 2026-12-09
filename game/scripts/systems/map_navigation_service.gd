@@ -511,7 +511,7 @@ func show_map() -> void:
 				node.disabled = true
 				node.modulate = Color("f5d69c", 1.0)
 				var cleared_badge = TextureRect.new()
-				cleared_badge.texture = _game.V38_PATH_CLEARED_BADGE
+				cleared_badge.texture = _game.MAP_PROGRESS_CHECK_ART
 				cleared_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				cleared_badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				cleared_badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
