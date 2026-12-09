@@ -557,35 +557,13 @@ func show_upgrade_chooser() -> void:
 	title.add_theme_constant_override("outline_size", 5)
 	dim.add_child(title)
 	var subtitle = Label.new()
-	subtitle.text = "УЛУЧШЕНИЕ КАРТ БЕСПЛАТНО · СРАВНИ ЭФФЕКТ ДО И ПОСЛЕ."
+	subtitle.text = "Выбери карту, чтобы раскрыть её усиленную форму. Наведи курсор, чтобы сравнить эффект."
 	subtitle.position = Vector2(0, 70)
 	subtitle.size = Vector2(_game.VW, 26)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 12)
 	subtitle.add_theme_color_override("font_color", Color("c9bddc"))
 	dim.add_child(subtitle)
-	var forge_cost_badge := Panel.new()
-	forge_cost_badge.name = "ForgeUpgradeCostBadge"
-	forge_cost_badge.position = Vector2(_game.VW - 328.0, 25.0)
-	forge_cost_badge.size = Vector2(250.0, 40.0)
-	var forge_cost_style := StyleBoxFlat.new()
-	forge_cost_style.bg_color = Color("21152f", 0.96)
-	forge_cost_style.border_color = Color("b18be5", 0.72)
-	forge_cost_style.set_border_width_all(1)
-	forge_cost_style.set_corner_radius_all(7)
-	forge_cost_style.shadow_color = Color(0.48, 0.22, 0.72, 0.22)
-	forge_cost_style.shadow_size = 5
-	forge_cost_badge.add_theme_stylebox_override("panel", forge_cost_style)
-	dim.add_child(forge_cost_badge)
-	var forge_cost_label := Label.new()
-	forge_cost_label.text = "✦  СТОИМОСТЬ: БЕСПЛАТНО"
-	forge_cost_label.position = Vector2(8.0, 3.0)
-	forge_cost_label.size = Vector2(234.0, 32.0)
-	forge_cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	forge_cost_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	forge_cost_label.add_theme_font_size_override("font_size", 11)
-	forge_cost_label.add_theme_color_override("font_color", Color("eed59c"))
-	forge_cost_badge.add_child(forge_cost_label)
 	var all_cards: Array = _game.deck + _game.hand + _game.discard + _game.exhaust_pile
 	var seen = {}
 	var cards_to_show: Array[String] = []
@@ -669,7 +647,7 @@ func show_upgrade_chooser() -> void:
 		wrap.add_child(count_lbl)
 		var action = Button.new()
 		action.name = "UpgradeActionButton"
-		action.text = "УЛУЧШИТЬ · БЕСПЛАТНО" if not cc.ends_with("+") else "УЛУЧШЕНА"
+		action.text = "УЛУЧШИТЬ" if not cc.ends_with("+") else "УЛУЧШЕНА"
 		action.position = Vector2(10, card_h + 29.0)
 		action.size = Vector2(cell_w - 54.0, 36.0)
 		action.disabled = cc.ends_with("+")
@@ -720,16 +698,6 @@ func show_upgrade_chooser() -> void:
 					_game.settings_panel = null
 				_game.show_upgrade_chooser()))
 		wrap.add_child(action)
-		var price_label := Label.new()
-		price_label.name = "UpgradePriceLabel"
-		price_label.text = "ЦЕНА: БЕСПЛАТНО" if not cc.ends_with("+") else "ЭФФЕКТ ПРИМЕНЁН"
-		price_label.position = Vector2(8.0, card_h + 67.0)
-		price_label.size = Vector2(cell_w - 16.0, 16.0)
-		price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		price_label.add_theme_font_size_override("font_size", 9)
-		price_label.add_theme_color_override("font_color", Color("e4c78d") if not cc.ends_with("+") else Color("98cda9"))
-		price_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		wrap.add_child(price_label)
 		var remove_btn = Button.new()
 		remove_btn.name = "RemoveCardIcon"
 		remove_btn.text = ""

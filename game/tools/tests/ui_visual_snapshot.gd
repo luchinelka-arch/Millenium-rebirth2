@@ -5,6 +5,7 @@ const MAIN_SCENE: PackedScene = preload("res://node_2d.tscn")
 var _output_dir := ""
 var _captured: Array[String] = []
 var _failures: Array[String] = []
+var _expected_window_size := Vector2i(1920, 1080)
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -14,13 +15,22 @@ func _run() -> void:
 	if _output_dir.is_empty():
 		_output_dir = "/tmp/runi-ui-screenshots"
 	DirAccess.make_dir_recursive_absolute(_output_dir)
-	DisplayServer.window_set_size(Vector2i(1920, 1080))
+	var width_text := OS.get_environment("UI_SCREENSHOT_WIDTH")
+	var height_text := OS.get_environment("UI_SCREENSHOT_HEIGHT")
+	if not width_text.is_empty() and not height_text.is_empty():
+		_expected_window_size = Vector2i(maxi(1280, width_text.to_int()), maxi(720, height_text.to_int()))
+	DisplayServer.window_set_size(_expected_window_size)
+	for _resize_frame in range(4):
+		await process_frame
 
 	var game: Node2D = MAIN_SCENE.instantiate()
 	root.add_child(game)
 	for _frame in range(8):
 		await process_frame
 	await create_timer(0.7).timeout
+	print("UI_WINDOW requested=%s canvas=%sx%s viewport=%s" % [str(_expected_window_size), str(game.VW), str(game.VH), str(root.get_visible_rect().size)])
+	if absf(game.VW - float(_expected_window_size.x)) > 2.0 or absf(game.VH - float(_expected_window_size.y)) > 2.0:
+		_failures.append("Logical UI canvas does not match requested test size: %sx%s" % [str(game.VW), str(game.VH)])
 	await _capture("01_title")
 
 	# Seed only in-memory preview data so every requested screen has representative content.
@@ -126,7 +136,6 @@ func _run() -> void:
 	var forge_upgrade_buttons := _find_nodes_by_name(game, "UpgradeActionButton")
 	var forge_remove_buttons := _find_nodes_by_name(game, "RemoveCardIcon")
 	var forge_upgrade_button: Button = null
-	var forge_price_label: Label = null
 	var forge_upgraded_button: Button = null
 	for candidate_node in forge_upgrade_buttons:
 		var candidate_button := candidate_node as Button
@@ -136,18 +145,18 @@ func _run() -> void:
 			if candidate_button.text == "УЛУЧШЕНА":
 				forge_upgraded_button = candidate_button
 			continue
-		var candidate_price := candidate_button.get_parent().find_child("UpgradePriceLabel", true, false) as Label
-		if candidate_price != null and candidate_price.text.contains("БЕСПЛАТНО"):
+		if candidate_button.text == "УЛУЧШИТЬ":
 			forge_upgrade_button = candidate_button
-			forge_price_label = candidate_price
 			break
 	var forge_remove_button: Button = null
 	for candidate_remove in forge_remove_buttons:
 		if candidate_remove is Button:
 			forge_remove_button = candidate_remove as Button
 			break
-	if forge_upgrade_button == null or forge_price_label == null:
-		_failures.append("Memory Forge enabled upgrade action or its matching free price label is missing")
+	if forge_upgrade_button == null:
+		_failures.append("Memory Forge enabled upgrade action is missing")
+	if _find_node_by_name(game, "ForgeUpgradeCostBadge") != null or _find_node_by_name(game, "UpgradePriceLabel") != null:
+		_failures.append("Memory Forge still displays a separate invented cost/currency label")
 	if forge_upgraded_button == null:
 		_failures.append("Memory Forge does not show the upgraded card state on its action button")
 	if forge_remove_button == null or forge_remove_button.icon == null or forge_remove_button.tooltip_text != "Убрать карту из колоды":
@@ -282,6 +291,8 @@ func _capture(file_stem: String) -> void:
 	if viewport_image == null or viewport_image.is_empty():
 		_failures.append("%s produced an empty viewport image" % file_stem)
 		return
+	if viewport_image.get_width() != _expected_window_size.x or viewport_image.get_height() != _expected_window_size.y:
+		_failures.append("%s viewport capture size %sx%s does not match requested %sx%s" % [file_stem, str(viewport_image.get_width()), str(viewport_image.get_height()), str(_expected_window_size.x), str(_expected_window_size.y)])
 	var file_path := _output_dir.path_join(file_stem + ".png")
 	var save_error := viewport_image.save_png(file_path)
 	if save_error != OK:
