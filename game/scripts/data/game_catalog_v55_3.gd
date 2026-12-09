@@ -175,6 +175,8 @@ const NAV_ICON_ART := {
     "achievements": preload("res://assets/ui/achievements/achievement_01.png")
 }
 
+const MAP_PROGRESS_CHECK_ART: Texture2D = preload("res://assets/ui/runi_v55/icons/check.svg")
+
 const STATUS_EFFECT_ICON_TEXTURES := {
 	"poison": preload("res://assets/ui/status_effects/poison.png"),
 	"burn": preload("res://assets/ui/status_effects/burn.png"),
