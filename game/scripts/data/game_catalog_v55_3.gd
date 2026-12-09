@@ -224,7 +224,7 @@ const CAMP_ACTION_ICONS := {
 
 const UI_PANEL_FRAME_ART = preload("res://assets/ui/panels/gothic_frame.png")
 
-const UI_PANEL_FRAME_LIGHT_ART = preload(служебная папка)
+const UI_PANEL_FRAME_LIGHT_ART = preload("res://assets/ui/v60/panels/frame_light.png")
 
 const ITEM_FRAME_COMMON: Texture2D = preload("res://assets/ui/item_frames/common.png")
 
