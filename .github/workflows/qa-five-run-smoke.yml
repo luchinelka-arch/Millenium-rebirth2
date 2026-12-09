@@ -6,7 +6,6 @@ on:
       - architecture/v55.3-modular
       - fix/escape-race-cancel-softlock
       - fix/ui-revisions-from-screenshots
-      - feat/ui-v60-art-assets
     paths:
       - "game/**"
       - ".github/workflows/qa-five-run-smoke.yml"
@@ -75,6 +74,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export PYTHONPYCACHEPREFIX="$RUNNER_TEMP/pycache"
           python3 -m py_compile game/tools/validate_v60_ui_pack.py
           python3 game/tools/validate_v60_ui_pack.py --help >/dev/null
 
