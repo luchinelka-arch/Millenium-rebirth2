@@ -767,12 +767,12 @@ func show_map() -> void:
 	# One clear access point replaces the cramped permanent rail. The popover
 	# uses the same purple/gold fantasy button art as the rest of the game.
 	var menu_items: Array = [
-		["Колода", Callable(_game, "show_deck_panel"), _game.V38_MAP_NODE_ART["chest"]],
-		["Зелья", Callable(_game, "show_potions_panel"), _game.POTION_ICON_TEXTURES["heart"]],
-		["Реликвии", Callable(_game, "show_relics_panel"), _game.MAP_RARITY_ICON_ART["epic"]],
-		["Квесты", Callable(_game, "show_quests_panel"), _game.V40_19_MAP_STORY_ART],
-		["Инвентарь", Callable(_game, "show_inventory"), _game.CUSTOM_CHEST_ART],
-		["Таланты", Callable(_game, "show_talent_tree"), _game.MAP_RARITY_ICON_ART["legendary"]]
+		["Колода", Callable(_game, "show_deck_panel"), _game.NAV_ICON_ART["deck"]],
+		["Зелья", Callable(_game, "show_potions_panel"), _game.NAV_ICON_ART["potions"]],
+		["Реликвии", Callable(_game, "show_relics_panel"), _game.NAV_ICON_ART["relics"]],
+		["Квесты", Callable(_game, "show_quests_panel"), _game.NAV_ICON_ART["journal"]],
+		["Инвентарь", Callable(_game, "show_inventory"), _game.NAV_ICON_ART["inventory"]],
+		["Таланты", Callable(_game, "show_talent_tree"), _game.NAV_ICON_ART["talents"]]
 	]
 	var chapter_w = clampf(226.0 * layout_scale, 226.0, 340.0)
 	var menu_toggle = Button.new()
@@ -933,7 +933,7 @@ func show_map() -> void:
 	progress_style.set_corner_radius_all(20)
 	progress_panel.add_theme_stylebox_override("panel", progress_style)
 	_game.map_layer.add_child(progress_panel)
-	var progress_gem = _game._map_add_texture_rect(progress_panel, "MapProgressGem", _game.MAP_RARITY_ICON_ART["epic"], Vector2(6, 5 * layout_scale), Vector2(46, 46) * layout_scale)
+	var progress_check = _game._map_add_texture_rect(progress_panel, "MapProgressCheck", _game.MAP_PROGRESS_CHECK_ART, Vector2(6, 5 * layout_scale), Vector2(46, 46) * layout_scale)
 	var prog_lbl = Label.new()
 	prog_lbl.name = "MapProgressText"
 	prog_lbl.text = "ПРОЙДЕНО · %d / %d" % [_game.floor_num - 1, _game.MAX_FLOORS]
