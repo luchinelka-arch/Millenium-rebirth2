@@ -85,6 +85,20 @@ jobs:
           set -euo pipefail
           python3 game/tools/validate_v60_ui_pack.py --archive game/assets/ui/v60/v60_ui_pack.zip --catalog game/scripts/data/game_catalog.gd
 
+      - name: Validate V60 inventory and achievement art in Godot when available
+        if: ${{ hashFiles('game/assets/ui/v60/inventory_v60/inventory_background.jpg') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/v60_ui_pack_smoke.gd 2>&1 | tee "$RUNNER_TEMP/v60-ui-smoke.log"
+          grep -F "V60_UI_PACK_SMOKE_SUMMARY passed=1 achievement_ids=44 unique_icons=43 empty_slots=5 decorations=12" "$RUNNER_TEMP/v60-ui-smoke.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/v60-ui-smoke.log"; then
+            echo "V60 UI runtime asset smoke test encountered a Godot script/type error."
+            exit 1
+          fi
+
       - name: Create read-only asset size audit
         shell: bash
         run: |
