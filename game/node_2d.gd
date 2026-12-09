@@ -79,8 +79,8 @@ func delete_save_file() -> void:
 func build_ui() -> void:
 	_architecture_modules["ui"].build_ui()
 
-func _style_fantasy_panel(panel: Panel, fill: Color = Color("111522"), edge: Color = Color("8c7141"), radius: int = 14) -> void:
-	_architecture_modules["ui"]._style_fantasy_panel(panel, fill, edge, radius)
+func _style_fantasy_panel(panel: Panel, fill: Color = Color("111522"), edge: Color = Color("8c7141"), radius: int = 14, light: bool = false) -> void:
+	_architecture_modules["ui"]._style_fantasy_panel(panel, fill, edge, radius, light)
 
 func _add_title_logo_glow(parent: Control) -> void:
 	_architecture_modules["ui"]._add_title_logo_glow(parent)

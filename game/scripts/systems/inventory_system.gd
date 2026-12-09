@@ -649,6 +649,13 @@ func show_relics_panel() -> void:
 	var first_relic = str(_game.RELICS.keys()[0]) if not _game.RELICS.is_empty() else ""
 	if first_relic != "": update_detail.call(first_relic)
 
+# Подгружает картинку пакета V60; если файла нет — возвращает null, и экран использует прежнюю графику.
+func _v60_texture(relative_path: String) -> Texture2D:
+	var path := "res://assets/ui/v60/%s" % relative_path
+	if ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return null
+
 func show_inventory() -> void:
 	_game.show_equip_panel()
 
@@ -659,7 +666,8 @@ func show_equip_panel() -> void:
 	dim.color = Color(0, 0, 0, 0)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(dim)
-	_game._add_scene_backdrop(dim, _game.TITLE_BACKGROUND_ART, 0.80)
+	var inventory_bg_art: Texture2D = _v60_texture("inventory_v60/inventory_background.png")
+	_game._add_scene_backdrop(dim, inventory_bg_art if inventory_bg_art != null else _game.TITLE_BACKGROUND_ART, 0.52 if inventory_bg_art != null else 0.80)
 	_game.settings_panel = dim
 	dim.set_meta("escape_closable", true)
 
@@ -667,7 +675,7 @@ func show_equip_panel() -> void:
 	panel.clip_contents = true
 	panel.position = Vector2(_game.VW * 0.5 - 560.0, _game.VH * 0.5 - 380.0)
 	panel.size = Vector2(1120, 760)
-	_game._style_fantasy_panel(panel, Color("111522"), Color("8c7141"), 16)
+	_game._style_fantasy_panel(panel, Color("0d101c", 0.90), Color("8c7141"), 16)
 	dim.add_child(panel)
 
 	var title = Label.new()
@@ -734,11 +742,11 @@ func show_equip_panel() -> void:
 	loadout_style.set_border_width_all(1)
 	loadout_style.set_corner_radius_all(12)
 	loadout.add_theme_stylebox_override("panel", loadout_style)
-	_game._style_fantasy_panel(loadout, Color("171b2b"), Color("66718f"), 12)
+	_game._style_fantasy_panel(loadout, Color("141829", 0.94), Color("66718f"), 10, true)
 	panel.add_child(loadout)
 	var loadout_title = Label.new()
 	loadout_title.text = "СНАРЯЖЕНИЕ"
-	loadout_title.position = Vector2(12, 18)
+	loadout_title.position = Vector2(12, 12)
 	loadout_title.size = Vector2(268, 22)
 	loadout_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	loadout_title.add_theme_font_size_override("font_size", 12)
@@ -813,9 +821,13 @@ func show_equip_panel() -> void:
 			empty_hover.border_color = Color("9d82be", 0.78)
 			for style_name in ["normal", "hover", "pressed", "disabled", "focus"]:
 				row_btn.add_theme_stylebox_override(style_name, empty_hover if style_name == "hover" else empty_style)
-			slot_icon.texture = _game._fit_ui_icon_texture(_game.make_game_icon_art(str(_game.EQUIP_SLOT_NAMES[slot]), "equipment", Color("68708a"), slot), Vector2i(54, 54))
-			slot_icon.position = Vector2(14, 14)
-			slot_icon.size = Vector2(54, 54)
+			var empty_slot_art: Texture2D = _v60_texture("inventory_v60/empty_%s.png" % slot)
+			if empty_slot_art != null:
+				slot_icon.texture = empty_slot_art
+			else:
+				slot_icon.texture = _game._fit_ui_icon_texture(_game.make_game_icon_art(str(_game.EQUIP_SLOT_NAMES[slot]), "equipment", Color("68708a"), slot), Vector2i(54, 54))
+			slot_icon.position = Vector2(12, 12)
+			slot_icon.size = Vector2(62, 62)
 			row_btn.add_child(slot_icon)
 			var empty_divider = ColorRect.new()
 			empty_divider.position = Vector2(82, 84)
@@ -887,13 +899,13 @@ func show_equip_panel() -> void:
 	stage_style.set_border_width_all(2)
 	stage_style.set_corner_radius_all(14)
 	stage.add_theme_stylebox_override("panel", stage_style)
-	_game._style_fantasy_panel(stage, Color("191d30"), Color("707da4"), 14)
+	_game._style_fantasy_panel(stage, Color("12162a", 0.55), Color("707da4"), 10, true)
 	stage.clip_contents = true
 	panel.add_child(stage)
 
 	var stage_title = Label.new()
 	stage_title.text = "РУНИ"
-	stage_title.position = Vector2(16, 12)
+	stage_title.position = Vector2(16, 10)
 	stage_title.size = Vector2(412, 28)
 	stage_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stage_title.add_theme_font_size_override("font_size", 18)
@@ -917,19 +929,26 @@ func show_equip_panel() -> void:
 	hero_shadow.scale = Vector2(0.74, 0.16)
 	hero_shadow.color = Color(0.0, 0.0, 0.0, 0.42)
 	stage.add_child(hero_shadow)
+	var v60_hero: Texture2D = _v60_texture("inventory_v60/runi_inventory.png")
 	var hero_preview = Node2D.new()
-	hero_preview.position = Vector2(222, 318 if _game.runi_hero_texture != null else 300)
+	hero_preview.position = Vector2(222, 276) if v60_hero != null else Vector2(222, 318 if _game.runi_hero_texture != null else 300)
 	stage.add_child(hero_preview)
 	var hero_sprite = Sprite2D.new()
-	hero_sprite.texture = _game._get_runi_hero_texture()
-	if _game.runi_hero_texture != null:
-		hero_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		hero_sprite.scale = Vector2(0.43, 0.43)
-	else:
+	if v60_hero != null:
+		# Портрет V60 — 360×630 с прозрачным фоном: 248×435 px на сцене, между заголовком и подписью.
+		hero_sprite.texture = v60_hero
 		hero_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		hero_sprite.scale = Vector2(7.6, 7.6)
+		hero_sprite.scale = Vector2(0.69, 0.69)
+	else:
+		hero_sprite.texture = _game._get_runi_hero_texture()
+		if _game.runi_hero_texture != null:
+			hero_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			hero_sprite.scale = Vector2(0.43, 0.43)
+		else:
+			hero_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			hero_sprite.scale = Vector2(7.6, 7.6)
 	hero_preview.add_child(hero_sprite)
-	if _game.runi_hero_texture == null:
+	if v60_hero == null and _game.runi_hero_texture == null:
 		_game.add_eye_glow(hero_sprite, -0.5, -8.5, 4.0)
 	# Чистый портрет без синтетических пиксельных накладок: они не совпадали с художественным стилем героя.
 
@@ -952,12 +971,12 @@ func show_equip_panel() -> void:
 	details_style.set_border_width_all(1)
 	details_style.set_corner_radius_all(12)
 	details.add_theme_stylebox_override("panel", details_style)
-	_game._style_fantasy_panel(details, Color("171b2b"), Color("66718f"), 12)
+	_game._style_fantasy_panel(details, Color("141829", 0.94), Color("66718f"), 10, true)
 	panel.add_child(details)
 
 	var details_title = Label.new()
 	details_title.text = "БОНУСЫ И ТАЛАНТЫ"
-	details_title.position = Vector2(12, 18)
+	details_title.position = Vector2(12, 12)
 	details_title.size = Vector2(284, 22)
 	details_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	details_title.add_theme_font_size_override("font_size", 12)
