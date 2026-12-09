@@ -1087,10 +1087,18 @@ func show_bestiary_panel() -> void:
 	_architecture_modules["quests"].show_bestiary_panel()
 
 func _achievement_emblem_texture(achievement_id: String) -> Texture2D:
+	# Prefer a dedicated, optically centered V60 emblem when the art pack is installed.
+	# companion_1 deliberately shares the friend artwork.
+	var slug := "friend" if achievement_id == "companion_1" else achievement_id
+	var path := "res://assets/ui/v60/achievement_icons/achievement_%s.png" % slug
+	if ResourceLoader.exists(path):
+		var icon := load(path) as Texture2D
+		if icon != null:
+			return icon
 	return _architecture_modules["art"].make_achievement_emblem_texture(achievement_id)
 
 func _make_achievement_emblem_texture(achievement_id: String) -> Texture2D:
-	return _architecture_modules["art"].make_achievement_emblem_texture(achievement_id)
+	return _achievement_emblem_texture(achievement_id)
 
 func _achievement_progress_info(achievement_id: String) -> Dictionary:
 	var current := 0
