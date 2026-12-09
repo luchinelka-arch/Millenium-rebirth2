@@ -79,8 +79,8 @@ func delete_save_file() -> void:
 func build_ui() -> void:
 	_architecture_modules["ui"].build_ui()
 
-func _style_fantasy_panel(panel: Panel, fill: Color = Color("111522"), edge: Color = Color("8c7141"), radius: int = 14) -> void:
-	_architecture_modules["ui"]._style_fantasy_panel(panel, fill, edge, radius)
+func _style_fantasy_panel(panel: Panel, fill: Color = Color("111522"), edge: Color = Color("8c7141"), radius: int = 14, light: bool = false) -> void:
+	_architecture_modules["ui"]._style_fantasy_panel(panel, fill, edge, radius, light)
 
 func _add_title_logo_glow(parent: Control) -> void:
 	_architecture_modules["ui"]._add_title_logo_glow(parent)
@@ -1087,10 +1087,18 @@ func show_bestiary_panel() -> void:
 	_architecture_modules["quests"].show_bestiary_panel()
 
 func _achievement_emblem_texture(achievement_id: String) -> Texture2D:
+	# Prefer a dedicated, optically centered V60 emblem when the art pack is installed.
+	# companion_1 deliberately shares the friend artwork.
+	var slug := "friend" if achievement_id == "companion_1" else achievement_id
+	var path := "res://assets/ui/v60/achievement_icons/achievement_%s.png" % slug
+	if ResourceLoader.exists(path):
+		var icon := load(path) as Texture2D
+		if icon != null:
+			return icon
 	return _architecture_modules["art"].make_achievement_emblem_texture(achievement_id)
 
 func _make_achievement_emblem_texture(achievement_id: String) -> Texture2D:
-	return _architecture_modules["art"].make_achievement_emblem_texture(achievement_id)
+	return _achievement_emblem_texture(achievement_id)
 
 func _achievement_progress_info(achievement_id: String) -> Dictionary:
 	var current := 0
@@ -1220,23 +1228,23 @@ func _decorate_achievement_progress() -> void:
 					status_label = candidate
 					break
 		if status_label != null:
-			status_label.size.x = row.custom_minimum_size.x - 174.0
+			status_label.size.x = row.custom_minimum_size.x - 126.0 - 14.0 - 92.0
 			status_label.add_theme_font_size_override("font_size", 14)
 		var current_value := int(progress_data.get("current", 0))
 		var target_value := maxi(1, int(progress_data.get("target", 1)))
 		var value_label := Label.new()
 		value_label.name = "AchievementProgressValue"
 		value_label.text = "%d / %d" % [current_value, target_value]
-		value_label.position = Vector2(row.custom_minimum_size.x - 88.0, 98.0)
-		value_label.size = Vector2(76.0, 20.0)
+		value_label.position = Vector2(row.custom_minimum_size.x - 14.0 - 90.0, 90.0)
+		value_label.size = Vector2(90.0, 20.0)
 		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		value_label.add_theme_font_size_override("font_size", 11)
+		value_label.add_theme_font_size_override("font_size", 12)
 		value_label.add_theme_color_override("font_color", Color("e6cc91") if has_achievement(achievement_id) else Color("c8b7df"))
 		row.add_child(value_label)
 		var progress_track := ColorRect.new()
 		progress_track.name = "AchievementProgressTrack"
-		progress_track.position = Vector2(84.0, 126.0)
-		progress_track.size = Vector2(row.custom_minimum_size.x - 100.0, 6.0)
+		progress_track.position = Vector2(126.0, 118.0)
+		progress_track.size = Vector2(row.custom_minimum_size.x - 126.0 - 14.0, 6.0)
 		progress_track.color = Color("30283d")
 		progress_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(progress_track)

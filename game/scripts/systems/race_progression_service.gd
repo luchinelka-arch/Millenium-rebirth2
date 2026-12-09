@@ -1255,11 +1255,11 @@ func show_race_chooser_legacy() -> void:
 		overlay.add_child(card)
 
 		var card_frame = NinePatchRect.new()
-		card_frame.texture = _game.UI_PANEL_FRAME_ART
-		card_frame.patch_margin_left = 34
-		card_frame.patch_margin_right = 34
-		card_frame.patch_margin_top = 34
-		card_frame.patch_margin_bottom = 34
+		card_frame.texture = _game.UI_PANEL_FRAME_LIGHT_ART
+		card_frame.patch_margin_left = 40
+		card_frame.patch_margin_right = 40
+		card_frame.patch_margin_top = 40
+		card_frame.patch_margin_bottom = 40
 		card_frame.draw_center = false
 		card_frame.anchor_right = 1.0
 		card_frame.anchor_bottom = 1.0
@@ -1395,11 +1395,11 @@ func show_race_chooser_legacy() -> void:
 	preview.add_theme_stylebox_override("panel", preview_style)
 	preview.clip_contents = true
 	var preview_frame = NinePatchRect.new()
-	preview_frame.texture = _game.UI_PANEL_FRAME_ART
-	preview_frame.patch_margin_left = 34
-	preview_frame.patch_margin_right = 34
-	preview_frame.patch_margin_top = 34
-	preview_frame.patch_margin_bottom = 34
+	preview_frame.texture = _game.UI_PANEL_FRAME_LIGHT_ART
+	preview_frame.patch_margin_left = 40
+	preview_frame.patch_margin_right = 40
+	preview_frame.patch_margin_top = 40
+	preview_frame.patch_margin_bottom = 40
 	preview_frame.draw_center = false
 	preview_frame.anchor_right = 1.0
 	preview_frame.anchor_bottom = 1.0

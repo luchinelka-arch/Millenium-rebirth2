@@ -600,31 +600,39 @@ func build_ui() -> void:
 	_game._layout_battle_navigation()
 	_game._ensure_global_settings_button()
 	_game._register_battle_overlay_nodes()
-func _style_fantasy_panel(panel: Panel, fill: Color = Color("111522"), edge: Color = Color("8c7141"), radius: int = 14) -> void:
+func _style_fantasy_panel(panel: Panel, fill: Color = Color("111522"), edge: Color = Color("8c7141"), radius: int = 14, light: bool = false) -> void:
 	if panel == null or not is_instance_valid(panel):
 		return
+	# V60: рамка стала легче. Внутренние панели (light = true) получают только тонкую линию без угловых
+	# украшений, а большие окна — узкую рамку с маленькими уголками, чтобы текст не накладывался на декор.
 	var sb = StyleBoxFlat.new()
 	sb.bg_color = fill
-	sb.border_color = edge
-	sb.set_border_width_all(2)
+	sb.border_color = edge.darkened(0.10) if light else edge
+	sb.set_border_width_all(1 if light else 2)
 	sb.set_corner_radius_all(radius)
-	sb.shadow_color = Color(0, 0, 0, 0.62)
-	sb.shadow_size = 16
-	sb.content_margin_left = 14.0
-	sb.content_margin_right = 14.0
-	sb.content_margin_top = 12.0
-	sb.content_margin_bottom = 12.0
+	sb.shadow_color = Color(0, 0, 0, 0.34 if light else 0.50)
+	sb.shadow_size = 6 if light else 12
+	sb.content_margin_left = 16.0
+	sb.content_margin_right = 16.0
+	sb.content_margin_top = 14.0
+	sb.content_margin_bottom = 14.0
 	panel.add_theme_stylebox_override("panel", sb)
-	# Reusable nine-slice gothic metalwork: preserves the ornate corners at any window size.
-	# The frame is transparent in the middle, so the caller's own dark fill remains visible.
+	if light:
+		# Внутренняя панель: никаких накладываемых текстур.
+		var old_frame := panel.get_node_or_null("GothicMetalFrame")
+		if old_frame != null:
+			old_frame.queue_free()
+		panel.set_meta("gothic_frame_added", true)
+		return
+	# Лёгкая рамка с уголками: 9-slice, поля 40 px вместо прежних 58, центр прозрачный.
 	if not panel.has_meta("gothic_frame_added"):
 		var frame = NinePatchRect.new()
 		frame.name = "GothicMetalFrame"
-		frame.texture = _game.UI_PANEL_FRAME_ART
-		frame.patch_margin_left = 58
-		frame.patch_margin_right = 58
-		frame.patch_margin_top = 58
-		frame.patch_margin_bottom = 58
+		frame.texture = _game.UI_PANEL_FRAME_LIGHT_ART
+		frame.patch_margin_left = 40
+		frame.patch_margin_right = 40
+		frame.patch_margin_top = 40
+		frame.patch_margin_bottom = 40
 		frame.draw_center = false
 		frame.anchor_left = 0.0
 		frame.anchor_top = 0.0
@@ -634,14 +642,14 @@ func _style_fantasy_panel(panel: Panel, fill: Color = Color("111522"), edge: Col
 		frame.offset_top = 0.0
 		frame.offset_right = 0.0
 		frame.offset_bottom = 0.0
-		frame.visible = panel.size.x >= 170.0 and panel.size.y >= 120.0
+		frame.visible = panel.size.x >= 240.0 and panel.size.y >= 160.0
 		frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_child(frame)
 		panel.move_child(frame, 0)
 		panel.resized.connect(func() -> void:
 			if is_instance_valid(frame):
-				frame.visible = panel.size.x >= 170.0 and panel.size.y >= 120.0
+				frame.visible = panel.size.x >= 240.0 and panel.size.y >= 160.0
 		)
 		panel.set_meta("gothic_frame_added", true)
 
@@ -671,20 +679,21 @@ func _add_rune_frame_diamonds(target: Control, tint: Color) -> void:
 	if target == null or not is_instance_valid(target) or target.has_meta("rune_frame_diamonds_added"):
 		return
 	target.set_meta("rune_frame_diamonds_added", true)
-	# Reusable nine-slice rune metalwork; its transparent centre leaves the panel surface and text untouched.
-	if _game.UI_PANEL_FRAME_ART != null:
+	# V60: лёгкая 9-slice рамка с прозрачным центром; текст и фон панели она не закрывает.
+	# Маленькие элементы (энергия, сумка зелий) остаются без текстурной рамки: им хватает границы и ромбиков.
+	if _game.UI_PANEL_FRAME_LIGHT_ART != null and minf(target.size.x, target.size.y) >= 120.0:
 		var rune_frame := NinePatchRect.new()
 		rune_frame.name = "ReusableRuneNineSliceFrame"
-		rune_frame.texture = _game.UI_PANEL_FRAME_ART
-		rune_frame.patch_margin_left = 58
-		rune_frame.patch_margin_right = 58
-		rune_frame.patch_margin_top = 58
-		rune_frame.patch_margin_bottom = 58
+		rune_frame.texture = _game.UI_PANEL_FRAME_LIGHT_ART
+		rune_frame.patch_margin_left = 40
+		rune_frame.patch_margin_right = 40
+		rune_frame.patch_margin_top = 40
+		rune_frame.patch_margin_bottom = 40
 		rune_frame.draw_center = false
 		rune_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		rune_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		rune_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rune_frame.modulate = Color(0.92, 0.84, 1.0, 0.90)
+		rune_frame.modulate = Color(0.92, 0.84, 1.0, 0.85)
 		target.add_child(rune_frame)
 		target.move_child(rune_frame, 0)
 	var points := [

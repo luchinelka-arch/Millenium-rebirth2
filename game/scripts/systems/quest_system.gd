@@ -673,6 +673,17 @@ func _achievement_emblem_texture(achievement_id: String) -> Texture2D:
 		15: ["boss_x3", "boss_4", "boss_8"],
 		16: ["ending_true", "floor_100"]
 	}
+	# V60: у каждого достижения своя круглая иконка 128x128 (assets/ui/v60/achievement_icons).
+	# У companion_1 отдельной иконки нет - берём иконку группы спутников.
+	var icon_id := achievement_id
+	if icon_id == "companion_1":
+		icon_id = "companion_3"
+	var v60_path := "res://assets/ui/v60/achievement_icons/achievement_%s.png" % icon_id
+	if ResourceLoader.exists(v60_path):
+		var v60_texture := load(v60_path) as Texture2D
+		if v60_texture != null:
+			return v60_texture
+	# запасной вариант: прежние общие иконки по группам
 	var icon_index = 1
 	for candidate in groups:
 		if achievement_id in groups[candidate]:
@@ -763,60 +774,67 @@ func show_achievements() -> void:
 		var def: Dictionary = _game.ACHIEVEMENTS[id]
 		var unlocked = _game.has_achievement(str(id))
 		var row = Panel.new()
-		row.custom_minimum_size = Vector2((sc.size.x - 50.0) * 0.5, 140.0)
+		row.name = "AchievementCard"
+		row.custom_minimum_size = Vector2((sc.size.x - 50.0) * 0.5, 132.0)
 		var row_style = StyleBoxFlat.new()
-		row_style.bg_color = Color(0.075, 0.082, 0.12, 0.96) if unlocked else Color(0.045, 0.047, 0.073, 0.94)
-		row_style.border_color = Color("b18b5b") if unlocked else Color("544b66")
-		row_style.set_border_width_all(1)
-		row_style.set_corner_radius_all(8)
+		row_style.bg_color = Color(0.095, 0.080, 0.135, 0.97) if unlocked else Color(0.050, 0.048, 0.072, 0.94)
+		row_style.border_color = Color("c9a064") if unlocked else Color("4a4259")
+		row_style.set_border_width_all(2 if unlocked else 1)
+		row_style.set_corner_radius_all(10)
 		row.add_theme_stylebox_override("panel", row_style)
 		grid.add_child(row)
+		# круглая подложка под иконку: золотистое свечение у полученных, тёмная у закрытых
 		var emblem = Panel.new()
-		emblem.position = Vector2(14, 24)
-		emblem.size = Vector2(58, 58)
-		emblem.clip_contents = true
+		emblem.name = "AchievementEmblemFrame"
+		emblem.position = Vector2(14, 18)
+		emblem.size = Vector2(96, 96)
+		emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var emblem_style = StyleBoxFlat.new()
-		emblem_style.bg_color = Color("34264a") if unlocked else Color("22202f")
-		emblem_style.border_color = Color("d2ad71") if unlocked else Color("5d526d")
-		emblem_style.set_border_width_all(1)
-		emblem_style.set_corner_radius_all(7)
+		emblem_style.bg_color = Color(0.30, 0.21, 0.10, 0.55) if unlocked else Color(0.10, 0.09, 0.14, 0.85)
+		emblem_style.set_corner_radius_all(48)
+		emblem_style.shadow_color = Color(0.93, 0.72, 0.36, 0.38) if unlocked else Color(0, 0, 0, 0)
+		emblem_style.shadow_size = 7 if unlocked else 0
 		emblem.add_theme_stylebox_override("panel", emblem_style)
 		row.add_child(emblem)
+		# сама иконка вписана целиком: 88x88 внутри круга 96x96, без обрезки по краям
 		var emblem_art = TextureRect.new()
 		emblem_art.name = "AchievementEmblem"
-		emblem_art.texture = _game._achievement_emblem_texture(str(id))
-		emblem_art.position = Vector2(5, 5)
-		emblem_art.size = Vector2(48, 48)
-		emblem_art.clip_contents = true
+		# сначала режим растягивания, потом текстура и размер: иначе Godot оставит размер 128x128
 		emblem_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		emblem_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		emblem_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		emblem_art.modulate = Color(1, 1, 1, 1) if unlocked else Color(0.43, 0.43, 0.52, 0.82)
+		emblem_art.texture = _game._achievement_emblem_texture(str(id))
+		emblem_art.custom_minimum_size = Vector2(88, 88)
+		emblem_art.position = Vector2(4, 4)
+		emblem_art.size = Vector2(88, 88)
+		emblem_art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		emblem_art.modulate = Color(1, 1, 1, 1) if unlocked else Color(0.36, 0.36, 0.44, 0.88)
 		emblem_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		emblem.add_child(emblem_art)
+		var text_x := 126.0
+		var text_w: float = row.custom_minimum_size.x - text_x - 14.0
 		var name_label = Label.new()
 		name_label.text = str(def.get("name", "Достижение"))
-		name_label.position = Vector2(84, 12)
-		name_label.size = Vector2(row.custom_minimum_size.x - 98.0, 28)
-		name_label.add_theme_font_size_override("font_size", 17)
-		name_label.add_theme_color_override("font_color", Color("f1d49a") if unlocked else Color("d3c8dc"))
+		name_label.position = Vector2(text_x, 10)
+		name_label.size = Vector2(text_w, 28)
+		name_label.add_theme_font_size_override("font_size", 18)
+		name_label.add_theme_color_override("font_color", Color("f1d49a") if unlocked else Color("cfc5da"))
 		name_label.clip_text = true
 		row.add_child(name_label)
 		var desc_label = Label.new()
 		desc_label.text = str(def.get("desc", ""))
-		desc_label.position = Vector2(84, 43)
-		desc_label.size = Vector2(row.custom_minimum_size.x - 98.0, 48)
+		desc_label.position = Vector2(text_x, 40)
+		desc_label.size = Vector2(text_w, 44)
 		desc_label.add_theme_font_size_override("font_size", 14)
-		desc_label.add_theme_color_override("font_color", Color("d2d0dc") if unlocked else Color("938da0"))
+		desc_label.add_theme_color_override("font_color", Color("d6d3e0") if unlocked else Color("9a94a8"))
 		desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc_label.clip_text = true
 		row.add_child(desc_label)
 		var state = Label.new()
 		state.text = "✓ ПОЛУЧЕНО" if unlocked else "ЕЩЁ НЕ ПОЛУЧЕНО"
-		state.position = Vector2(84, 101)
-		state.size = Vector2(row.custom_minimum_size.x - 98.0, 24)
-		state.add_theme_font_size_override("font_size", 15)
-		state.add_theme_color_override("font_color", Color("e5c27a") if unlocked else Color("858091"))
+		state.position = Vector2(text_x, 88)
+		state.size = Vector2(text_w, 22)
+		state.add_theme_font_size_override("font_size", 14)
+		state.add_theme_color_override("font_color", Color("e5c27a") if unlocked else Color("8a8497"))
 		row.add_child(state)
 	var close = Button.new()
 	close.text = "ЗАКРЫТЬ"

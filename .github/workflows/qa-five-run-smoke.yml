@@ -9,6 +9,12 @@ on:
     paths:
       - "game/**"
       - ".github/workflows/qa-five-run-smoke.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "game/**"
+      - ".github/workflows/qa-five-run-smoke.yml"
   workflow_dispatch:
 
 permissions:
@@ -50,6 +56,65 @@ jobs:
             echo "Godot editor import found a script error."
             exit 1
           fi
+
+      - name: Verify the cleared-node checkmark asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/v60_checkmark_smoke.gd 2>&1 | tee "$RUNNER_TEMP/v60-checkmark.log"
+          grep -F "V60_CHECKMARK_SUMMARY passed=1 failed=0" "$RUNNER_TEMP/v60-checkmark.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/v60-checkmark.log"; then
+            echo "Cleared-node checkmark smoke test encountered a Godot script/type error."
+            exit 1
+          fi
+
+      - name: Check V60 UI pack validator syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPYCACHEPREFIX="$RUNNER_TEMP/pycache"
+          python3 -m py_compile game/tools/validate_v60_ui_pack.py
+          python3 game/tools/validate_v60_ui_pack.py --help >/dev/null
+
+      - name: Validate V60 UI art pack when available
+        if: ${{ hashFiles('game/assets/ui/v60/v60_ui_pack.zip') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 game/tools/validate_v60_ui_pack.py --archive game/assets/ui/v60/v60_ui_pack.zip --catalog game/scripts/data/game_catalog.gd
+
+      - name: Validate V60 inventory and achievement art in Godot when available
+        if: ${{ hashFiles('game/assets/ui/v60/inventory_v60/inventory_background.png') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/v60_ui_pack_smoke.gd 2>&1 | tee "$RUNNER_TEMP/v60-ui-smoke.log"
+          grep -F "V60_UI_PACK_SMOKE_SUMMARY passed=1 achievement_ids=44 unique_icons=43 empty_slots=5 decorations=12" "$RUNNER_TEMP/v60-ui-smoke.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/v60-ui-smoke.log"; then
+            echo "V60 UI runtime asset smoke test encountered a Godot script/type error."
+            exit 1
+          fi
+
+      - name: Create read-only asset size audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 game/tools/asset_audit.py --output "$RUNNER_TEMP/asset-audit"
+          test -s "$RUNNER_TEMP/asset-audit/asset_audit.md"
+          test -s "$RUNNER_TEMP/asset-audit/asset_inventory.csv"
+
+      - name: Upload read-only asset audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Millenium-Rebirth-Asset-Audit
+          path: ${{ runner.temp }}/asset-audit/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Run five fresh map-to-combat smoke tests
         shell: bash
