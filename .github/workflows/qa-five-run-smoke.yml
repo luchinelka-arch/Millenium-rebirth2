@@ -71,6 +71,23 @@ jobs:
             exit 1
           fi
 
+      - name: Create read-only asset size audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 game/tools/asset_audit.py --output "$RUNNER_TEMP/asset-audit"
+          test -s "$RUNNER_TEMP/asset-audit/asset_audit.md"
+          test -s "$RUNNER_TEMP/asset-audit/asset_inventory.csv"
+
+      - name: Upload read-only asset audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Millenium-Rebirth-Asset-Audit
+          path: ${{ runner.temp }}/asset-audit/
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Run five fresh map-to-combat smoke tests
         shell: bash
         run: |
