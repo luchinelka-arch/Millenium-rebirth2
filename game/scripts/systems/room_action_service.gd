@@ -156,6 +156,8 @@ func show_shop_room(is_reroll := false) -> void:
 	_game.switch_music("calm")
 	_game.play_sfx(_game.sfx_chest)
 	if not is_reroll:
+		# Звук входа — только при настоящем входе, а не при перерисовке после покупки.
+		_game._play_shop_enter_sound()
 		_game.shop_reroll_count = 0
 		# Одна случайная реплика на одно посещение; обновление ассортимента её не меняет.
 		_game.shop_joke_for_visit.clear()
@@ -388,6 +390,7 @@ func show_shop_room(is_reroll := false) -> void:
 				return
 			if ci < _game.shop_cards.size() and _game.shop_cards[ci] != "":
 				_game.gold -= price
+				_game._play_shop_purchase_sound()
 				_game.deck.append(_game.shop_cards[ci])
 				_game._refill_shop_card_slot(ci)
 				_game.quest_counters["purchases"] = int(_game.quest_counters.get("purchases", 0)) + 1
@@ -599,6 +602,7 @@ func show_shop_room(is_reroll := false) -> void:
 				return
 			if ei < _game.shop_items.size() and _game.shop_items[ei] != "":
 				_game.gold -= price
+				_game._play_shop_purchase_sound()
 				if item_is_cursed:
 					var curse_pool = _game._curse_card_pool()
 					var shop_curse: String = curse_pool[randi() % curse_pool.size()] if not curse_pool.is_empty() else "Проклятие"
@@ -737,6 +741,7 @@ func show_shop_room(is_reroll := false) -> void:
 				_game.available_quests.erase(quest_to_buy)
 			else:
 				_game.gold -= 50
+				_game._play_shop_purchase_sound()
 				_game._track_quest(quest_to_buy)
 				_game.shop_quest_bought = true
 				_game.quest_counters["purchases"] = int(_game.quest_counters.get("purchases", 0)) + 1
@@ -794,6 +799,7 @@ func show_shop_room(is_reroll := false) -> void:
 			return
 		if not _game.shop_heal_bought and _game.player_hp < _game.player_max_hp:
 			_game.gold -= 35
+			_game._play_shop_purchase_sound()
 			_game.player_hp = mini(_game.player_hp + 20, _game.player_max_hp)
 			_game.shop_heal_bought = true
 			overlay.queue_free()
@@ -819,6 +825,7 @@ func show_shop_room(is_reroll := false) -> void:
 			return
 		if has_non_curse_card:
 			_game.gold -= 50
+			_game._play_shop_purchase_sound()
 			overlay.queue_free()
 			_game.show_card_chooser("Выберите карту для удаления", false, func(cname: String) -> void:
 				_game._deck_remove_one(cname)
@@ -842,6 +849,7 @@ func show_shop_room(is_reroll := false) -> void:
 			return
 		if _game.gold >= reroll_cost:
 			_game.gold -= reroll_cost
+			_game._play_shop_purchase_sound()
 			_game.shop_reroll_count += 1
 			_game._roll_shop()
 			overlay.queue_free()
@@ -2275,6 +2283,7 @@ func show_rest_room() -> void:
 	if _game.end_btn: _game.end_btn.disabled = true
 	_game.switch_music("calm")
 	_game.play_sfx(_game.sfx_heal)
+	_game._start_campfire_ambience()
 	var overlay = ColorRect.new()
 	overlay.size = Vector2(_game.VW, _game.VH)
 	overlay.color = Color(0, 0, 0, 0)

@@ -625,6 +625,7 @@ func _settings_build_sound_page(content: VBoxContainer) -> void:
 	radio_next.pressed.connect(func() -> void: _game._cycle_radio_track(1))
 	radio_row.add_child(radio_next)
 	content.add_child(radio_row)
+	_game._settings_add_radio_mode_row(content)
 	# Keep the legacy OptionButton node hidden for compatibility with existing preference code.
 	_game.radio_option = OptionButton.new()
 	_game.radio_option.name = "SettingsRadioTrackSource"
@@ -633,6 +634,51 @@ func _settings_build_sound_page(content: VBoxContainer) -> void:
 		_game.radio_option.add_item(str(track["name"]))
 	_game.radio_option.select(clampi(_game.radio_track_index, 0, maxi(0, _game.RADIO_TRACKS.size() - 1)))
 	content.add_child(_game.radio_option)
+
+func _settings_add_radio_mode_row(content: VBoxContainer) -> void:
+	# Два режима радио: «Один трек» повторяет выбранную песню, «Подряд» играет список
+	# по очереди и после последнего трека возвращается к первому.
+	content.add_child(_game._make_settings_label("РЕЖИМ РАДИО", 11, Color("e0c28f")))
+	var mode_row = HBoxContainer.new()
+	mode_row.name = "SettingsRadioModeRow"
+	mode_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	mode_row.custom_minimum_size = Vector2(0, 48)
+	mode_row.add_theme_constant_override("separation", 14)
+	var group = ButtonGroup.new()
+	var single_btn = Button.new()
+	single_btn.name = "SettingsRadioModeSingle"
+	single_btn.text = "ОДИН ТРЕК ПО КРУГУ"
+	var chain_btn = Button.new()
+	chain_btn.name = "SettingsRadioModePlaylist"
+	chain_btn.text = "ПОДРЯД ПО СПИСКУ"
+	var mode_note = _game._make_settings_label("", 11, Color("b7a9c8"))
+	mode_note.name = "SettingsRadioModeNote"
+	mode_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mode_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for pair in [[single_btn, false], [chain_btn, true]]:
+		var btn: Button = pair[0]
+		btn.toggle_mode = true
+		btn.button_group = group
+		btn.custom_minimum_size = Vector2(250, 40)
+		btn.button_pressed = (bool(pair[1]) == _game.radio_playlist_mode)
+		_game._settings_style_text_button(btn, Color("e9d8fa"), 14, "nav_idle")
+		mode_row.add_child(btn)
+	var refresh = func() -> void:
+		for pair in [[single_btn, false], [chain_btn, true]]:
+			var b: Button = pair[0]
+			var active = bool(pair[1]) == _game.radio_playlist_mode
+			_game._settings_apply_button_frame(b, "nav_active" if active else "nav_idle")
+			b.add_theme_color_override("font_color", Color("fff0d4") if active else Color("cbb9de"))
+		mode_note.text = "Песни идут одна за другой; после последней снова играет первая." if _game.radio_playlist_mode else "Играет выбранная песня и повторяется, пока вы не выберете другую."
+	single_btn.pressed.connect(func() -> void:
+		_game._set_radio_playlist_mode(false)
+		refresh.call())
+	chain_btn.pressed.connect(func() -> void:
+		_game._set_radio_playlist_mode(true)
+		refresh.call())
+	refresh.call()
+	content.add_child(mode_row)
+	content.add_child(mode_note)
 
 func _settings_style_option_button(option: OptionButton) -> void:
 	if option == null: return
@@ -1308,6 +1354,7 @@ func _return_to_title_preserve_progress() -> void:
 	if _game.music_player != null and is_instance_valid(_game.music_player):
 		_game.music_player.stop()
 	_game.music_player = null
+	_game.campfire_ambience_player = null
 	_game.current_music_key = ""
 	_game.sfx_players.clear()
 	for child in _game.get_children():
