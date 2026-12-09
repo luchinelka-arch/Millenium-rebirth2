@@ -775,7 +775,7 @@ func show_achievements() -> void:
 		var unlocked = _game.has_achievement(str(id))
 		var row = Panel.new()
 		row.name = "AchievementCard"
-		row.custom_minimum_size = Vector2((sc.size.x - 50.0) * 0.5, 120.0)
+		row.custom_minimum_size = Vector2((sc.size.x - 50.0) * 0.5, 132.0)
 		var row_style = StyleBoxFlat.new()
 		row_style.bg_color = Color(0.095, 0.080, 0.135, 0.97) if unlocked else Color(0.050, 0.048, 0.072, 0.94)
 		row_style.border_color = Color("c9a064") if unlocked else Color("4a4259")
@@ -786,7 +786,7 @@ func show_achievements() -> void:
 		# круглая подложка под иконку: золотистое свечение у полученных, тёмная у закрытых
 		var emblem = Panel.new()
 		emblem.name = "AchievementEmblemFrame"
-		emblem.position = Vector2(14, 12)
+		emblem.position = Vector2(14, 18)
 		emblem.size = Vector2(96, 96)
 		emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var emblem_style = StyleBoxFlat.new()
@@ -799,11 +799,13 @@ func show_achievements() -> void:
 		# сама иконка вписана целиком: 88x88 внутри круга 96x96, без обрезки по краям
 		var emblem_art = TextureRect.new()
 		emblem_art.name = "AchievementEmblem"
-		emblem_art.texture = _game._achievement_emblem_texture(str(id))
-		emblem_art.position = Vector2(4, 4)
-		emblem_art.size = Vector2(88, 88)
+		# сначала режим растягивания, потом текстура и размер: иначе Godot оставит размер 128x128
 		emblem_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		emblem_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		emblem_art.texture = _game._achievement_emblem_texture(str(id))
+		emblem_art.custom_minimum_size = Vector2(88, 88)
+		emblem_art.position = Vector2(4, 4)
+		emblem_art.size = Vector2(88, 88)
 		emblem_art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		emblem_art.modulate = Color(1, 1, 1, 1) if unlocked else Color(0.36, 0.36, 0.44, 0.88)
 		emblem_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
