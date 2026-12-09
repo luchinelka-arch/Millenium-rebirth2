@@ -6,6 +6,13 @@ on:
       - architecture/v55.3-modular
       - fix/escape-race-cancel-softlock
       - fix/ui-revisions-from-screenshots
+      - feat/ui-v60-art-assets
+    paths:
+      - "game/**"
+      - ".github/workflows/qa-five-run-smoke.yml"
+  pull_request:
+    branches:
+      - main
     paths:
       - "game/**"
       - ".github/workflows/qa-five-run-smoke.yml"
@@ -48,6 +55,19 @@ jobs:
           "$GODOT" --headless --editor --path game --quit 2>&1 | tee "$RUNNER_TEMP/editor-import.log"
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" "$RUNNER_TEMP/editor-import.log"; then
             echo "Godot editor import found a script error."
+            exit 1
+          fi
+
+      - name: Verify the cleared-node checkmark asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/v60_checkmark_smoke.gd 2>&1 | tee "$RUNNER_TEMP/v60-checkmark.log"
+          grep -F "V60_CHECKMARK_SUMMARY passed=1 failed=0" "$RUNNER_TEMP/v60-checkmark.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/v60-checkmark.log"; then
+            echo "Cleared-node checkmark smoke test encountered a Godot script/type error."
             exit 1
           fi
 
