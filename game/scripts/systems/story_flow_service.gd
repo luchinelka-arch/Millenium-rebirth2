@@ -270,6 +270,13 @@ func _restore_player_music_after_ending() -> void:
 			_game.ensure_music()
 
 func _finish_ending_comic(start_new_run: bool) -> void:
+	var summary: Variant = _game._architecture_modules["run_summary"]
+	if summary.has_pending():
+		summary.show_summary(func() -> void: _finish_ending_comic_now(start_new_run))
+		return
+	_finish_ending_comic_now(start_new_run)
+
+func _finish_ending_comic_now(start_new_run: bool) -> void:
 	if start_new_run:
 		# Возвращаем выбранный режим ДО старта нового забега: start_run сам
 		# поднимет правильный радио-трек, а не процедурную заглушку.
@@ -311,6 +318,9 @@ func _return_to_title_after_ending() -> void:
 	_game.show_title_screen()
 	_game._ensure_global_settings_button()
 	_game.ensure_music()
+	var pending_summary: Variant = _game._architecture_modules["run_summary"]
+	if pending_summary.has_pending():
+		pending_summary.show_summary()
 
 func show_ending() -> void:
 	_game.busy = true
@@ -344,6 +354,7 @@ func show_ending() -> void:
 			_game.unlock_achievement("ending_neutral")
 	# Победный сейв не должен предлагать продолжить уже завершённый забег.
 	_game.delete_save_file()
+	_game._architecture_modules["heritage"].finish_run("win", ending)
 	_game.show_ending_comic(ending)
 
 
@@ -592,4 +603,5 @@ func game_over() -> void:
 	_game.save_meta()
 	_game.unlock_achievement("ending_bad" if not dark_death else "ending_dark")
 	_game.delete_save_file()
+	_game._architecture_modules["heritage"].finish_run("defeat", ending)
 	_game.show_ending_comic(ending)

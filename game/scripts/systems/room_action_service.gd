@@ -317,7 +317,7 @@ func show_shop_room(is_reroll := false) -> void:
 		var cname: String = str(_game.shop_cards[i])
 		if cname == "" or not _game.CARDS.has(cname):
 			continue
-		var price: int = 40 + int(_game.CARDS[cname]["cost"]) * 15
+		var price: int = _game._architecture_modules["heritage"].shop_price(40 + int(_game.CARDS[cname]["cost"]) * 15)
 		var wrap = Control.new()
 		wrap.position = Vector2(cards_start + i * (card_w + card_gap), 30.0)
 		wrap.size = Vector2(card_w, card_h + 42.0)
@@ -417,7 +417,7 @@ func show_shop_room(is_reroll := false) -> void:
 		var ename: String = str(_game.shop_items[i])
 		if ename == "" or not _game.EQUIP_DEFS.has(ename):
 			continue
-		var base_item_price: int = 60 + int(_game.EQUIP_DEFS[ename]["val"]) * 10
+		var base_item_price: int = _game._architecture_modules["heritage"].shop_price(60 + int(_game.EQUIP_DEFS[ename]["val"]) * 10)
 		var item_is_cursed = bool(_game.EQUIP_DEFS[ename].get("cursed", false))
 		var price: int = maxi(1, int(round(float(base_item_price) * 0.50))) if item_is_cursed else base_item_price
 		var slot: String = str(_game.EQUIP_DEFS[ename]["slot"])

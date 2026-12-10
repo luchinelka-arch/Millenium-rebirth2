@@ -21,6 +21,10 @@ const MODULE_SCRIPTS := {
 	"ui": preload("res://scripts/ui/fantasy_ui_factory.gd"),
 	"visual": preload("res://scripts/systems/visual_feedback_service.gd"),
 	"story": preload("res://scripts/systems/story_flow_service.gd"),
+	"heritage": preload("res://scripts/systems/heritage_service.gd"),
+	"ornate": preload("res://scripts/ui/ornate_ui.gd"),
+	"heritage_ui": preload("res://scripts/ui/heritage_ui.gd"),
+	"run_summary": preload("res://scripts/ui/run_summary_ui.gd"),
 }
 
 var _game: Variant = null

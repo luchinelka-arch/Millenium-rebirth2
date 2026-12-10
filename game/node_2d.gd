@@ -782,7 +782,7 @@ func _style_race_tree_scrollbar(scroll: ScrollContainer) -> void:
 	_architecture_modules["race"]._style_race_tree_scrollbar(scroll)
 
 func show_talent_tree(race_override: String = "", read_only_preview: bool = false, preview_parent: Control = null) -> void:
-	_architecture_modules["race"].show_talent_tree(race_override, read_only_preview, preview_parent)
+	_architecture_modules["heritage_ui"].show_tree(race_override, read_only_preview, preview_parent)
 
 func _unlock_race_talent(tid: String) -> void:
 	_architecture_modules["race"]._unlock_race_talent(tid)

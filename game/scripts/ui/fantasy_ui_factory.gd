@@ -1281,6 +1281,11 @@ func style_button(btn: Button, color: Color, add_ornaments: bool = true, legacy_
 	var square_skin = not is_portrait_card and not compact_skin and button_width >= 120.0 and button_height >= 120.0 and absf(button_width - button_height) <= maxf(button_width, button_height) * 0.30
 	var short_skin = not is_portrait_card and not compact_skin and not square_skin and button_width >= 80.0 and button_height > 0.0 and button_height < 50.0
 	var skin_prefix = "card_" if is_portrait_card else ("small_" if compact_skin else ("square_" if square_skin else ("short_" if short_skin else "")))
+	# Обычные текстовые кнопки — орнаментные надписи в стиле титульного экрана (без плашек).
+	if not legacy_skin and not is_portrait_card and not compact_skin and not square_skin and not btn.has_meta("runi_keep_legacy_skin") and btn.icon == null and btn.text.strip_edges() != "":
+		_game._architecture_modules["ornate"].style_button(btn, Color("c9b3f0").lerp(color, 0.85 if semantic_action else 0.25))
+		_game._attach_runi_button_feedback(btn)
+		return
 	var asset_folder = "buttons_legacy" if legacy_skin else "buttons"
 	var use_horizontal_plate = not is_portrait_card and not square_skin and not compact_skin
 	var normal_style: StyleBoxTexture = _game._button_style_texture(skin_prefix + "normal", asset_folder) if use_horizontal_plate else null

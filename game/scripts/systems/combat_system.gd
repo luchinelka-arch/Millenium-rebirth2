@@ -141,6 +141,7 @@ func new_enemy() -> void:
 	_game.race_crown_card_used = false
 	_game.race_crown_guard_used = false
 	_game.race_crown_revive_used = false
+	_game._architecture_modules["heritage"].on_battle_start()
 	_game.first_attack_done = false
 	_game._floor_won_guard = false
 	_game.enemies.clear()
@@ -495,6 +496,7 @@ func start_turn() -> void:
 	_game.discard.append_array(_game.hand)
 	_game.hand.clear()
 	_game.draw_cards(5 + _game.player_draw_per_turn + int(_game._equipment_bonus("draw")))
+	_game._architecture_modules["heritage"].stat("turns", 1)
 	_game._apply_curse_upkeep()
 	if _game.player_hp_drain_per_turn > 0:
 		_game.player_hp -= _game.player_hp_drain_per_turn
@@ -659,6 +661,7 @@ func deal_damage_to(e_idx: int, dmg: int, ignore_block := false) -> void:
 			_game.gold += kill_gold
 			_game.quest_counters["gold"] = int(_game.quest_counters.get("gold", 0)) + kill_gold
 	_game.quest_counters["dmg_dealt"] = int(_game.quest_counters.get("dmg_dealt", 0)) + real
+	_game._architecture_modules["heritage"].stat_max("best_hit", real)
 	_game.play_sfx(_game.sfx_hit)
 	if e.has("visual") and is_instance_valid(e["visual"]):
 		_game.flash(e["visual"], 1.0)
@@ -851,6 +854,7 @@ func _on_end_turn() -> void:
 				if dmg > 0:
 					_game.player_hp -= dmg
 					_game.total_floor_damage += dmg
+					_game._architecture_modules["heritage"].stat("dmg_taken", dmg)
 					_game.floor_no_damage = false
 					_game.play_sfx(_game.sfx_hurt)
 					_game._set_runi_animation("hurt")

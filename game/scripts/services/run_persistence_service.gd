@@ -77,7 +77,7 @@ func save_run_file() -> void:
 		"deck":_game.deck,"hand":_game.hand,"discard":_game.discard,"exhaust_pile":_game.exhaust_pile,"starter_deck_seeded":_game.starter_deck_seeded,
 		"auto_upgrades":_game.auto_upgrades,
 		"equipment":_game.equipment,"potions":_game.potions,"companions":_game.companions,"relics":_game.relics,
-		"difficulty":_game.difficulty,"block":_game.player_block,"quests":qser,"quest_counters":_game.quest_counters,
+		"difficulty":_game.difficulty,"block":_game.player_block,"quests":qser,"quest_counters":_game.quest_counters, "run_stats":_game._architecture_modules["heritage"].snapshot(),
 		"av_quests":_game.available_quests, "strength":_game.player_strength,"flat_dmg":_game.player_flat_dmg,"stone":_game.stone_armor,
 		"regen":_game.player_regen,"lifesteal":_game.player_lifesteal,"thorns":_game.player_thorns,
 		"atk_poison":_game.player_attack_poison,"atk_burn":_game.player_attack_burn,"freeze_chance":_game.player_freeze_chance,
@@ -216,6 +216,7 @@ func load_run_file() -> bool:
 	if qc is Dictionary:
 		for k in qc:
 			if _game.quest_counters.has(k): _game.quest_counters[k] = int(qc[k])
+	_game._architecture_modules["heritage"].restore_run(data.get("run_stats", {}))
 	var starter_deck_was_repaired = _game._ensure_race_starter_deck_integrity()
 	if _game.player_race != "":
 		_game._ensure_race_progress(_game.player_race)

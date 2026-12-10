@@ -67,6 +67,7 @@ func show_title_screen() -> void:
 	if FileAccess.file_exists(_game.RUN_PATH):
 		entries.append({"text": "ПРОДОЛЖИТЬ ПУТЬ", "color": Color("f0cf8e"), "action": _game._leave_title_and_start.bind(false)})
 	entries.append({"text": "НОВАЯ ИГРА", "color": Color("f0cf8e"), "action": _game._leave_title_and_start.bind(true)})
+	entries.append({"text": "ДРЕВО НАСЛЕДИЯ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["heritage_ui"].show_tree()})
 	entries.append({"text": "ЛЕТОПИСЬ ДОСТИЖЕНИЙ", "color": Color("d9c8f0"), "action": _game.show_achievements})
 	entries.append({"text": "НАСТРОЙКИ", "color": Color("d9c8f0"), "action": _game.toggle_settings})
 	entries.append({"text": "ВЫХОД", "color": Color("b3a6c6"), "action": func() -> void: _game.get_tree().quit()})
@@ -103,6 +104,7 @@ func _ready() -> void:
 	DisplayServer.window_set_min_size(Vector2i(1280, 720))
 	_game.VW = 1920.0
 	_game.VH = 1080.0
+	_game._architecture_modules["ornate"].install_auto_style()
 	_game.intent_tex_attack = _game.pixel_texture(_game.ICON_MAPS["sword"], {"X": Color("ff5544")})
 	_game.intent_tex_block  = _game.pixel_texture(_game.ICON_MAPS["shield"], {"X": Color("5aa8d8")})
 	_game.intent_tex_ice    = _game.pixel_texture(_game.ICON_MAPS["ice"], {"X": Color("aef2ff")})
@@ -360,6 +362,7 @@ func start_run(is_new_run: bool = true) -> void:
 	_game._quick_reset_elapsed = 0.0
 	_game._quick_reset_triggered = false
 	_game.run_finished = false
+	_game._architecture_modules["heritage"].reset_run()
 	_game.auto_upgrades.clear()
 	_game.resume_battle_on_continue = false
 	# Новый забег всегда начинается с чистого древа наследия.
