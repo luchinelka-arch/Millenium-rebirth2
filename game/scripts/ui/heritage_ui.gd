@@ -656,7 +656,18 @@ func _build_crown_block(ui: Variant, hs: Variant) -> void:
 		_detail.add_child(ui.make_text("Корона принадлежит конкретной расе. Открой это древо при выборе расы или во время забега — там её можно получить за Эхо предков.", 18, Color("cfc3e6"), Rect2(28.0, 556.0, 424.0, 150.0), HORIZONTAL_ALIGNMENT_CENTER, true))
 		return
 	var crown: Dictionary = hs.crown_def(_race)
-	_detail.add_child(ui.make_title(str(crown["name"]).to_upper(), 24, GOLD, Rect2(10.0, 510.0, 460.0, 34.0)))
+	var crown_title: String = str(crown["name"]).to_upper()
+	var crown_font: Font = ui.font()
+	var crown_size := 24
+	# Подбираем кегль так, чтобы название всегда помещалось в панель (ширина 440 px).
+	if crown_font != null:
+		while crown_size > 14 and crown_font.get_string_size(crown_title, HORIZONTAL_ALIGNMENT_LEFT, -1, crown_size).x > 440.0:
+			crown_size -= 1
+	else:
+		crown_size = clampi(int(440.0 / maxf(1.0, float(crown_title.length()) * 0.62)), 14, 24)
+	var crown_label: Label = ui.make_title(crown_title, crown_size, GOLD, Rect2(20.0, 510.0, 440.0, 34.0))
+	crown_label.clip_text = true
+	_detail.add_child(crown_label)
 	_detail.add_child(ui.make_text(str(crown["desc"]), 17, Color("e7dfef"), Rect2(24.0, 550.0, 432.0, 150.0), HORIZONTAL_ALIGNMENT_CENTER, true))
 	var cost: int = hs.crown_cost(_race)
 	var line: String = ""

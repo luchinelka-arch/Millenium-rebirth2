@@ -442,6 +442,8 @@ var VW := 1920.0
 var VH := 1080.0
 
 var target_prompt_label: Label = null
+var locked_enemy_index: int = -1
+var target_marker: Control = null
 
 var target_cancel_button: Button = null
 
