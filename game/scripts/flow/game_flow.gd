@@ -157,6 +157,12 @@ func _input(event: InputEvent) -> void:
 				_game._handle_card_drop(dragged_index, _game.get_global_mouse_position())
 				_game.call_deferred("_clear_card_click_suppress")
 				_game.get_viewport().set_input_as_handled()
+	var restart_dialog = _game.get_node_or_null("RestartRunConfirmationV512")
+	if restart_dialog != null:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			restart_dialog.queue_free()
+		_game.get_viewport().set_input_as_handled()
+		return
 	if _game._target_selection_active and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		_game.enemy_target_selected.emit(-1)
 		_game.get_viewport().set_input_as_handled()
@@ -331,14 +337,22 @@ func _process(delta: float) -> void:
 		if e.has("visual") and is_instance_valid(e["visual"]): e["visual"].position.y = e["base_pos"].y + sin(_game.t * 1.7 + 1.0) * 4.0
 		if e.has("target_button") and is_instance_valid(e["target_button"]):
 			var target_control = e["target_button"] as Button
-			var target_is_active = (_game._drag_card_active or _game._target_selection_active) and int(e.get("hp", 0)) > 0
+			var living_total := 0
+			for other_enemy in _game.enemies:
+				if int(other_enemy.get("hp", 0)) > 0: living_total += 1
+			var target_is_active = (_game._drag_card_active or _game._target_selection_active or living_total > 1) and int(e.get("hp", 0)) > 0
 			target_control.visible = target_is_active
 			target_control.disabled = not target_is_active
 			target_control.modulate = Color("ff7777") if dragged_card_unaffordable else Color.WHITE
 			if dragged_card_unaffordable:
 				target_control.tooltip_text = "Не хватает энергии: %d / %d" % [_game.energy, int(_game.card_info(str(_game.hand[_game._drag_card_index])).get("cost", 0))]
 			else:
-				target_control.tooltip_text = "Выбрать %s целью карты" % str(e.get("name", "врага"))
+				target_control.tooltip_text = "Нажмите, чтобы атаковать: %s" % str(e.get("name", "врага"))
+	if not _game.enemies.is_empty():
+		_game._get_locked_target()
+		_game._update_target_marker()
+		if _game.target_marker != null and is_instance_valid(_game.target_marker) and _game.target_marker.visible and _game.target_marker.has_meta("base_y"):
+			_game.target_marker.position.y = float(_game.target_marker.get_meta("base_y")) + sin(_game.t * 5.0) * 5.0
 	# ПУНКТ 9: параллакс-слои тумана дрейфуют с разной скоростью
 	for pl in _game.parallax_layers:
 		if pl["node"] and is_instance_valid(pl["node"]):

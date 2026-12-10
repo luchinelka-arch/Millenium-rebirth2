@@ -182,6 +182,9 @@ func _clear_enemy_visuals() -> void:
 	_game._hovered_enemy_index = -1
 	_game.target_prompt_label = null
 	_game.target_cancel_button = null
+	_game.locked_enemy_index = -1
+	if _game.target_marker != null and is_instance_valid(_game.target_marker): _game.target_marker.queue_free()
+	_game.target_marker = null
 	if _game.enemy_visual and is_instance_valid(_game.enemy_visual): _game.enemy_visual.queue_free()
 	_game.enemy_visual = null
 	if _game.enemy_ui_layer and is_instance_valid(_game.enemy_ui_layer): _game.enemy_ui_layer.queue_free()

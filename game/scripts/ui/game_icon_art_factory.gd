@@ -4,19 +4,6 @@ extends "res://scripts/core/game_module_base.gd"
 ## Method bodies are migrated from the original GameRoot without gameplay/content changes.
 
 func _equipment_art_texture(display_name: String, slot: String) -> Texture2D:
-	# Dedicated slot-matched sprites for cursed stock; these must never show an empty placeholder.
-	var cursed_art_paths = {
-		"Проклятый кинжал":"res://assets/equipment/weapon2_03.png",
-		"Клинок шепота":"res://assets/equipment/weapon_02.png",
-		"Доспех пепла":"res://assets/equipment/armor_09.png",
-		"Амулет забвения":"res://assets/equipment/amulet_10.png",
-		"Кольцо голода":"res://assets/equipment/ring_10.png",
-		"Руна трещины":"res://assets/equipment/rune_10.png"
-	}
-	if cursed_art_paths.has(display_name):
-		var cursed_texture = _game._load_pixel_png(str(cursed_art_paths[display_name]))
-		if cursed_texture != null:
-			return cursed_texture
 	# Prefer the user's supplied item-specific PNG dictionary; keep procedural fallback for unmapped items.
 	var supplied_icon: Texture2D = _game.EquipmentIconLibrary.get_equipment_icon(display_name)
 	if supplied_icon != null:

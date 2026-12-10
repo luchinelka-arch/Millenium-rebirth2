@@ -472,6 +472,12 @@ func _build_enemy_visuals() -> void:
 func _on_enemy_target_button_pressed(enemy_index: int) -> void:
 	_architecture_modules["combat"]._on_enemy_target_button_pressed(enemy_index)
 
+func _update_target_marker() -> void:
+	_architecture_modules["combat"]._update_target_marker()
+
+func _get_locked_target() -> int:
+	return _architecture_modules["combat"]._get_locked_target()
+
 func _on_enemy_target_cancel_pressed() -> void:
 	_architecture_modules["combat"]._on_enemy_target_cancel_pressed()
 
@@ -1758,17 +1764,94 @@ func _set_enemy_hud_hover(enemy_index: int, hovered: bool) -> void:
 func _show_restart_confirmation() -> void:
 	if get_node_or_null("RestartRunConfirmationV512") != null:
 		return
-	var dialog := ConfirmationDialog.new()
-	dialog.name = "RestartRunConfirmationV512"
-	dialog.title = "ПЕРЕЗАПУСК ЗАБЕГА"
-	dialog.dialog_text = "Начать новый забег? Текущий прогресс этого забега будет потерян."
-	dialog.confirmed.connect(full_restart)
-	dialog.canceled.connect(func() -> void: dialog.queue_free())
-	dialog.close_requested.connect(func() -> void: dialog.queue_free())
-	add_child(dialog)
-	dialog.get_ok_button().text = "НАЧАТЬ ЗАНОВО"
-	dialog.get_cancel_button().text = "ОТМЕНА"
-	dialog.popup_centered(Vector2i(460, 190))
+	# Плашка в стиле игры: затемнение, тёмная панель с золотой каймой, свои кнопки.
+	var layer := CanvasLayer.new()
+	layer.name = "RestartRunConfirmationV512"
+	layer.layer = 120
+	add_child(layer)
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.01, 0.07, 0.72)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(dim)
+	var panel := Panel.new()
+	var pw := 640.0
+	var ph := 330.0
+	panel.size = Vector2(pw, ph)
+	panel.position = Vector2((VW - pw) * 0.5, (VH - ph) * 0.5)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("120b20", 0.97)
+	sb.border_color = Color("c9a45c")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.6)
+	sb.shadow_size = 28
+	panel.add_theme_stylebox_override("panel", sb)
+	layer.add_child(panel)
+	var inner := Panel.new()
+	inner.position = Vector2(10, 10)
+	inner.size = Vector2(pw - 20.0, ph - 20.0)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var isb := StyleBoxFlat.new()
+	isb.bg_color = Color(0, 0, 0, 0)
+	isb.border_color = Color("6e4fa3", 0.7)
+	isb.set_border_width_all(1)
+	isb.set_corner_radius_all(9)
+	inner.add_theme_stylebox_override("panel", isb)
+	panel.add_child(inner)
+	var rune := Label.new()
+	rune.text = "❖"
+	rune.position = Vector2(0, 22)
+	rune.size = Vector2(pw, 34)
+	rune.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rune.add_theme_font_size_override("font_size", 26)
+	rune.add_theme_color_override("font_color", Color("b48de8"))
+	panel.add_child(rune)
+	var title := Label.new()
+	title.text = "НАЧАТЬ ПУТЬ ЗАНОВО?"
+	title.position = Vector2(0, 62)
+	title.size = Vector2(pw, 40)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", Color("f0d7a4"))
+	title.add_theme_color_override("font_outline_color", Color("1a0b2b"))
+	title.add_theme_constant_override("outline_size", 6)
+	panel.add_child(title)
+	var line := ColorRect.new()
+	line.position = Vector2(pw * 0.5 - 120.0, 112)
+	line.size = Vector2(240, 2)
+	line.color = Color("c9a45c", 0.55)
+	panel.add_child(line)
+	var body := Label.new()
+	body.text = "Текущий забег будет потерян, и тьма встретит тебя с чистого листа."
+	body.position = Vector2(50, 130)
+	body.size = Vector2(pw - 100.0, 80)
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_theme_font_size_override("font_size", 20)
+	body.add_theme_color_override("font_color", Color("ddd2ec"))
+	panel.add_child(body)
+	var close_fn := func() -> void:
+		if is_instance_valid(layer): layer.queue_free()
+	var yes := Button.new()
+	yes.text = "НАЧАТЬ ЗАНОВО"
+	yes.position = Vector2(pw * 0.5 - 290.0, ph - 98.0)
+	yes.size = Vector2(280, 60)
+	yes.add_theme_font_size_override("font_size", 17)
+	_style_clean_gothic_button(yes, Color("c9a45c"))
+	yes.pressed.connect(func() -> void:
+		close_fn.call()
+		full_restart())
+	panel.add_child(yes)
+	var no := Button.new()
+	no.text = "ОСТАТЬСЯ"
+	no.position = Vector2(pw * 0.5 + 10.0, ph - 98.0)
+	no.size = Vector2(280, 60)
+	no.add_theme_font_size_override("font_size", 17)
+	_style_clean_gothic_button(no, Color("8e6eaa"))
+	no.pressed.connect(close_fn)
+	panel.add_child(no)
 
 func _spawn_card_impact_ring(world_position: Vector2, accent: Color) -> void:
 	var ring := Line2D.new()

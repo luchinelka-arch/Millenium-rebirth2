@@ -43,6 +43,88 @@ func _refill_shop_item_slot(slot_index: int) -> void:
 		if not _game.shop_items.has(item_name): pool.append(str(item_name))
 	_game.shop_items[slot_index] = str(pool[randi() % pool.size()]) if not pool.is_empty() else ""
 
+const COMPARE_STAT_NAMES := {
+	"attack":"Урон", "block":"Блок", "max_hp":"Макс. HP", "strength":"Сила", "draw":"Добор карт",
+	"energy":"Энергия", "crit":"Шанс крита", "crit_damage":"Урон крита", "regen":"Регенерация",
+	"burn":"Горение", "pierce":"Пробитие", "lifesteal":"Вампиризм", "dodge":"Уклонение",
+	"freeze":"Заморозка", "execute":"Казнь", "gold_kill":"Золото за убийство", "gold_win":"Золото за победу"
+}
+
+func _compare_stat_text(stat: String, value: float) -> String:
+	if stat in ["crit", "dodge", "freeze", "crit_damage"]:
+		return "%d%%" % int(round(value * 100.0))
+	return str(int(round(value)))
+
+# Строки сравнения: что надето сейчас и что изменится, если взять новый предмет.
+func equipment_compare_rows(new_name: String) -> Array:
+	var rows: Array = []
+	if not _game.EQUIP_DEFS.has(new_name): return rows
+	var slot = str(_game.EQUIP_DEFS[new_name].get("slot", ""))
+	var cur_name = str(_game.equipment.get(slot, ""))
+	var cur_stats: Dictionary = _game.EQUIP_PASSIVES.get(cur_name, {}) if cur_name != "" else {}
+	var new_stats: Dictionary = _game.EQUIP_PASSIVES.get(new_name, {})
+	var keys: Array = []
+	for k in new_stats.keys(): keys.append(k)
+	for k in cur_stats.keys():
+		if not keys.has(k): keys.append(k)
+	for k in keys:
+		var a: float = float(cur_stats.get(k, 0.0))
+		var b: float = float(new_stats.get(k, 0.0))
+		var diff: float = b - a
+		var label = str(COMPARE_STAT_NAMES.get(k, k))
+		var sign_txt = "+" if diff > 0.0 else ""
+		var delta_txt = "без изменений" if is_zero_approx(diff) else sign_txt + _compare_stat_text(str(k), diff)
+		rows.append({"label": label, "old": _compare_stat_text(str(k), a), "new": _compare_stat_text(str(k), b), "diff": diff, "delta": delta_txt})
+	return rows
+
+func equipment_compare_text(new_name: String, with_names := true) -> String:
+	if not _game.EQUIP_DEFS.has(new_name): return ""
+	var slot = str(_game.EQUIP_DEFS[new_name].get("slot", ""))
+	var cur_name = str(_game.equipment.get(slot, ""))
+	var lines: Array[String] = []
+	if with_names:
+		lines.append("СЕЙЧАС: %s" % (cur_name if cur_name != "" else "слот свободен"))
+	for row in equipment_compare_rows(new_name):
+		lines.append("%s: %s → %s (%s)" % [row["label"], row["old"], row["new"], row["delta"]])
+	return "\n".join(lines)
+
+func equipment_compare_color(diff: float) -> Color:
+	if diff > 0.0: return Color("7fe39a")
+	if diff < 0.0: return Color("f07a86")
+	return Color("b8c5dc")
+
+# Готовая панель сравнения: цветные строки «показатель: было → станет».
+func build_compare_box(new_name: String, width: float, font_size: int = 11) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.name = "EquipmentCompareBox"
+	box.custom_minimum_size = Vector2(width, 0)
+	box.add_theme_constant_override("separation", 1)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var slot = str(_game.EQUIP_DEFS.get(new_name, {}).get("slot", ""))
+	var cur_name = str(_game.equipment.get(slot, ""))
+	var head := Label.new()
+	head.text = ("НАДЕТО: %s" % cur_name) if cur_name != "" else "СЛОТ СВОБОДЕН"
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.custom_minimum_size = Vector2(width, 0)
+	head.add_theme_font_size_override("font_size", font_size)
+	head.add_theme_color_override("font_color", Color("c4d2e8"))
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(head)
+	for row in equipment_compare_rows(new_name):
+		var line := Label.new()
+		line.text = "%s %s→%s" % [row["label"], row["old"], row["new"]]
+		if not is_zero_approx(float(row["diff"])):
+			line.text += "  (%s)" % row["delta"]
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size = Vector2(width, 0)
+		line.add_theme_font_size_override("font_size", font_size)
+		line.add_theme_color_override("font_color", equipment_compare_color(float(row["diff"])))
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(line)
+	return box
+
 func _shop_need_more_gold() -> void:
 	_game._play_external_audio(_game.AUDIO_NEED_MORE_GOLD_PATH, 1.0)
 	_game._show_dialogue("Нужно больше золота!", 2.6, Color("f2ce7e"))
@@ -154,7 +236,17 @@ func show_shop_room(is_reroll := false) -> void:
 	if _game.end_btn != null and is_instance_valid(_game.end_btn):
 		_game.end_btn.disabled = true
 	_game.switch_music("calm")
-	_game.play_sfx(_game.sfx_chest)
+	# Перерисовка после покупки тихая: без звука входа, анимации и со старой прокруткой.
+	var kept_scroll := 0
+	if is_reroll:
+		var old_shop = _game.get_node_or_null("ShopModal")
+		if old_shop != null:
+			for old_child in old_shop.get_children():
+				if old_child is ScrollContainer:
+					kept_scroll = (old_child as ScrollContainer).scroll_vertical
+					break
+	else:
+		_game.play_sfx(_game.sfx_chest)
 	if not is_reroll:
 		# Звук входа — только при настоящем входе, а не при перерисовке после покупки.
 		_game._play_shop_enter_sound()
@@ -291,13 +383,17 @@ func show_shop_room(is_reroll := false) -> void:
 	shop_scroll.clip_contents = true
 	shop_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
 	overlay.add_child(shop_scroll)
-	_game._animate_modal_entrance(shop_scroll, 0.04)
+	if not is_reroll:
+		_game._animate_modal_entrance(shop_scroll, 0.04)
 	var shop_content = Control.new()
 	shop_content.name = "ShopContent"
 	shop_content.custom_minimum_size = Vector2(shop_w - 22.0, 740.0)
 	shop_content.size = Vector2(shop_w - 22.0, 740.0)
 	shop_content.mouse_filter = Control.MOUSE_FILTER_PASS
 	shop_scroll.add_child(shop_content)
+	if kept_scroll > 0:
+		_game.get_tree().create_timer(0.05).timeout.connect(func() -> void:
+			if is_instance_valid(shop_scroll): shop_scroll.scroll_vertical = kept_scroll)
 	var content_w = shop_w - 22.0
 
 	var cards_lbl = Label.new()
@@ -526,7 +622,7 @@ func show_shop_room(is_reroll := false) -> void:
 		var compare_scroll = ScrollContainer.new()
 		compare_scroll.name = "ShopEquipmentDescriptionViewport"
 		compare_scroll.position = Vector2(22, 156)
-		compare_scroll.size = Vector2(equip_w - 44.0, 64)
+		compare_scroll.size = Vector2(equip_w - 44.0, 54)
 		compare_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		# Shop effects are deliberately wrapped into the card; no intrusive scrollbar on the frame.
 		compare_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -591,10 +687,20 @@ func show_shop_room(is_reroll := false) -> void:
 		current_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		current_lbl.tooltip_text = "СРАВНЕНИЕ\nСейчас: %s\nЭффект сейчас: %s\nПосле покупки: %s\nНовый эффект: %s" % [cur if cur != "—" else "пустой слот", current_effect_text, ename, str(_game.EQUIP_DEFS[ename].get("desc", ""))]
 		current_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ebtn.add_child(current_lbl)
+		current_lbl.queue_free()
+		# Вместо серой строки — цветное сравнение: что надето и как изменятся показатели.
+		var compare_clip = Control.new()
+		compare_clip.name = "ShopEquipmentCompare"
+		compare_clip.position = Vector2(20, 214)
+		compare_clip.size = Vector2(equip_w - 40.0, 50)
+		compare_clip.clip_contents = true
+		compare_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		compare_clip.add_child(build_compare_box(ename, equip_w - 40.0, 10))
+		ebtn.add_child(compare_clip)
 		_game._add_runi_card_frame(ebtn, rarity_tint, rarity)
 		ebtn.tooltip_text = "%s\nРедкость: %s\nЭффект: %s\nСейчас надето: %s\nТекущий эффект: %s\nЦена: %d" % [ename, str(_game.RARITY_NAMES.get(rarity, rarity)), str(_game.EQUIP_DEFS[ename]["desc"]), cur if cur != "—" else "ничего", current_effect_text, price]
 		ebtn.tooltip_text = "%s\nРедкость: %s\nНОВЫЙ ЭФФЕКТ: %s\nСЕЙЧАС НАДЕТО: %s\nТЕКУЩИЙ ЭФФЕКТ: %s\nЦена: %d%s" % [ename, str(_game.RARITY_NAMES.get(rarity, rarity)), str(_game.EQUIP_DEFS[ename]["desc"]), cur if cur != "—" else "пустой слот", current_effect_text, price, " (старая цена: %d; скидка 50%%)" % base_item_price if item_is_cursed else ""]
+		ebtn.tooltip_text += "\n\nСРАВНЕНИЕ:\n" + equipment_compare_text(ename)
 		var ei = i
 		var purchase_equipment = func() -> void:
 			if _game.gold < price:
@@ -617,7 +723,8 @@ func show_shop_room(is_reroll := false) -> void:
 				_game.show_shop_room(true)
 		ebtn.pressed.connect(purchase_equipment)
 		shop_content.add_child(ebtn)
-		_game._animate_modal_entrance(ebtn, 0.04 * float(i))
+		if not is_reroll:
+			_game._animate_modal_entrance(ebtn, 0.04 * float(i))
 
 		# A separate price tag sits below the product frame, like a real shop shelf.
 		# Cursed stock shows the original price struck through and the discounted total.
@@ -1571,6 +1678,35 @@ func _show_optional_event_rewards(rewards: Array, reward_index: int, outcome_lin
 		compare_new.add_theme_font_size_override("font_size", 12)
 		compare_new.add_theme_color_override("font_color", Color("f0d7a4"))
 		compare_panel.add_child(compare_new)
+		# Итог изменений по показателям: зелёный — лучше, красный — хуже.
+		var delta_text_lines: Array[String] = []
+		var delta_box = VBoxContainer.new()
+		delta_box.position = Vector2(14, 34)
+		delta_box.size = Vector2(compare_panel.size.x - 28.0, 72)
+		delta_box.add_theme_constant_override("separation", 0)
+		delta_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var shown := 0
+		for crow in equipment_compare_rows(rname):
+			if shown >= 4: break
+			var dl = Label.new()
+			dl.text = "%s: %s → %s" % [crow["label"], crow["old"], crow["new"]]
+			if not is_zero_approx(float(crow["diff"])): dl.text += "  (%s)" % crow["delta"]
+			dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			dl.add_theme_font_size_override("font_size", 13)
+			dl.add_theme_color_override("font_color", equipment_compare_color(float(crow["diff"])))
+			dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			delta_box.add_child(dl)
+			shown += 1
+		if shown > 0:
+			compare_current.text = "СЕЙЧАС: %s" % current_equip_name
+			compare_new.text = "НАХОДКА: %s" % rname
+			compare_current.size.y = 20
+			compare_new.size.y = 20
+			compare_current.position.y = 30
+			compare_new.position.y = 30
+			delta_box.position.y = 52
+			delta_box.size.y = 56
+			compare_panel.add_child(delta_box)
 
 	var accept_btn = Button.new()
 	accept_btn.text = "ПРИНЯТЬ"
@@ -1912,8 +2048,8 @@ func _build_chest_equipment_card(item_name: String, overlay: Control, card_size:
 	btn.add_child(rarity_label)
 	var desc_scroll = ScrollContainer.new()
 	desc_scroll.name = "ChestEquipmentDescriptionScroll"
-	desc_scroll.position = Vector2(12, 176)
-	desc_scroll.size = Vector2(card_size.x - 24.0, card_size.y - 264.0)
+	desc_scroll.position = Vector2(12, 170)
+	desc_scroll.size = Vector2(card_size.x - 24.0, card_size.y - 302.0)
 	desc_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	desc_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	desc_scroll.clip_contents = true
@@ -1932,32 +2068,28 @@ func _build_chest_equipment_card(item_name: String, overlay: Control, card_size:
 	desc_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	desc_scroll.add_child(desc_label)
 	var info_divider = ColorRect.new()
-	info_divider.position = Vector2(26, card_size.y - 82.0)
+	info_divider.position = Vector2(26, card_size.y - 128.0)
 	info_divider.size = Vector2(card_size.x - 52.0, 1)
 	info_divider.color = Color(accent.r, accent.g, accent.b, 0.36)
 	info_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(info_divider)
 	var slot_lbl = Label.new()
 	slot_lbl.text = "СЛОТ · %s" % str(_game.EQUIP_SLOT_NAMES.get(slot, "Снаряжение"))
-	slot_lbl.position = Vector2(8, card_size.y - 54.0)
+	slot_lbl.position = Vector2(8, card_size.y - 26.0)
 	slot_lbl.size = Vector2(card_size.x - 16.0, 18)
 	slot_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	slot_lbl.add_theme_font_size_override("font_size", 11)
 	slot_lbl.add_theme_color_override("font_color", Color("d5c6e8"))
 	slot_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(slot_lbl)
-	var equipped_name = str(_game.equipment.get(slot, ""))
-	if equipped_name != "":
-		var compare = Label.new()
-		compare.text = "НАДЕТО: %s" % equipped_name
-		compare.position = Vector2(8, card_size.y - 76.0)
-		compare.size = Vector2(card_size.x - 16.0, 18)
-		compare.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		compare.add_theme_font_size_override("font_size", 10)
-		compare.add_theme_color_override("font_color", Color("c4d2e8"))
-		compare.clip_text = true
-		compare.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		btn.add_child(compare)
+	var chest_compare_clip = Control.new()
+	chest_compare_clip.name = "ChestEquipmentCompare"
+	chest_compare_clip.position = Vector2(16, card_size.y - 124.0)
+	chest_compare_clip.size = Vector2(card_size.x - 32.0, 94)
+	chest_compare_clip.clip_contents = true
+	chest_compare_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chest_compare_clip.add_child(build_compare_box(item_name, card_size.x - 32.0, 12))
+	btn.add_child(chest_compare_clip)
 	_game._add_runi_card_frame(btn, accent, rarity)
 	btn.tooltip_text = "%s\nРедкость: %s\nСлот: %s\nДАЁТ: %s\nНадето сейчас: %s" % [item_name, _game.RARITY_NAMES.get(rarity, rarity), _game.EQUIP_SLOT_NAMES.get(slot, slot), item_def.get("desc", ""), equipped_name if equipped_name != "" else "пусто"]
 	btn.pressed.connect(func() -> void:
