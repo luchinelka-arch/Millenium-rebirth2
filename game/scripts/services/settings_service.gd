@@ -661,7 +661,7 @@ func _settings_add_radio_mode_row(content: VBoxContainer) -> void:
 		btn.button_group = group
 		btn.custom_minimum_size = Vector2(250, 40)
 		btn.button_pressed = (bool(pair[1]) == _game.radio_playlist_mode)
-		_game._settings_style_text_button(btn, Color("e9d8fa"), 14, "nav_idle")
+		_game._settings_style_text_button(btn, Color("f0e4fa"), 18, "nav_idle")
 		mode_row.add_child(btn)
 	var refresh = func() -> void:
 		for pair in [[single_btn, false], [chain_btn, true]]:
@@ -955,8 +955,8 @@ func _settings_add_progress_action(parent: VBoxContainer, glyph: String, title_t
 	row.add_child(text_column)
 	var action_button = Button.new()
 	action_button.text = button_text
-	action_button.custom_minimum_size = Vector2(154, 44)
-	_game._settings_style_text_button(action_button, accent.lightened(0.12), 13, "danger_crimson")
+	action_button.custom_minimum_size = Vector2(190, 54)
+	_game._settings_style_text_button(action_button, accent.lightened(0.22), 18, "danger_crimson")
 	action_button.pressed.connect(func() -> void: action.call())
 	row.add_child(action_button)
 	parent.add_child(card)
@@ -984,8 +984,8 @@ func _settings_build_help_page(content: VBoxContainer) -> void:
 	var open_help = Button.new()
 	open_help.name = "SettingsOpenHelpArchive"
 	open_help.text = "ОТКРЫТЬ АРХИВ ЗНАНИЙ"
-	open_help.custom_minimum_size = Vector2(242, 48)
-	_game._settings_style_text_button(open_help, Color("fff0d4"), 15, "primary_gold")
+	open_help.custom_minimum_size = Vector2(330, 58)
+	_game._settings_style_text_button(open_help, Color("fff0d4"), 20, "primary_gold")
 	open_help.pressed.connect(func() -> void:
 		_game._close_settings_navigation()
 		_game.show_help())
@@ -1050,14 +1050,14 @@ func _show_settings_confirmation(title_text: String, body_text: String, confirm_
 	box.add_child(actions)
 	var cancel = Button.new()
 	cancel.text = "ОТМЕНА"
-	cancel.custom_minimum_size = Vector2(150, 46)
-	_game._settings_style_text_button(cancel, Color("e3d8ef"), 14, "secondary_silver")
+	cancel.custom_minimum_size = Vector2(190, 56)
+	_game._settings_style_text_button(cancel, Color("f0e8f8"), 19, "secondary_silver")
 	cancel.pressed.connect(func() -> void: overlay.queue_free())
 	actions.add_child(cancel)
 	var confirm = Button.new()
 	confirm.text = confirm_text
-	confirm.custom_minimum_size = Vector2(184, 46)
-	_game._settings_style_text_button(confirm, Color("ffe8e5"), 13, "danger_crimson")
+	confirm.custom_minimum_size = Vector2(240, 56)
+	_game._settings_style_text_button(confirm, Color("fff0ee"), 19, "danger_crimson")
 	confirm.pressed.connect(func() -> void:
 		overlay.queue_free()
 		if action.is_valid(): action.call())
@@ -1251,17 +1251,17 @@ func toggle_settings() -> void:
 	var menu_button = Button.new()
 	menu_button.name = "SettingsMainMenuButton"
 	menu_button.text = "←  ГЛАВНОЕ МЕНЮ"
-	menu_button.position = Vector2(10.0, panel_height - 54.0)
-	menu_button.size = Vector2(maxf(128.0, sidebar_width - 20.0), 40.0)
-	_game._settings_style_text_button(menu_button, Color("e7d9f3"), 11, "secondary_silver")
+	menu_button.position = Vector2(10.0, panel_height - 60.0)
+	menu_button.size = Vector2(maxf(128.0, sidebar_width - 20.0), 46.0)
+	_game._settings_style_text_button(menu_button, Color("f0e4fa"), 16, "secondary_silver")
 	menu_button.pressed.connect(_game._return_to_title_preserve_progress)
 	panel.add_child(menu_button)
 	var footer_close = Button.new()
 	footer_close.name = "SettingsCloseButton"
 	footer_close.text = "ЗАКРЫТЬ"
-	footer_close.position = Vector2(panel_width - 174.0, panel_height - 54.0)
-	footer_close.size = Vector2(154.0, 40.0)
-	_game._settings_style_text_button(footer_close, Color("fff0d4"), 12, "selector_violet")
+	footer_close.position = Vector2(panel_width - 220.0, panel_height - 60.0)
+	footer_close.size = Vector2(200.0, 46.0)
+	_game._settings_style_text_button(footer_close, Color("fff0d4"), 19, "selector_violet")
 	footer_close.pressed.connect(_game.toggle_settings)
 	panel.add_child(footer_close)
 
@@ -1335,12 +1335,12 @@ func _settings_relayout_overlay() -> void:
 		nav_y += nav_button_height + nav_gap
 	var menu_button = panel.find_child("SettingsMainMenuButton", true, false) as Control
 	if menu_button != null:
-		menu_button.position = Vector2(10.0, panel_height - 54.0)
-		menu_button.size = Vector2(maxf(128.0, sidebar_width - 20.0), 40.0)
+		menu_button.position = Vector2(10.0, panel_height - 60.0)
+		menu_button.size = Vector2(maxf(128.0, sidebar_width - 20.0), 46.0)
 	var footer_close = panel.find_child("SettingsCloseButton", true, false) as Control
 	if footer_close != null:
-		footer_close.position = Vector2(panel_width - 174.0, panel_height - 54.0)
-		footer_close.size = Vector2(154.0, 40.0)
+		footer_close.position = Vector2(panel_width - 220.0, panel_height - 60.0)
+		footer_close.size = Vector2(200.0, 46.0)
 
 func _return_to_title_preserve_progress() -> void:
 	# Настройки могут открываться поверх любой вкладки. Сохраняем только активный

@@ -281,7 +281,11 @@ func _talent_art_texture(talent: Dictionary) -> Texture2D:
 	var asset_path = "res://assets/talents/%s_%d.png" % [branch_key, tier]
 	if _game.visual_texture_cache.has(asset_path):
 		return _game.visual_texture_cache[asset_path] as Texture2D
-	var art = load(asset_path) as Texture2D
+	var art: Texture2D = null
+	if ResourceLoader.exists(asset_path):
+		art = load(asset_path) as Texture2D
+	if art == null:
+		art = _game.make_game_icon_art(str(talent.get("name", talent_id)), "talent", _talent_branch_accent(talent), talent_id)
 	if art != null:
 		_game.visual_texture_cache[asset_path] = art
 	return art
