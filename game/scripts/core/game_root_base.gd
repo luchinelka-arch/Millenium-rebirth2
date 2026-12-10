@@ -2279,6 +2279,9 @@ func _sync_modal_battle_overlay() -> void:
 
 var _architecture_modules: Dictionary = {}
 
+## Статистика текущего забега (см. heritage_service.gd).
+var run_stats: Dictionary = {}
+
 var _bootstrap_service: Variant = null
 
 

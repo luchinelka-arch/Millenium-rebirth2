@@ -229,7 +229,7 @@ func _try_race_crown_survival() -> bool:
 		_game.float_text(_game.player_visual.position + Vector2(-50, -160), "Возрождение: %d HP" % _game.player_hp, Color(1.0, 0.78, 0.45))
 		_game.update_ui()
 		return true
-	return false
+	return _game._architecture_modules["heritage"].try_revive()
 
 func _apply_saved_race_progress() -> void:
 	if _game.player_race == "": return
@@ -246,6 +246,9 @@ func _apply_saved_race_progress() -> void:
 
 func _grant_race_talent_points(amount: int, reason: String) -> void:
 	if _game.player_race == "" or amount <= 0: return
+	# Очки внутри забега больше не копятся: награда идёт в «Эхо предков» по итогам забега.
+	_game._architecture_modules["heritage"].grant_bonus(amount, reason)
+	return
 	var progress = _game._ensure_race_progress(_game.player_race)
 	progress["points"] = int(progress.get("points", 0)) + amount
 	_game._store_race_progress(_game.player_race, progress)
@@ -1624,6 +1627,7 @@ func _pick_race(rname: String, overlay: Control) -> void:
 	progress["points"] = int(progress.get("points", 0)) + 1
 	_game._store_race_progress(_game.player_race, progress)
 	_game._apply_saved_race_progress()
+	_game._architecture_modules["heritage"].apply_all()
 	if _game.race_talent_preview_layer != null and is_instance_valid(_game.race_talent_preview_layer): _game.race_talent_preview_layer.queue_free()
 	_game.race_talent_preview_layer = null
 	overlay.queue_free()

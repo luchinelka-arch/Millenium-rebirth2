@@ -199,7 +199,8 @@ const RADIO_TRACKS := [
 	{"name":"Огонь Последнего Привала", "path":"res://assets/music/campfire_shop.mp3"},
 	{"name":"Гимн Павших Героев", "path":"res://assets/music/epic.mp3"},
 	{"name":"Зов Кровавой Битвы", "path":"res://assets/music/fight.mp3"},
-	{"name":"Пульс Древнего Ритуала", "path":"res://assets/music/ritual_pulse.mp3"}
+	{"name":"Пульс Древнего Ритуала", "path":"res://assets/music/ritual_pulse.mp3"},
+	{"name":"Вальс скелетов", "path":"res://assets/music/waltz_of_skeletons.mp3"}
 ]
 
 const CAMP_ACTION_ICONS := {

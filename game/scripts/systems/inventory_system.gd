@@ -9,6 +9,7 @@ func use_potion(i: int) -> void:
 	if not _game.POTION_DEFS.has(potion_name): return
 	var def: Dictionary = _game.POTION_DEFS[potion_name]
 	_game.potions.remove_at(i)
+	_game._architecture_modules["heritage"].stat("potions", 1)
 	var value = int(def.get("val", 0))
 	match str(def.get("eff", "")):
 		"poison":

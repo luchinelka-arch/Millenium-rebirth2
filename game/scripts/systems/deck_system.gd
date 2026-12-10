@@ -159,6 +159,7 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 	if _game.next_card_free: _game.next_card_free = false
 	if _game.player_crown_first_card_free and not _game.race_crown_card_used: _game.race_crown_card_used = true
 	_game.hand.remove_at(i)
+	_game._architecture_modules["heritage"].stat("cards", 1)
 	if bool(info.get("exhaust", false)): _game.exhaust_pile.append(card)
 	else: _game.discard.append(card)
 	# Класс определяется не только по нескольким старым иконкам: для новых и гибридных

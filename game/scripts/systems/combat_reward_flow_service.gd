@@ -33,7 +33,8 @@ func win_floor() -> void:
 	if was_elite: _game._earn_quest_slot()
 	if is_boss: _game._earn_quest_slot()
 	var loot = randi_range(loot_min, loot_max)
-	_game.gold += loot + int(_game._equipment_bonus("gold_win"))
+	var heritage_gold: int = _game._architecture_modules["heritage"].on_victory(loot)
+	_game.gold += loot + heritage_gold + int(_game._equipment_bonus("gold_win"))
 	_game.quest_counters["gold"] = int(_game.quest_counters.get("gold", 0)) + loot
 	for relic_name in _game.relics:
 		if not _game.RELICS.has(relic_name): continue
@@ -44,6 +45,7 @@ func win_floor() -> void:
 			"floor_heal": _game.player_hp = mini(_game.player_max_hp, _game.player_hp + maxi(1, int(ceil(float(_game.player_max_hp) * 0.35))))
 	# Частый, но не гарантированный расходник: элиты дают его заметно чаще.
 	var potion_chance = 0.68 if was_elite else 0.38
+	potion_chance += _game._architecture_modules["heritage"].bonus("potion_pct") / 100.0
 	if randf() < potion_chance:
 		if _game.potions.size() < _game.MAX_POTIONS:
 			var potion_pool: Array = _game.POTION_DEFS.keys()
