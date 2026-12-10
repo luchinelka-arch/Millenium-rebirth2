@@ -707,14 +707,14 @@ func show_shop_room(is_reroll := false) -> void:
 		gear_price_btn.pressed.connect(purchase_equipment)
 		shop_content.add_child(gear_price_btn)
 
-	var action_y = _game.VH - 146.0
-	var action_w = 144.0
-	var action_gap = 8.0
+	var action_y = _game.VH - 160.0
+	var action_w = 156.0
+	var action_gap = 6.0
 	var action_total = action_w * 5.0 + action_gap * 4.0
 	var action_x = shop_x + (shop_w - action_total) * 0.5
 	var action_back = Panel.new()
-	action_back.position = Vector2(action_x - 12.0, action_y - 7.0)
-	action_back.size = Vector2(action_total + 24.0, 62.0)
+	action_back.position = Vector2(action_x - 12.0, action_y - 10.0)
+	action_back.size = Vector2(action_total + 24.0, 76.0)
 	var action_back_style = StyleBoxFlat.new()
 	action_back_style.bg_color = Color(0.012, 0.012, 0.030, 0.86)
 	action_back_style.border_color = Color("766092", 0.76)
@@ -726,8 +726,8 @@ func show_shop_room(is_reroll := false) -> void:
 	var quest_btn = Button.new()
 	quest_btn.text = "КВЕСТ · 50"
 	quest_btn.position = Vector2(action_x, action_y)
-	quest_btn.size = Vector2(action_w, 48)
-	quest_btn.add_theme_font_size_override("font_size", 12)
+	quest_btn.size = Vector2(action_w, 56)
+	quest_btn.add_theme_font_size_override("font_size", 15)
 	_game._style_clean_gothic_button(quest_btn, Color("8271a8"))
 	quest_btn.text = "КВЕСТ ВЗЯТ" if _game.shop_quest_bought else ("КВЕСТ · 50" if not _game.available_quests.is_empty() else "НЕТ КВЕСТОВ")
 	quest_btn.disabled = _game.shop_quest_bought or _game.available_quests.is_empty()
@@ -754,41 +754,41 @@ func show_shop_room(is_reroll := false) -> void:
 	var heal_btn = Button.new()
 	heal_btn.text = ""
 	heal_btn.position = Vector2(action_x + action_w + action_gap, action_y)
-	heal_btn.size = Vector2(action_w, 48)
+	heal_btn.size = Vector2(action_w, 56)
 	_game._style_clean_gothic_button(heal_btn, Color("5e9d79"))
 	var heal_heart_icon = TextureRect.new()
 	heal_heart_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	heal_heart_icon.texture = _game.make_game_icon_art("Сердце бездны", "relic", Color("e45e73"), "heart")
-	heal_heart_icon.position = Vector2(13, 14)
-	heal_heart_icon.size = Vector2(19, 19)
-	heal_heart_icon.custom_minimum_size = Vector2(19, 19)
+	heal_heart_icon.position = Vector2(10, 14)
+	heal_heart_icon.size = Vector2(26, 26)
+	heal_heart_icon.custom_minimum_size = Vector2(26, 26)
 	heal_heart_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	heal_heart_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	heal_heart_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heal_btn.add_child(heal_heart_icon)
 	var heal_amount_label = Label.new()
 	heal_amount_label.text = "+20"
-	heal_amount_label.position = Vector2(35, 9)
-	heal_amount_label.size = Vector2(42, 30)
-	heal_amount_label.add_theme_font_size_override("font_size", 12)
+	heal_amount_label.position = Vector2(38, 12)
+	heal_amount_label.size = Vector2(46, 32)
+	heal_amount_label.add_theme_font_size_override("font_size", 19)
 	heal_amount_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	heal_amount_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heal_btn.add_child(heal_amount_label)
 	var heal_coin_icon = TextureRect.new()
 	heal_coin_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	heal_coin_icon.texture = _game.CUSTOM_COIN_ART
-	heal_coin_icon.position = Vector2(82, 15)
-	heal_coin_icon.size = Vector2(17, 17)
-	heal_coin_icon.custom_minimum_size = Vector2(17, 17)
+	heal_coin_icon.position = Vector2(88, 15)
+	heal_coin_icon.size = Vector2(24, 24)
+	heal_coin_icon.custom_minimum_size = Vector2(24, 24)
 	heal_coin_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	heal_coin_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	heal_coin_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heal_btn.add_child(heal_coin_icon)
 	var heal_price_label = Label.new()
 	heal_price_label.text = "35"
-	heal_price_label.position = Vector2(103, 9)
-	heal_price_label.size = Vector2(32, 30)
-	heal_price_label.add_theme_font_size_override("font_size", 12)
+	heal_price_label.position = Vector2(114, 12)
+	heal_price_label.size = Vector2(38, 32)
+	heal_price_label.add_theme_font_size_override("font_size", 19)
 	heal_price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	heal_price_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heal_btn.add_child(heal_price_label)
@@ -809,8 +809,8 @@ func show_shop_room(is_reroll := false) -> void:
 	var remove_btn = Button.new()
 	remove_btn.text = "УДАЛИТЬ · 50"
 	remove_btn.position = Vector2(action_x + 2.0 * (action_w + action_gap), action_y)
-	remove_btn.size = Vector2(action_w, 48)
-	remove_btn.add_theme_font_size_override("font_size", 11)
+	remove_btn.size = Vector2(action_w, 56)
+	remove_btn.add_theme_font_size_override("font_size", 15)
 	_game._style_clean_gothic_button(remove_btn, Color("bd6878"))
 	var has_non_curse_card = false
 	for shop_deck_card in _game.deck:
@@ -839,8 +839,8 @@ func show_shop_room(is_reroll := false) -> void:
 	var reroll_cost = 20 + _game.shop_reroll_count * 20
 	reroll_btn.text = "ОБНОВИТЬ · %d" % reroll_cost
 	reroll_btn.position = Vector2(action_x + 3.0 * (action_w + action_gap), action_y)
-	reroll_btn.size = Vector2(action_w, 48)
-	reroll_btn.add_theme_font_size_override("font_size", 11)
+	reroll_btn.size = Vector2(action_w, 56)
+	reroll_btn.add_theme_font_size_override("font_size", 15)
 	_game._style_clean_gothic_button(reroll_btn, Color("8271a8"))
 	reroll_btn.disabled = false
 	reroll_btn.pressed.connect(func() -> void:
@@ -859,8 +859,8 @@ func show_shop_room(is_reroll := false) -> void:
 	var close = Button.new()
 	close.text = "УЙТИ"
 	close.position = Vector2(action_x + 4.0 * (action_w + action_gap), action_y)
-	close.size = Vector2(action_w, 48)
-	close.add_theme_font_size_override("font_size", 12)
+	close.size = Vector2(action_w, 56)
+	close.add_theme_font_size_override("font_size", 17)
 	_game._style_clean_gothic_button(close, Color("bd6878"))
 	close.pressed.connect(func() -> void:
 		overlay.queue_free()

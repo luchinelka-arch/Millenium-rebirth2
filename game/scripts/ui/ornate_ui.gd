@@ -36,6 +36,7 @@ func style_button(btn: Button, accent: Color = AUTO_ACCENT, font_size: int = 0) 
 			size_value = 16
 		if not btn.has_meta("ornate_done"):
 			size_value += 2
+		size_value = maxi(size_value, 17)
 	btn.add_theme_font_size_override("font_size", size_value)
 	btn.add_theme_color_override("font_color", tint)
 	btn.add_theme_color_override("font_hover_color", tint.lightened(0.28))

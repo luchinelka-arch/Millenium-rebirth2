@@ -5,13 +5,15 @@ extends "res://scripts/core/game_module_base.gd"
 ## Работает в трёх режимах: "run" (в забеге), "preview" (при выборе расы), "title" (из главного меню).
 
 const HeritageData = preload("res://scripts/data/heritage_data.gd")
+const HeritageIcons = preload("res://scripts/data/heritage_icons.gd")
+const ICON_DIR := "res://assets/heritage_icons/"
 
 const GOLD := Color("f0cf8e")
 const GREEN := Color("9df2c0")
 const RED := Color("f08a95")
-const NODE_SIZE := 72.0
-const KEY_SIZE := 92.0
-const ROOT_SIZE := 108.0
+const NODE_SIZE := 84.0
+const KEY_SIZE := 108.0
+const ROOT_SIZE := 128.0
 const VP_POS := Vector2(60.0, 176.0)
 const VP_SIZE := Vector2(1290.0, 820.0)
 const MIN_ZOOM := 0.35
@@ -218,19 +220,19 @@ func _build_static() -> void:
 	_detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.add_child(_detail)
 
-	var zoom_in: Button = ui.make_button("ПРИБЛИЗИТЬ", Rect2(60.0, 1014.0, 190.0, 44.0), Color("c9b3f0"), 22)
+	var zoom_in: Button = ui.make_button("ПРИБЛИЗИТЬ", Rect2(60.0, 1008.0, 250.0, 62.0), Color("e0d0ff"), 28)
 	zoom_in.pressed.connect(_zoom_step.bind(1.25))
 	_canvas.add_child(zoom_in)
-	var zoom_out: Button = ui.make_button("ОТДАЛИТЬ", Rect2(256.0, 1014.0, 170.0, 44.0), Color("c9b3f0"), 22)
+	var zoom_out: Button = ui.make_button("ОТДАЛИТЬ", Rect2(316.0, 1008.0, 230.0, 62.0), Color("e0d0ff"), 28)
 	zoom_out.pressed.connect(_zoom_step.bind(0.8))
 	_canvas.add_child(zoom_out)
-	var center: Button = ui.make_button("К КОРНЮ", Rect2(432.0, 1014.0, 160.0, 44.0), Color("c9b3f0"), 22)
+	var center: Button = ui.make_button("К КОРНЮ", Rect2(552.0, 1008.0, 210.0, 62.0), Color("e0d0ff"), 28)
 	center.pressed.connect(_recenter)
 	_canvas.add_child(center)
-	_canvas.add_child(ui.make_text("Колесо мыши — масштаб · перетаскивание — сдвиг · двойной щелчок по узлу — изучить", 16, Color("8f88a8"), Rect2(620.0, 1014.0, 760.0, 44.0), HORIZONTAL_ALIGNMENT_CENTER))
+	_canvas.add_child(ui.make_text("Колесо мыши — масштаб · перетаскивание — сдвиг · двойной щелчок — изучить", 18, Color("a59fbd"), Rect2(780.0, 1008.0, 560.0, 62.0), HORIZONTAL_ALIGNMENT_CENTER, true))
 	var close_text: String = "НАЗАД К ВЫБОРУ РАСЫ" if _mode == "preview" else "ЗАКРЫТЬ"
-	var close_w: float = 340.0 if _mode == "preview" else 200.0
-	var close_btn: Button = ui.make_button(close_text, Rect2(1860.0 - close_w, 1014.0, close_w, 44.0), Color("f0cf8e"), 24)
+	var close_w: float = 470.0 if _mode == "preview" else 260.0
+	var close_btn: Button = ui.make_button(close_text, Rect2(1860.0 - close_w, 1008.0, close_w, 62.0), Color("f0cf8e"), 30)
 	close_btn.pressed.connect(close)
 	_canvas.add_child(close_btn)
 
@@ -251,13 +253,13 @@ func _build_tabs() -> void:
 		var sel: bool = h == _heritage
 		var col: Color = t["color"]
 		var label: String = "%s  %d/%d" % [str(t["tab"]), _hs().owned_count(h), t["nodes"].size() - 1]
-		var b: Button = ui.make_button(label, Rect2(x0 + float(i) * (w + gap), 108.0, w, 46.0), col if sel else Color("8a82a0"), 21)
+		var b: Button = ui.make_button(label, Rect2(x0 + float(i) * (w + gap), 104.0, w, 54.0), col if sel else Color("a39bb8"), 26)
 		b.pressed.connect(_switch_heritage.bind(h))
 		_tab_holder.add_child(b)
 		if sel:
 			var bar := ColorRect.new()
 			bar.color = Color(col.r, col.g, col.b, 0.95)
-			bar.position = Vector2(x0 + float(i) * (w + gap) + 8.0, 152.0)
+			bar.position = Vector2(x0 + float(i) * (w + gap) + 8.0, 160.0)
 			bar.size = Vector2(w - 16.0, 3.0)
 			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_tab_holder.add_child(bar)
@@ -390,19 +392,27 @@ func _draw_lines(c: Control) -> void:
 				width = 3.0
 			c.draw_line(_positions[rid], _positions[nid], col, width, true)
 
-func _art_for(n: Dictionary, tint: Color) -> Texture2D:
-	var keys: Array = ["common", "attack", "defense", "common"]
-	var branch: int = clampi(int(n["b"]), 0, 3)
-	var tier: int = clampi(int(n["t"]) - 1, 1, 4)
-	var path: String = "res://assets/talents/%s_%d.png" % [str(keys[branch]), tier]
+func _icon_tex(icon_name: String) -> Texture2D:
+	var path: String = ICON_DIR + icon_name + ".png"
 	if _art_cache.has(path):
 		return _art_cache[path]
 	var tex: Texture2D = null
 	if ResourceLoader.exists(path):
 		tex = load(path) as Texture2D
+	if tex == null and FileAccess.file_exists(path):
+		var img := Image.load_from_file(path)
+		if img != null and not img.is_empty():
+			tex = ImageTexture.create_from_image(img)
+	_art_cache[path] = tex
+	return tex
+
+func _art_for(n: Dictionary, tint: Color) -> Texture2D:
+	var icon_name: String = str(HeritageIcons.NODE_ICONS.get(str(n["id"]), ""))
+	var tex: Texture2D = null
+	if icon_name != "":
+		tex = _icon_tex(icon_name)
 	if tex == null:
 		tex = _game.make_game_icon_art(str(n["n"]), "talent", tint, str(n["id"]))
-	_art_cache[path] = tex
 	return tex
 
 func _make_root(n: Dictionary, tree: Dictionary) -> Control:
@@ -433,6 +443,20 @@ func _make_root(n: Dictionary, tree: Dictionary) -> Control:
 	gem.color = col.lightened(0.25)
 	gem.position = Vector2(s * 0.5, s * 0.5)
 	btn.add_child(gem)
+	var emblem_tex: Texture2D = _icon_tex(str(HeritageIcons.EMBLEMS.get(_heritage, "")))
+	if emblem_tex != null:
+		var emblem := TextureRect.new()
+		emblem.texture = emblem_tex
+		emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		emblem.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		emblem.position = Vector2(s * 0.5 - s * 0.66, s * 0.5 - s * 0.66)
+		emblem.size = Vector2(s * 1.32, s * 1.32)
+		emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(emblem)
+		ring.visible = false
+		core.visible = false
+		gem.visible = false
 	btn.tooltip_text = str(tree["tab"])
 	btn.pressed.connect(_select.bind(str(n["id"])))
 	if _selected == str(n["id"]):
@@ -616,7 +640,7 @@ func _refresh_detail() -> void:
 			else:
 				can_buy = true
 	_detail.add_child(ui.make_text(state_text, 20, state_color, Rect2(10.0, 352.0, 460.0, 28.0), HORIZONTAL_ALIGNMENT_CENTER))
-	var buy: Button = ui.make_button(buy_text, Rect2(70.0, 388.0, 340.0, 50.0), GOLD if can_buy else Color("8a82a0"), 26)
+	var buy: Button = ui.make_button(buy_text, Rect2(40.0, 384.0, 400.0, 60.0), GOLD if can_buy else Color("a39bb8"), 30)
 	buy.disabled = not can_buy
 	buy.pressed.connect(_try_buy)
 	_detail.add_child(buy)
@@ -659,7 +683,7 @@ func _build_crown_block(ui: Variant, hs: Variant) -> void:
 		line_color = GOLD
 		can = true
 	_detail.add_child(ui.make_text(line, 18, line_color, Rect2(10.0, 712.0, 460.0, 28.0), HORIZONTAL_ALIGNMENT_CENTER))
-	var crown_btn: Button = ui.make_button(btn_text, Rect2(40.0, 752.0, 400.0, 50.0), GOLD if can else Color("8a82a0"), 25)
+	var crown_btn: Button = ui.make_button(btn_text, Rect2(30.0, 744.0, 420.0, 66.0), GOLD if can else Color("a39bb8"), 28)
 	crown_btn.disabled = not can
 	crown_btn.pressed.connect(_try_crown)
 	_detail.add_child(crown_btn)
