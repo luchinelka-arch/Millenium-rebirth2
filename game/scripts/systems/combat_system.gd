@@ -184,6 +184,8 @@ func new_enemy() -> void:
 	if _game.relics.has("Ключ вселенной"): _game.all_cards_free = true
 	if _game.enemies.is_empty(): _game.enemies.append(_game._make_enemy_from_name("Крыса-тень"))
 	_game._build_enemy_visuals()
+	_game.locked_enemy_index = _first_living_enemy()
+	_update_target_marker()
 	if _game.bg_rect and is_instance_valid(_game.bg_rect):
 		_game.bg_rect.texture = _game._battle_background_texture()
 		_game.bg_rect.modulate = _game._battle_background_modulate()
@@ -197,11 +199,85 @@ func new_enemy() -> void:
 		_game.switch_music("explore")
 	_game.update_ui()
 func _on_enemy_target_button_pressed(enemy_index: int) -> void:
-	if not _game._target_selection_active or enemy_index < 0 or enemy_index >= _game.enemies.size():
+	if enemy_index < 0 or enemy_index >= _game.enemies.size():
 		return
 	if int(_game.enemies[enemy_index].get("hp", 0)) <= 0:
 		return
-	_game.enemy_target_selected.emit(enemy_index)
+	# Клик по врагу всегда выбирает его постоянной целью: карты бьют по ней сами.
+	_set_locked_target(enemy_index)
+	if _game._target_selection_active:
+		_game.enemy_target_selected.emit(enemy_index)
+
+func _first_living_enemy() -> int:
+	for idx in _game.enemies.size():
+		if int(_game.enemies[idx].get("hp", 0)) > 0:
+			return idx
+	return -1
+
+func _get_locked_target() -> int:
+	var idx: int = _game.locked_enemy_index
+	if idx < 0 or idx >= _game.enemies.size() or int(_game.enemies[idx].get("hp", 0)) <= 0:
+		idx = _first_living_enemy()
+		_game.locked_enemy_index = idx
+		_update_target_marker()
+	return idx
+
+func _set_locked_target(idx: int) -> void:
+	if _game.locked_enemy_index == idx:
+		_update_target_marker()
+		return
+	_game.locked_enemy_index = idx
+	_game.play_sfx(_game.sfx_card)
+	_update_target_marker()
+
+func _update_target_marker() -> void:
+	var living := 0
+	for e in _game.enemies:
+		if int(e.get("hp", 0)) > 0: living += 1
+	var idx: int = _game.locked_enemy_index
+	var valid: bool = idx >= 0 and idx < _game.enemies.size() and int(_game.enemies[idx].get("hp", 0)) > 0
+	if not valid or living < 2:
+		if _game.target_marker != null and is_instance_valid(_game.target_marker):
+			_game.target_marker.visible = false
+		return
+	if _game.target_marker == null or not is_instance_valid(_game.target_marker):
+		var holder := Control.new()
+		holder.name = "EnemyTargetMarker"
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.z_index = 108
+		holder.z_as_relative = false
+		var arrow := Label.new()
+		arrow.name = "Arrow"
+		arrow.text = "▼"
+		arrow.size = Vector2(60, 44)
+		arrow.position = Vector2(-30, 0)
+		arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		arrow.add_theme_font_size_override("font_size", 36)
+		arrow.add_theme_color_override("font_color", Color("ffd27a"))
+		arrow.add_theme_color_override("font_outline_color", Color("2a0f3a"))
+		arrow.add_theme_constant_override("outline_size", 8)
+		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(arrow)
+		var cap := Label.new()
+		cap.name = "Caption"
+		cap.text = "ЦЕЛЬ"
+		cap.size = Vector2(100, 20)
+		cap.position = Vector2(-50, -20)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap.add_theme_font_size_override("font_size", 14)
+		cap.add_theme_color_override("font_color", Color("ffe6b0"))
+		cap.add_theme_color_override("font_outline_color", Color("2a0f3a"))
+		cap.add_theme_constant_override("outline_size", 5)
+		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(cap)
+		holder.add_to_group("battle_overlay_hide")
+		_game.add_child(holder)
+		_game.target_marker = holder
+	var btn = _game.enemies[idx].get("target_button")
+	if btn is Control and is_instance_valid(btn):
+		_game.target_marker.position = Vector2(btn.position.x + btn.size.x * 0.5, btn.position.y - 26.0)
+		_game.target_marker.set_meta("base_y", _game.target_marker.position.y)
+		_game.target_marker.visible = true
 
 func _on_enemy_target_cancel_pressed() -> void:
 	if _game._target_selection_active:
@@ -216,6 +292,10 @@ func _request_enemy_target(card_name: String) -> int:
 		return -1
 	if living_indices.size() == 1:
 		return living_indices[0]
+	# Цель выбирает игрок кликом по врагу заранее — карта бьёт по ней без лишних вопросов.
+	var locked_idx: int = _get_locked_target()
+	if locked_idx >= 0:
+		return locked_idx
 	if _game.enemy_ui_layer == null or not is_instance_valid(_game.enemy_ui_layer):
 		return living_indices[0]
 	_game._target_selection_active = true

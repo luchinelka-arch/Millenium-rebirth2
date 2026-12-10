@@ -360,6 +360,14 @@ func show_ending() -> void:
 
 func show_intro() -> void:
 	_game.busy = true
+	# Комикс-пролог занимает весь экран: боевой интерфейс, рука и панели под ним скрыты.
+	_game._set_battle_hud_visible(false)
+	if _game.potion_box != null and is_instance_valid(_game.potion_box): _game.potion_box.visible = false
+	if _game.energy_panel != null and is_instance_valid(_game.energy_panel): _game.energy_panel.visible = false
+	if _game.hand_box != null and is_instance_valid(_game.hand_box): _game.hand_box.visible = false
+	if _game.end_btn != null and is_instance_valid(_game.end_btn): _game.end_btn.visible = false
+	if _game.quick_reset_hint != null and is_instance_valid(_game.quick_reset_hint): _game.quick_reset_hint.visible = false
+	if _game.dialogue_panel != null and is_instance_valid(_game.dialogue_panel): _game.dialogue_panel.visible = false
 	if _game.end_btn and is_instance_valid(_game.end_btn):
 		_game.end_btn.disabled = true
 	if _game.intro_overlay and is_instance_valid(_game.intro_overlay):
@@ -441,6 +449,9 @@ func _finish_intro_and_open_map() -> void:
 		_game.intro_overlay.queue_free()
 	_game.intro_overlay = null
 	_game.busy = false
+	if _game.end_btn != null and is_instance_valid(_game.end_btn): _game.end_btn.visible = true
+	if _game.hand_box != null and is_instance_valid(_game.hand_box): _game.hand_box.visible = true
+	if _game.energy_panel != null and is_instance_valid(_game.energy_panel): _game.energy_panel.visible = true
 	_game.show_map()
 func show_boss_dialogue() -> void:
 	_game.busy = true

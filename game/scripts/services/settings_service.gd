@@ -882,7 +882,14 @@ func _settings_build_game_page(content: VBoxContainer) -> void:
 		var selected_desc = str(difficulty_def["desc"])
 		var icon_info = {"button": difficulty_button, "halo": halo, "icon": icon_rect, "label": name_label, "frame": difficulty_frame}
 		difficulty_widgets.append(icon_info)
+		var difficulty_locked: bool = _difficulty_locked()
+		if difficulty_locked:
+			difficulty_button.tooltip_text = "Сложность меняется только в главном меню, когда нет начатого забега."
 		difficulty_button.pressed.connect(func() -> void:
+			if _difficulty_locked():
+				_game._show_dialogue("Сложность нельзя менять во время забега. Сделайте это в главном меню, пока нет начатого забега.", 3.2, Color("f2ce7e"))
+				difficulty_button.button_pressed = is_equal_approx(_game.difficulty, selected_value)
+				return
 			_game.difficulty = selected_value
 			difficulty_description.text = selected_desc
 			_game._save_radio_preferences()
@@ -919,7 +926,10 @@ func _settings_build_game_page(content: VBoxContainer) -> void:
 		(widget["label"] as Label).add_theme_color_override("font_color", Color("f4dba9") if selected else Color("c8bdd5"))
 	content.add_child(difficulty_description)
 	_game._settings_add_rune_separator(content)
-	var info = _game._make_settings_label("Сложность применяется при следующем расчёте противников.", 13, Color("c7bbd5"))
+	var info_text = "Сложность применяется при следующем расчёте противников."
+	if _difficulty_locked():
+		info_text = "🔒 Забег уже начат: сложность можно менять только в главном меню, когда нет начатого забега."
+	var info = _game._make_settings_label(info_text, 13, Color("f2ce7e") if _difficulty_locked() else Color("c7bbd5"))
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.custom_minimum_size.y = float(_game._settings_font_size(13)) * 1.35
 	content.add_child(info)
@@ -1341,6 +1351,13 @@ func _settings_relayout_overlay() -> void:
 	if footer_close != null:
 		footer_close.position = Vector2(panel_width - 220.0, panel_height - 60.0)
 		footer_close.size = Vector2(200.0, 46.0)
+
+# Забег считается начатым, если выбрана раса и он не закончен, либо есть сохранение забега.
+func _difficulty_locked() -> bool:
+	var title_is_open = _game.title_screen_layer != null and is_instance_valid(_game.title_screen_layer)
+	var run_active: bool = _game.player_race != "" and not _game.run_finished and not title_is_open
+	var saved_run: bool = FileAccess.file_exists(_game.RUN_PATH)
+	return run_active or (saved_run and not _game.run_finished)
 
 func _return_to_title_preserve_progress() -> void:
 	# Настройки могут открываться поверх любой вкладки. Сохраняем только активный
