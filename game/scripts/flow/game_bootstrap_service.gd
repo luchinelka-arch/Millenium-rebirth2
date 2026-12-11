@@ -8,6 +8,7 @@ const MODULE_SCRIPTS := {
 	"map_generation": preload("res://scripts/systems/map_generator.gd"),
 	"map_navigation": preload("res://scripts/systems/map_navigation_service.gd"),
 	"combat": preload("res://scripts/systems/combat_system.gd"),
+	"mobs": preload("res://scripts/systems/mob_system.gd"),
 	"battle_ui": preload("res://scripts/ui/battle_hud_presenter.gd"),
 	"rewards": preload("res://scripts/systems/combat_reward_flow_service.gd"),
 	"rooms": preload("res://scripts/systems/room_action_service.gd"),
