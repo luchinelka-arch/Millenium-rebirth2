@@ -7,9 +7,8 @@ set "GB="
 for /f "delims=" %%G in ('where git.exe 2^>nul') do if not defined GB if exist "%%~dpG..\bin\bash.exe" set "GB=%%~dpG..\bin\bash.exe"
 if not defined GB if exist "%ProgramFiles%\Git\bin\bash.exe" set "GB=%ProgramFiles%\Git\bin\bash.exe"
 if not defined GB goto missing
-rem Strip CR from the shell section even when Git checks this file out as CRLF.
 (
-  "%GB%" -c "source <(tr -d '\r' < \"$1\")" updater "%~f0"
+  "%GB%" -c "export PATH=/usr/bin:$PATH; IFS=; set -f; eval $(sed 's/\r$//' -- $1)" updater "%~f0"
   if errorlevel 1 goto failed
   exit /b 0
 )
