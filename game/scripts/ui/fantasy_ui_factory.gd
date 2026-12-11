@@ -119,14 +119,12 @@ func build_ui() -> void:
 	_game.player_stats_panel.z_index = 70
 	_game.player_stats_panel.z_as_relative = false
 	_game.add_child(_game.player_stats_panel)
-	var player_hud_frame = TextureRect.new()
+	# V69: единый стиль HUD — тёмная панель с фиолетовой рамкой и акцентной полосой вместо старой готической текстуры.
+	var player_hud_frame = Panel.new()
 	player_hud_frame.name = "RuniBattleStatsFrameV524"
-	player_hud_frame.texture = _game.BATTLE_HUD_FRAME_V512
-	player_hud_frame.position = Vector2.ZERO
-	player_hud_frame.size = _game.player_stats_panel.size
-	player_hud_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	player_hud_frame.stretch_mode = TextureRect.STRETCH_SCALE
-	player_hud_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	player_hud_frame.position = Vector2(0.0, 6.0)
+	player_hud_frame.size = Vector2(_game.player_stats_panel.size.x - 20.0, _game.player_stats_panel.size.y - 12.0)
+	player_hud_frame.add_theme_stylebox_override("panel", _make_v69_plate_style(Color("a984d9")))
 	player_hud_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	player_hud_frame.z_index = -1
 	_game.player_stats_panel.add_child(player_hud_frame)
@@ -1057,6 +1055,18 @@ func _animate_modal_entrance(control: Control, delay: float = 0.0) -> void:
 	tween.tween_interval(delay)
 	tween.tween_property(control, "modulate:a", final_alpha, 0.20)
 	tween.parallel().tween_property(control, "scale", final_scale, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+# V69: общий стиль плашек боя (панель Руни, панели врагов): тёмный фон, мягкая рамка, тень.
+func _make_v69_plate_style(accent: Color) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.055, 0.045, 0.100, 0.90)
+	st.border_color = Color(accent.r, accent.g, accent.b, 0.85)
+	st.set_border_width_all(2)
+	st.border_width_left = 5
+	st.set_corner_radius_all(10)
+	st.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	st.shadow_size = 8
+	return st
 
 func _style_clean_gothic_button(btn: Button, accent: Color = Color("a98bdb")) -> void:
 	if btn == null or not is_instance_valid(btn):
