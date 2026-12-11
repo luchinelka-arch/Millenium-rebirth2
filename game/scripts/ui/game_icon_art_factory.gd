@@ -292,16 +292,13 @@ func _load_pixel_png(path: String) -> Texture2D:
 	return null
 
 func _additional_enemy_texture(enemy_name: String) -> Texture2D:
-	var raw_name = enemy_name.strip_edges().to_lower()
-	# Check the full name before removing mutation prefixes ("Пламенный" is also a mutation title).
-	# This keeps the Flame Elemental's original art when it receives a mutation label.
-	if raw_name.contains("пламен") and raw_name.contains("элементаль"):
-		return _game._load_pixel_png("res://assets/enemies/13_flame_elemental.png")
 	var clean_name = enemy_name.strip_edges()
 	clean_name = clean_name.replace("Элитный ", "").replace("Мутировавший ", "")
 	for mutation_key in _game.MUTATION_DEFS.keys():
 		var mutation_title = str(_game.MUTATION_DEFS[mutation_key].get("title", "")) + " "
 		if clean_name.begins_with(mutation_title): clean_name = clean_name.trim_prefix(mutation_title)
+	var v66_texture = _game._architecture_modules["mobs"].texture_for(clean_name)
+	if v66_texture != null: return v66_texture
 	# Other supplied enemy sprites keep exact-name lookup after mutation normalization.
 	if _game.ADDITIONAL_ENEMY_SPRITES.has(clean_name):
 		return _game._load_pixel_png(str(_game.ADDITIONAL_ENEMY_SPRITES[clean_name]))

@@ -335,6 +335,7 @@ func _process(delta: float) -> void:
 		dragged_card_unaffordable = dragged_cost > _game.energy
 	for e in _game.enemies:
 		if e.has("visual") and is_instance_valid(e["visual"]): e["visual"].position.y = e["base_pos"].y + sin(_game.t * 1.7 + 1.0) * 4.0
+		_game._architecture_modules["mobs"].animate_enemy(e, _game.t)
 		if e.has("target_button") and is_instance_valid(e["target_button"]):
 			var target_control = e["target_button"] as Button
 			var living_total := 0
@@ -347,7 +348,7 @@ func _process(delta: float) -> void:
 			if dragged_card_unaffordable:
 				target_control.tooltip_text = "Не хватает энергии: %d / %d" % [_game.energy, int(_game.card_info(str(_game.hand[_game._drag_card_index])).get("cost", 0))]
 			else:
-				target_control.tooltip_text = "Нажмите, чтобы атаковать: %s" % str(e.get("name", "врага"))
+				target_control.tooltip_text = "Нажмите, чтобы атаковать: %s" % str(e.get("name", "врага")) + str(_game._architecture_modules["mobs"].tooltip_extra(e))
 	if not _game.enemies.is_empty():
 		_game._get_locked_target()
 		_game._update_target_marker()

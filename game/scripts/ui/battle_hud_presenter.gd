@@ -200,7 +200,7 @@ func _clear_enemy_visuals() -> void:
 # ПУНКТ 5: Текст врагов больше не накладывается
 func _build_enemy_visuals() -> void:
 	var ground = _game._battle_ground_y()
-	var n = _game.enemies.size()
+	var n = maxi(1, _game._alive_enemies().size())
 	var center_x = 0.73 * _game.VW
 	var enemy_zone_width = _game.VW * 0.48
 	# Ширина статусной подписи подстраивается под число призванных врагов.
@@ -219,8 +219,11 @@ func _build_enemy_visuals() -> void:
 	_game.enemy_ui_layer.z_index = 100
 	_game.enemy_ui_layer.z_as_relative = false
 	_game.add_child(_game.enemy_ui_layer)
-	for i in n:
+	var slot_counter = 0
+	for i in _game.enemies.size():
 		var e: Dictionary = _game.enemies[i]
+		var enemy_slot = slot_counter
+		if int(e.get("hp", 0)) > 0: slot_counter += 1
 		var enemy_name = str(e.get("name", ""))
 		var enemy_key = enemy_name.to_lower()
 		var enemy_map_key = str(e.get("map", ""))
@@ -229,6 +232,10 @@ func _build_enemy_visuals() -> void:
 		var enemy_is_large = enemy_key.contains("стату") or enemy_key.contains("голем") or enemy_key.contains("титан") or enemy_key.contains("грифон") or enemy_key.contains("великан") or enemy_key.contains("исполин") or enemy_key.contains("дракон") or enemy_key.contains("страж") or enemy_key.contains("рыцарь") or enemy_key.contains("гаргул") or enemy_key.contains("энт") or enemy_key.contains("дерев") or enemy_map_key == "golem"
 		# Масштаб подбирается по силуэту существа: мелкие хищники остаются компактными,
 		# гуманоиды видимы отчётливо, а големы/статуи занимают заметно больше места.
+		var mob_size: String = str(_game._architecture_modules["mobs"].size_of(str(e.get("original_name", ""))))
+		if mob_size == "small": enemy_is_small = true; enemy_is_large = false
+		elif mob_size == "large": enemy_is_small = false; enemy_is_large = true
+		elif mob_size == "medium": enemy_is_small = false; enemy_is_large = false
 		var enemy_scale = 2.0
 		var desired_art_height = 188.0
 		var desired_art_width = 204.0
@@ -252,12 +259,13 @@ func _build_enemy_visuals() -> void:
 			enemy_scale = 2.85
 			desired_art_height = 258.0
 			desired_art_width = 274.0
-		var x = center_x + (i - (n - 1) / 2.0) * spread
+		var x = center_x + (enemy_slot - (n - 1) / 2.0) * spread
 		var e_vis = Node2D.new()
 		e_vis.add_to_group("battle_overlay_hide")
 		e_vis.position = Vector2(x, ground)
 		e["base_pos"] = Vector2(x, ground)
 		var spr = Sprite2D.new()
+		spr.name = "EnemyBodySprite"
 		var art: Dictionary = _game.ENEMY_ART.get(str(e["map"]), _game.ENEMY_ART["rat"])
 		var enemy_tint: Color = Color("d85a57")
 		if e["colors"] is Dictionary:
@@ -308,6 +316,9 @@ func _build_enemy_visuals() -> void:
 		e_vis.move_child(shad, 0)
 		_game.add_child(e_vis)
 		e["visual"] = e_vis
+		if int(e.get("hp", 0)) <= 0:
+			e_vis.visible = false
+			e_vis.set_meta("mob_dead_fx", true)
 		# Нажатие по портрету врага используется только в режиме выбора цели карты.
 		# В обычном бою прозрачная кнопка скрыта и не перехватывает ввод.
 		var target_btn = Button.new()
