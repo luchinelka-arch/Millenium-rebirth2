@@ -34,7 +34,7 @@ func build_ui() -> void:
 	pshadow.polygon = _game.circle(56)
 	pshadow.add_to_group("battle_scene_backdrop")
 	pshadow.position = Vector2(0.24 * _game.VW, ground + 6)
-	pshadow.scale = Vector2(1.5, 0.3)
+	pshadow.scale = Vector2(2.1, 0.34)
 	pshadow.color = Color(0, 0, 0, 0.45)
 	_game.add_child(pshadow)
 	_game.player_visual = Node2D.new()
@@ -49,8 +49,11 @@ func build_ui() -> void:
 		_game.runi_battle_sprite.sprite_frames = runi_frames
 		_game.runi_battle_sprite.animation = "idle"
 		_game.runi_battle_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_game.runi_battle_sprite.scale = Vector2(0.68, 0.68)
-		_game.runi_battle_sprite.position = Vector2(0, -116)
+		# V68: масштаб и якорь по линии ног нового Руни (кадр 500x320, ноги на y=313).
+		var is_v68_runi: bool = runi_frames.has_animation("guard")
+		var runi_k: float = 0.74 if is_v68_runi else 0.68
+		_game.runi_battle_sprite.scale = Vector2(runi_k, runi_k)
+		_game.runi_battle_sprite.position = Vector2(0, -(313.0 - 160.0) * runi_k) if is_v68_runi else Vector2(0, -116)
 		_game.runi_battle_sprite.animation_finished.connect(_game._on_runi_animation_finished)
 		_game.player_visual.add_child(_game.runi_battle_sprite)
 		_game.runi_battle_sprite.play("idle")
@@ -99,7 +102,7 @@ func build_ui() -> void:
 	# V51.2: цельная панель Руни — характеристики, здоровье, эффекты и энергия в одном блоке.
 	_game.player_stats_panel = Panel.new()
 	_game.player_stats_panel.name = "RuniBattleStatsPanelV512"
-	_game.player_stats_panel.position = Vector2(26.0, 132.0)
+	_game.player_stats_panel.position = Vector2(26.0, 214.0) # V68: ниже списка реликвий
 	_game.player_stats_panel.size = Vector2(450.0, 150.0)
 	_game.player_stats_panel.clip_contents = false
 	var player_hud_style = StyleBoxFlat.new()
@@ -530,9 +533,10 @@ func build_ui() -> void:
 	_game.end_btn = Button.new()
 	_game.end_btn.name = "EndTurnAltarButtonV512"
 	_game.end_btn.text = "ЗАВЕРШИТЬ ХОД"
-	_game.end_btn.position = Vector2(_game.VW - 242.0, _game.VH - 170.0)
-	_game.end_btn.size = Vector2(218.0, 78.0)
-	_game.end_btn.add_theme_font_size_override("font_size", 19)
+	# V68: кнопка хода крупнее, выше линии карт и пульсирует — её сложно не заметить.
+	_game.end_btn.position = Vector2(_game.VW - 290.0, _game.VH - 246.0)
+	_game.end_btn.size = Vector2(262.0, 92.0)
+	_game.end_btn.add_theme_font_size_override("font_size", 22)
 	_game.end_btn.add_theme_color_override("font_color", Color("fff0ff"))
 	_game.end_btn.add_theme_color_override("font_outline_color", Color("180d26"))
 	_game.end_btn.add_theme_constant_override("outline_size", 3)
@@ -550,6 +554,9 @@ func build_ui() -> void:
 		_game.end_btn.tooltip_text = "Завершить ход · ПРОБЕЛ"
 	)
 	_game.add_child(_game.end_btn)
+	var end_pulse = _game.end_btn.create_tween().set_loops()
+	end_pulse.tween_property(_game.end_btn, "self_modulate", Color(1.18, 1.12, 1.3, 1.0), 0.9).set_trans(Tween.TRANS_SINE)
+	end_pulse.tween_property(_game.end_btn, "self_modulate", Color(1, 1, 1, 1), 0.9).set_trans(Tween.TRANS_SINE)
 	_game.quick_reset_hint = Label.new()
 	_game.quick_reset_hint.name = "QuickResetHint"
 	_game.quick_reset_hint.position = Vector2(_game.VW - 570.0, _game.VH - 36.0)

@@ -45,10 +45,15 @@ func _make_enemy_from_name(nm: String, elite := false) -> Dictionary:
 	# Более жёсткая кривая: у обычных противников выросли и здоровье, и урон.
 	# В режиме «Лошпедус» вся кривая, включая рост по этажам, действительно ослабляется.
 	var is_loshpedus = _game.difficulty <= 0.4
-	var hp_floor = 5 if is_loshpedus else 22
-	var dmg_floor = 1 if is_loshpedus else 3
-	var hp = maxi(hp_floor, int((float(def["hp"]) * biome_scale * 2.65 + local_step * 7.4) * _game.difficulty))
-	var dmg = maxi(dmg_floor, int((float(def["dmg"]) * (1.80 + float(_game.biome_index()) * 0.07) + local_step * 1.45) * _game.difficulty + 0.5))
+	# V68: плавный вход — первые этажи слабее (герой стартует с 40 HP), к 7-му этажу кривая выходит на прежний уровень.
+	# Глубокие локации (с 4-й) получают небольшую надбавку, чтобы они не были «лёгкими».
+	var ease_in: float = clampf(float(_game.floor_num - 1) / 6.0, 0.0, 1.0)
+	var early_mult: float = lerpf(0.72, 1.0, ease_in)
+	var late_mult: float = 1.0 + float(maxi(0, _game.biome_index() - 3)) * 0.04
+	var hp_floor = 5 if is_loshpedus else int(lerpf(14.0, 22.0, ease_in))
+	var dmg_floor = 1 if is_loshpedus else (2 if ease_in < 0.5 else 3)
+	var hp = maxi(hp_floor, int((float(def["hp"]) * biome_scale * 2.65 + local_step * 7.4) * _game.difficulty * early_mult * late_mult))
+	var dmg = maxi(dmg_floor, int((float(def["dmg"]) * (1.80 + float(_game.biome_index()) * 0.07) + local_step * 1.45) * _game.difficulty * early_mult * late_mult + 0.5))
 	if elite:
 		hp = int(float(hp) * 1.5)
 		dmg += 2
@@ -619,20 +624,40 @@ func start_turn() -> void:
 	if _game.player_weak > 0: _game.player_weak -= 1
 	if _game.player_vuln > 0: _game.player_vuln -= 1
 	_game.player_block += _game.armor_per_turn()
-	for npc in _game.companions:
+	var comp_floor: int = int(_game.floor_in_biome())
+	for comp_idx in _game.companions.size():
+		var npc = _game.companions[comp_idx]
 		if not _game.NPC_DEFS.has(npc): continue
 		var def: Dictionary = _game.NPC_DEFS[npc]
+		if _game._architecture_modules.has("art"):
+			_game._architecture_modules["art"].pulse_companion(comp_idx)
+		var comp_pos: Vector2 = _game.player_visual.position + Vector2(-130, -150)
+		# V68: способности спутников стали ощутимыми и показывают себя всплывающим текстом.
 		match str(def["eff"]):
-			"block": _game.player_block += int(def["val"])
-			"heal": _game.player_hp = mini(_game.player_hp + int(def["val"]), _game.player_max_hp)
+			"block":
+				_game.player_block += int(def["val"])
+				_game.float_text(comp_pos, "%s: +%d блока" % [npc, int(def["val"])], Color(0.55, 0.78, 1.0))
+			"heal":
+				var heal_amt: int = int(def["val"])
+				_game.player_hp = mini(_game.player_hp + heal_amt, _game.player_max_hp)
+				if _game.player_poison > 0: _game.player_poison -= 1
+				if _game.player_burn > 0: _game.player_burn -= 1
+				_game.float_text(comp_pos, "%s: +%d HP" % [npc, heal_amt], Color(0.5, 1.0, 0.6))
 			"atk":
 				var alive = _game._alive_enemies()
 				if not alive.is_empty():
-					var tgt: Dictionary = alive[randi() % alive.size()]
-					tgt["hp"] = int(tgt["hp"]) - int(def["val"])
-			"energy": _game.energy += int(def["val"])
+					var tgt: Dictionary = alive[0]
+					for cand in alive:
+						if int(cand["hp"]) < int(tgt["hp"]): tgt = cand
+					var shot: int = int(def["val"]) + int(comp_floor / 3)
+					tgt["hp"] = int(tgt["hp"]) - shot
+					_game.float_text(comp_pos, "%s: стрела −%d" % [npc, shot], Color(1.0, 0.85, 0.4))
+			"energy":
+				_game.energy += int(def["val"])
+				_game.player_block += 3
+				_game.float_text(comp_pos, "%s: +1 энергия, +3 блока" % npc, Color(0.78, 0.65, 1.0))
 			"rage":
-				pass # «Берсерк» спутника считается в attack_bonus(): условный бонус, а не накопление каждый ход
+				pass # «Берсерк» считается в attack_bonus(): условный бонус, а не накопление каждый ход
 
 	# A companion's passive attack can finish the last enemy before the player
 	# gets control. Resolve that kill here instead of leaving a dead, unfinishable

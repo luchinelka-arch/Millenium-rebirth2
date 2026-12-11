@@ -31,6 +31,10 @@ func ability_of(nm: String) -> String:
 		return str(MobData.LEGACY[nm].get("abil", "none"))
 	return "none"
 
+## V68: точная высота моба на экране в пикселях; 0 — не задана (тогда работает старый размер small/medium/large).
+func height_of(nm: String) -> float:
+	return float(MobData.HEIGHTS.get(nm, 0))
+
 func size_of(nm: String) -> String:
 	return str(MobData.SIZES.get(nm, ""))
 

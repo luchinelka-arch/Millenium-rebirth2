@@ -3,6 +3,8 @@ extends "res://scripts/core/game_module_base.gd"
 ## Extracted art responsibilities.
 ## Method bodies are migrated from the original GameRoot without gameplay/content changes.
 
+const MobData = preload("res://scripts/data/mob_data.gd")
+
 func _equipment_art_texture(display_name: String, slot: String) -> Texture2D:
 	# Prefer the user's supplied item-specific PNG dictionary; keep procedural fallback for unmapped items.
 	var supplied_icon: Texture2D = _game.EquipmentIconLibrary.get_equipment_icon(display_name)
@@ -78,7 +80,38 @@ func _get_runi_hero_texture() -> Texture2D:
 	# Резервный спрайт встроен в скрипт: игра не падает, если PNG не скопировали.
 	return _game.pixel_texture(_game.HERO_MAP, _game.HERO_COLORS)
 
+## V68: кадры нового Руни лежат отдельными PNG (assets/hero/v68). Холст 500x320, ноги на линии y=313.
+const RUNI_V68_ANIMS := {
+	"idle": {"count": 4, "fps": 4.0, "loop": true},
+	"walk": {"count": 4, "fps": 8.0, "loop": true},
+	"attack": {"count": 4, "fps": 14.0, "loop": false},
+	"hurt": {"count": 2, "fps": 8.0, "loop": false},
+	"guard": {"count": 2, "fps": 3.0, "loop": true},
+}
+const RUNI_V68_SCALE := 0.74
+const RUNI_V68_FEET_Y := 313.0
+const RUNI_V68_HEIGHT := 320.0
+
+func _build_runi_v68_sprite_frames() -> SpriteFrames:
+	var frames := SpriteFrames.new()
+	if frames.has_animation("default"):
+		frames.remove_animation("default")
+	for anim_name in RUNI_V68_ANIMS.keys():
+		var def: Dictionary = RUNI_V68_ANIMS[anim_name]
+		frames.add_animation(str(anim_name))
+		frames.set_animation_speed(str(anim_name), float(def["fps"]))
+		frames.set_animation_loop(str(anim_name), bool(def["loop"]))
+		for i in int(def["count"]):
+			var tex = _game._load_pixel_png("res://assets/hero/v68/runi_%s_%d.png" % [str(anim_name), i])
+			if tex == null:
+				return null
+			frames.add_frame(str(anim_name), tex)
+	return frames
+
 func _build_runi_pixel_sprite_frames() -> SpriteFrames:
+	var v68_frames: SpriteFrames = _build_runi_v68_sprite_frames()
+	if v68_frames != null:
+		return v68_frames
 	var atlas = _game._load_pixel_png("res://assets/hero/runi_pixel_animation_atlas.png")
 	if atlas == null:
 		return null
@@ -114,6 +147,8 @@ func _set_runi_animation(animation_name: String) -> void:
 	# Боевой Руни стоит в боевой стойке; рывок передан коротким смещением,
 	# а цикл бега применяется только на карте пути.
 	var safe_animation = "idle" if animation_name in ["walk", "run", "move"] else animation_name
+	if safe_animation == "attack" and _game.runi_battle_sprite.sprite_frames.has_animation("guard"):
+		_spawn_slash_effect()
 	if not _game.runi_battle_sprite.sprite_frames.has_animation(safe_animation):
 		return
 	_game.runi_battle_sprite.play(safe_animation)
@@ -122,7 +157,9 @@ func _on_runi_animation_finished() -> void:
 	if _game.runi_battle_sprite == null or not is_instance_valid(_game.runi_battle_sprite):
 		return
 	if _game.runi_battle_sprite.animation in ["attack", "hurt"]:
-		_game._set_runi_animation("idle")
+		# V68: пока есть броня — возвращаемся в позу защиты, иначе в обычную стойку.
+		var has_block: bool = (_game.player_block + _game.stone_armor) > 0 and _game.runi_battle_sprite.sprite_frames.has_animation("guard")
+		_game._set_runi_animation("guard" if has_block else "idle")
 
 func _equipment_item_tint(display_name: String, slot: String) -> Color:
 	var n = display_name.to_lower()
@@ -256,8 +293,11 @@ func refresh_hero_look() -> void:
 		# Руни остаётся чистым чёрным силуэтом: никаких внешних жёлтых шейдеров/обводок.
 		_game.runi_battle_sprite.material = null
 		_game.runi_battle_sprite.self_modulate = Color.WHITE
-		_game.runi_battle_sprite.position = Vector2(0, -116)
-		_game.runi_battle_sprite.scale = Vector2(0.68, 0.68)
+		# V68: ноги Руни стоят на линии земли (0), масштаб подобран к размеру мобов.
+		var runi_scale: float = RUNI_V68_SCALE if _game.runi_battle_sprite.sprite_frames != null and _game.runi_battle_sprite.sprite_frames.has_animation("guard") else 0.68
+		_game.runi_battle_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_game.runi_battle_sprite.position = Vector2(0, -(RUNI_V68_FEET_Y - RUNI_V68_HEIGHT * 0.5) * runi_scale) if runi_scale == RUNI_V68_SCALE else Vector2(0, -116)
+		_game.runi_battle_sprite.scale = Vector2(runi_scale, runi_scale)
 		if _game.runi_battle_sprite.sprite_frames == null:
 			_game.runi_battle_sprite.sprite_frames = _game._build_runi_pixel_sprite_frames()
 		if _game.runi_battle_sprite.sprite_frames != null and _game.runi_battle_sprite.animation == "":
@@ -265,7 +305,9 @@ func refresh_hero_look() -> void:
 		for old_layer in _game.equipment_wear_sprites:
 			if is_instance_valid(old_layer): old_layer.queue_free()
 		_game.equipment_wear_sprites.clear()
-		_game.equipment_wear_sprites = _game._add_worn_equipment_layers(_game.player_visual, _game.runi_battle_sprite.position, 0.68)
+		# V68: новый Руни уже в броне и с клинком — накладки предметов поверх него не рисуем.
+		if runi_scale != RUNI_V68_SCALE:
+			_game.equipment_wear_sprites = _game._add_worn_equipment_layers(_game.player_visual, _game.runi_battle_sprite.position, 0.68)
 		return
 	if _game.player_visual.get_child_count() == 0: return
 	var spr = _game.player_visual.get_node_or_null("RuniStaticSprite") as Sprite2D
@@ -296,7 +338,8 @@ func _additional_enemy_texture(enemy_name: String) -> Texture2D:
 	clean_name = clean_name.replace("Элитный ", "").replace("Мутировавший ", "")
 	for mutation_key in _game.MUTATION_DEFS.keys():
 		var mutation_title = str(_game.MUTATION_DEFS[mutation_key].get("title", "")) + " "
-		if clean_name.begins_with(mutation_title): clean_name = clean_name.trim_prefix(mutation_title)
+		# V68: не срезаем префикс, если это часть настоящего имени моба («Ядовитый скарабей»).
+		if clean_name.begins_with(mutation_title) and not MobData.MOBS.has(clean_name): clean_name = clean_name.trim_prefix(mutation_title)
 	var v66_texture = _game._architecture_modules["mobs"].texture_for(clean_name)
 	if v66_texture != null: return v66_texture
 	# Other supplied enemy sprites keep exact-name lookup after mutation normalization.
@@ -320,9 +363,12 @@ func refresh_companions_visual() -> void:
 		spr.scale = Vector2(0.40, 0.40) if companion_texture != null else Vector2(5.2, 5.2)
 		var companion_col = i % 3
 		var companion_row = int(i / 3)
-		spr.position = Vector2(-130.0 - companion_col * 82.0, -82.0 - companion_row * 72.0)
+		# V68: спутники стоят на земле позади Руни веером, а не висят в воздухе рядом.
+		spr.position = Vector2(-150.0 - companion_col * 78.0, -92.0 - companion_row * 38.0 - float(companion_col) * 6.0)
+		spr.z_index = -1
 		_game.player_visual.add_child(spr)
 		_game.companion_sprites.append(spr)
+		_animate_companion(spr, str(def.get("eff", "")), i)
 func add_eye_glow(spr: Sprite2D, ox: float, oy: float, r: float) -> void:
 	var halo = Polygon2D.new()
 	halo.polygon = _game.circle(r, 20)
@@ -1945,3 +1991,63 @@ func _potion_pixel_icon_texture(potion_info: Dictionary) -> Texture2D:
 	var texture = _game.pixel_texture(_game.ICON_MAPS[icon_key], {"X": tint})
 	_game.visual_texture_cache[cache_key] = texture
 	return texture
+
+
+## V68: дуга удара перед Руни (картинка slash.png, если её нет — просто ничего не рисуем).
+func _spawn_slash_effect() -> void:
+	if _game.player_visual == null or not is_instance_valid(_game.player_visual):
+		return
+	var tex = _game._load_pixel_png("res://assets/fx/v68/slash.png")
+	if tex == null:
+		return
+	var fx := Sprite2D.new()
+	fx.texture = tex
+	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var k: float = 170.0 / maxf(1.0, float(tex.get_height()))
+	fx.scale = Vector2(k * 0.6, k * 0.6)
+	fx.position = Vector2(150, -120)
+	fx.modulate = Color(1, 1, 1, 0.0)
+	fx.z_index = 4
+	_game.player_visual.add_child(fx)
+	var tw = _game.create_tween()
+	tw.tween_property(fx, "modulate:a", 1.0, 0.05)
+	tw.parallel().tween_property(fx, "scale", Vector2(k, k), 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(fx, "modulate:a", 0.0, 0.14)
+	tw.tween_callback(fx.queue_free)
+
+
+## V68: спутники больше не «картинка рядом» — у каждого своя живая анимация по роли.
+## Дыхание (масштаб), покачивание вверх-вниз и лёгкий наклон; у каждого свой темп и сдвиг по фазе.
+func _animate_companion(spr: Sprite2D, role: String, idx: int) -> void:
+	if spr == null or not is_instance_valid(spr):
+		return
+	var base_pos: Vector2 = spr.position
+	var base_scale: Vector2 = spr.scale
+	var period: float = 1.5 + float(idx) * 0.17
+	var bob: float = 5.0
+	var tilt: float = 0.03
+	match role:
+		"atk": period = 1.2 + float(idx) * 0.15; bob = 7.0; tilt = 0.05      # лучница: порхающая, лёгкая
+		"block": period = 2.0 + float(idx) * 0.15; bob = 3.0; tilt = 0.015  # щитоносец: тяжёлое дыхание
+		"heal": period = 1.7 + float(idx) * 0.15; bob = 6.0; tilt = 0.04    # целительница: плавное парение
+		"rage": period = 1.0 + float(idx) * 0.15; bob = 4.0; tilt = 0.07     # берсерк: нервное покачивание
+		"energy": period = 1.4 + float(idx) * 0.15; bob = 8.0; tilt = 0.03   # магичка: парит выше
+	var tw := spr.create_tween().set_loops()
+	tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(spr, "position:y", base_pos.y - bob, period * 0.5)
+	tw.parallel().tween_property(spr, "scale", base_scale * Vector2(1.0, 1.04), period * 0.5)
+	tw.parallel().tween_property(spr, "rotation", tilt, period * 0.5)
+	tw.tween_property(spr, "position:y", base_pos.y, period * 0.5)
+	tw.parallel().tween_property(spr, "scale", base_scale, period * 0.5)
+	tw.parallel().tween_property(spr, "rotation", -tilt, period * 0.5)
+
+## Вспышка спутника в момент применения способности (вызывается из combat_system).
+func pulse_companion(index: int) -> void:
+	if index < 0 or index >= _game.companion_sprites.size():
+		return
+	var spr = _game.companion_sprites[index]
+	if spr == null or not is_instance_valid(spr):
+		return
+	var tw = _game.create_tween()
+	tw.tween_property(spr, "modulate", Color(1.6, 1.6, 1.3, 1.0), 0.08)
+	tw.tween_property(spr, "modulate", Color(1, 1, 1, 1), 0.25)

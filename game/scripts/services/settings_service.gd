@@ -1439,7 +1439,7 @@ func _refresh_window_canvas_metrics() -> void:
 			var legacy_map_bg = _game.map_layer.get_node("V38_WeatheredParchment") as TextureRect
 			legacy_map_bg.size = Vector2(_game.VW, _game.VH)
 	if _game.player_stats_panel != null and is_instance_valid(_game.player_stats_panel):
-		_game.player_stats_panel.position = Vector2(26.0, 132.0)
+		_game.player_stats_panel.position = Vector2(26.0, 214.0)
 		_game.player_stats_panel.size = Vector2(450.0, 150.0)
 		var player_frame = _game.player_stats_panel.get_node_or_null("RuniBattleStatsFrameV524") as TextureRect
 		if player_frame != null:
