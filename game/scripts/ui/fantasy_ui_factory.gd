@@ -119,14 +119,12 @@ func build_ui() -> void:
 	_game.player_stats_panel.z_index = 70
 	_game.player_stats_panel.z_as_relative = false
 	_game.add_child(_game.player_stats_panel)
-	var player_hud_frame = TextureRect.new()
+	# V69: единый стиль HUD — тёмная панель с фиолетовой рамкой и акцентной полосой вместо старой готической текстуры.
+	var player_hud_frame = Panel.new()
 	player_hud_frame.name = "RuniBattleStatsFrameV524"
-	player_hud_frame.texture = _game.BATTLE_HUD_FRAME_V512
-	player_hud_frame.position = Vector2.ZERO
-	player_hud_frame.size = _game.player_stats_panel.size
-	player_hud_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	player_hud_frame.stretch_mode = TextureRect.STRETCH_SCALE
-	player_hud_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	player_hud_frame.position = Vector2(0.0, 6.0)
+	player_hud_frame.size = Vector2(_game.player_stats_panel.size.x - 20.0, _game.player_stats_panel.size.y - 12.0)
+	player_hud_frame.add_theme_stylebox_override("panel", _make_v69_plate_style(Color("a984d9")))
 	player_hud_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	player_hud_frame.z_index = -1
 	_game.player_stats_panel.add_child(player_hud_frame)
@@ -532,7 +530,7 @@ func build_ui() -> void:
 	# potion_box is created and added above; do not attach it twice.
 	_game.end_btn = Button.new()
 	_game.end_btn.name = "EndTurnAltarButtonV512"
-	_game.end_btn.text = "ЗАВЕРШИТЬ ХОД"
+	_game.end_btn.text = "ЗАВЕРШИТЬ ХОД  ▶"
 	# V68: кнопка хода крупнее, выше линии карт и пульсирует — её сложно не заметить.
 	_game.end_btn.position = Vector2(_game.VW - 290.0, _game.VH - 246.0)
 	_game.end_btn.size = Vector2(262.0, 92.0)
@@ -557,6 +555,56 @@ func build_ui() -> void:
 	var end_pulse = _game.end_btn.create_tween().set_loops()
 	end_pulse.tween_property(_game.end_btn, "self_modulate", Color(1.18, 1.12, 1.3, 1.0), 0.9).set_trans(Tween.TRANS_SINE)
 	end_pulse.tween_property(_game.end_btn, "self_modulate", Color(1, 1, 1, 1), 0.9).set_trans(Tween.TRANS_SINE)
+	# V69: счётчики стопок как в Slay the Spire — «Колода» (слева внизу) и «Сброс» (справа внизу), клик открывает состав колоды.
+	for pile_def in [["PileDrawV69", "КОЛОДА", Vector2(24.0, _game.VH - 104.0)], ["PileDiscardV69", "СБРОС", Vector2(_game.VW - 124.0, _game.VH - 74.0)]]:
+		var pile_btn = Button.new()
+		pile_btn.name = str(pile_def[0])
+		pile_btn.position = pile_def[2]
+		pile_btn.size = Vector2(100.0, 66.0)
+		pile_btn.focus_mode = Control.FOCUS_NONE
+		pile_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		pile_btn.z_index = 45
+		pile_btn.z_as_relative = false
+		var pile_style = StyleBoxFlat.new()
+		pile_style.bg_color = Color("151020", 0.95)
+		pile_style.border_color = Color("6f5890", 0.95)
+		pile_style.set_border_width_all(2)
+		pile_style.set_corner_radius_all(10)
+		pile_style.shadow_color = Color(0, 0, 0, 0.45)
+		pile_style.shadow_size = 4
+		var pile_hover = pile_style.duplicate() as StyleBoxFlat
+		pile_hover.border_color = Color("e0b25a", 1.0)
+		pile_hover.bg_color = Color("2b1c3c", 0.99)
+		pile_btn.add_theme_stylebox_override("normal", pile_style)
+		pile_btn.add_theme_stylebox_override("hover", pile_hover)
+		pile_btn.add_theme_stylebox_override("pressed", pile_hover)
+		pile_btn.add_theme_stylebox_override("focus", pile_hover)
+		var pile_title = Label.new()
+		pile_title.name = "Title"
+		pile_title.text = str(pile_def[1])
+		pile_title.position = Vector2(0.0, 6.0)
+		pile_title.size = Vector2(100.0, 18.0)
+		pile_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pile_title.add_theme_font_size_override("font_size", 12)
+		pile_title.add_theme_color_override("font_color", Color("c9b3f0"))
+		pile_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pile_btn.add_child(pile_title)
+		var pile_count = Label.new()
+		pile_count.name = "Count"
+		pile_count.text = "0"
+		pile_count.position = Vector2(0.0, 24.0)
+		pile_count.size = Vector2(100.0, 38.0)
+		pile_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pile_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		pile_count.add_theme_font_size_override("font_size", 28)
+		pile_count.add_theme_color_override("font_color", Color("fff0df"))
+		pile_count.add_theme_color_override("font_outline_color", Color("090713"))
+		pile_count.add_theme_constant_override("outline_size", 5)
+		pile_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pile_btn.add_child(pile_count)
+		pile_btn.pressed.connect(func() -> void: _game.show_deck_panel())
+		pile_btn.add_to_group("battle_overlay_hide")
+		_game.add_child(pile_btn)
 	_game.quick_reset_hint = Label.new()
 	_game.quick_reset_hint.name = "QuickResetHint"
 	_game.quick_reset_hint.position = Vector2(_game.VW - 570.0, _game.VH - 36.0)
@@ -1058,6 +1106,18 @@ func _animate_modal_entrance(control: Control, delay: float = 0.0) -> void:
 	tween.tween_property(control, "modulate:a", final_alpha, 0.20)
 	tween.parallel().tween_property(control, "scale", final_scale, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
+# V69: общий стиль плашек боя (панель Руни, панели врагов): тёмный фон, мягкая рамка, тень.
+func _make_v69_plate_style(accent: Color) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.055, 0.045, 0.100, 0.90)
+	st.border_color = Color(accent.r, accent.g, accent.b, 0.85)
+	st.set_border_width_all(2)
+	st.border_width_left = 5
+	st.set_corner_radius_all(10)
+	st.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	st.shadow_size = 8
+	return st
+
 func _style_clean_gothic_button(btn: Button, accent: Color = Color("a98bdb")) -> void:
 	if btn == null or not is_instance_valid(btn):
 		return
@@ -1101,13 +1161,15 @@ func _add_scene_backdrop(parent: Control, art_texture: Texture2D, shade_alpha: f
 	parent.add_child(shade)
 
 func _mk_top_btn(txt: String, bx: float, tooltip: String, cb: Callable, icon_key: String = "") -> Button:
+	# V69: кнопка верхней панели — иконка сверху и ПОДПИСЬ снизу (как «Колода / Реликвии» в Slay the Spire), в углу — горячая клавиша.
 	var b = Button.new()
 	b.text = ""
-	b.position = Vector2(bx, 48.0)
-	b.size = Vector2(58.0, 58.0)
+	b.position = Vector2(bx, 44.0)
+	b.size = Vector2(88.0, 78.0)
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var hotkeys = {"ЖУРНАЛ":"Q", "ТАЛАНТЫ":"T", "ИНВЕНТАРЬ":"I", "РЕЛИКВИИ":"L", "КОЛОДА":"C", "ЗЕЛЬЯ":"P", "СПУТНИКИ":"K", "БЕСТИАРИЙ":"B", "ДОСТИЖЕНИЯ":"O"}
+	var short_names = {"ЖУРНАЛ":"Журнал", "ТАЛАНТЫ":"Таланты", "ИНВЕНТАРЬ":"Рюкзак", "РЕЛИКВИИ":"Реликвии", "КОЛОДА":"Колода", "ЗЕЛЬЯ":"Зелья", "СПУТНИКИ":"Спутники", "БЕСТИАРИЙ":"Бестиарий", "ДОСТИЖЕНИЯ":"Награды"}
 	b.tooltip_text = "%s\nГорячая клавиша: %s" % [tooltip, str(hotkeys.get(txt, "—"))]
 	var normal = StyleBoxFlat.new()
 	normal.bg_color = Color("151020", 0.94)
@@ -1118,7 +1180,7 @@ func _mk_top_btn(txt: String, bx: float, tooltip: String, cb: Callable, icon_key
 	normal.shadow_size = 3
 	var hover = normal.duplicate() as StyleBoxFlat
 	hover.bg_color = Color("2b1c3c", 0.99)
-	hover.border_color = Color("bd91e8", 1.0)
+	hover.border_color = Color("e0b25a", 1.0)
 	hover.set_border_width_all(2)
 	var pressed = hover.duplicate() as StyleBoxFlat
 	pressed.bg_color = Color("3b2852", 1.0)
@@ -1134,15 +1196,39 @@ func _mk_top_btn(txt: String, bx: float, tooltip: String, cb: Callable, icon_key
 		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		icon_rect.position = Vector2(6.0, 6.0)
-		icon_rect.size = Vector2(46.0, 46.0)
+		icon_rect.position = Vector2(22.0, 5.0)
+		icon_rect.size = Vector2(44.0, 44.0)
 		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(icon_rect)
+	var caption = Label.new()
+	caption.name = "NavCaption"
+	caption.text = str(short_names.get(txt, txt.capitalize()))
+	caption.position = Vector2(0.0, 52.0)
+	caption.size = Vector2(88.0, 22.0)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.add_theme_font_size_override("font_size", 13)
+	caption.add_theme_color_override("font_color", Color("efe3ff"))
+	caption.add_theme_color_override("font_outline_color", Color("090713"))
+	caption.add_theme_constant_override("outline_size", 3)
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(caption)
+	var key_label = Label.new()
+	key_label.name = "NavHotkey"
+	key_label.text = str(hotkeys.get(txt, ""))
+	key_label.position = Vector2(5.0, 2.0)
+	key_label.size = Vector2(18.0, 16.0)
+	key_label.add_theme_font_size_override("font_size", 11)
+	key_label.add_theme_color_override("font_color", Color("e0b25a", 0.95))
+	key_label.add_theme_color_override("font_outline_color", Color("090713"))
+	key_label.add_theme_constant_override("outline_size", 3)
+	key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(key_label)
 	if icon_key == "talents":
 		var notify_dot = ColorRect.new()
 		notify_dot.name = "NavNotificationDot"
-		notify_dot.position = Vector2(43.0, 4.0)
-		notify_dot.size = Vector2(9.0, 9.0)
+		notify_dot.position = Vector2(72.0, 5.0)
+		notify_dot.size = Vector2(10.0, 10.0)
 		notify_dot.color = Color("ffd36e")
 		notify_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		notify_dot.visible = false

@@ -347,6 +347,17 @@ func _additional_enemy_texture(enemy_name: String) -> Texture2D:
 		return _game._load_pixel_png(str(_game.ADDITIONAL_ENEMY_SPRITES[clean_name]))
 	return null
 
+# V69: высота спутника на экране (px) и нижняя граница рисунка (px от верха PNG) — чтобы ноги стояли на земле.
+const COMPANION_LOOK := {
+	"Лира": {"height": 150.0, "feet": 499.0, "tex_h": 506.0},
+	"Бром": {"height": 168.0, "feet": 529.0, "tex_h": 529.0},
+	"Ная": {"height": 154.0, "feet": 529.0, "tex_h": 536.0},
+	"Тор": {"height": 160.0, "feet": 467.0, "tex_h": 475.0},
+	"Элира": {"height": 152.0, "feet": 467.0, "tex_h": 475.0},
+}
+# Слоты вокруг Руни: ближний к Руни, затем дальше и на второй план (мелкая перспектива).
+const COMPANION_SLOTS := [Vector2(-168.0, 0.0), Vector2(-292.0, -10.0), Vector2(-96.0, -34.0), Vector2(-232.0, -44.0), Vector2(-356.0, -30.0)]
+
 func refresh_companions_visual() -> void:
 	for s in _game.companion_sprites:
 		if is_instance_valid(s): s.queue_free()
@@ -356,19 +367,40 @@ func refresh_companions_visual() -> void:
 		var npc: String = _game.companions[i]
 		if not _game.NPC_DEFS.has(npc): continue
 		var def: Dictionary = _game.NPC_DEFS[npc]
-		var spr = Sprite2D.new()
 		var companion_texture = _game._load_pixel_png(str(_game.COMPANION_SPRITES.get(npc, "")))
-		spr.texture = companion_texture if companion_texture != null else _game.pixel_texture(_game.COMPANION_MAP, def["colors"])
-		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		spr.scale = Vector2(0.40, 0.40) if companion_texture != null else Vector2(5.2, 5.2)
-		var companion_col = i % 3
-		var companion_row = int(i / 3)
-		# V68: спутники стоят на земле позади Руни веером, а не висят в воздухе рядом.
-		spr.position = Vector2(-150.0 - companion_col * 78.0, -92.0 - companion_row * 38.0 - float(companion_col) * 6.0)
-		spr.z_index = -1
-		_game.player_visual.add_child(spr)
-		_game.companion_sprites.append(spr)
+		# Корень спутника: тень + спрайт. Корень стоит на земле, внутри спрайт «дышит» и двигается.
+		var root := Node2D.new()
+		root.name = "V69_Companion_%s" % npc
+		var slot: Vector2 = COMPANION_SLOTS[mini(i, COMPANION_SLOTS.size() - 1)]
+		root.position = slot
+		# Ниже по списку — на заднем плане, но ВСЕГДА выше фона (раньше z_index=-1 прятал спутников под ним).
+		var shadow := Polygon2D.new()
+		shadow.polygon = _game.circle(40, 20)
+		shadow.scale = Vector2(1.5, 0.28)
+		shadow.position = Vector2(0, 4)
+		shadow.color = Color(0, 0, 0, 0.42)
+		root.add_child(shadow)
+		var spr := Sprite2D.new()
+		spr.name = "Body"
+		if companion_texture != null:
+			var look: Dictionary = COMPANION_LOOK.get(npc, {"height": 150.0, "feet": float(companion_texture.get_height()), "tex_h": float(companion_texture.get_height())})
+			var k: float = float(look["height"]) / float(look["feet"])
+			spr.texture = companion_texture
+			spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			spr.scale = Vector2(k, k)
+			spr.position = Vector2(0, -(float(look["feet"]) - float(look["tex_h"]) * 0.5) * k)
+		else:
+			spr.texture = _game.pixel_texture(_game.COMPANION_MAP, def["colors"])
+			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.scale = Vector2(5.2, 5.2)
+			spr.position = Vector2(0, -80)
+		root.add_child(spr)
+		_game.player_visual.add_child(root)
+		# Под Руни по слою: спутники — позади героя, поэтому ставим их первыми детьми.
+		_game.player_visual.move_child(root, 0)
+		_game.companion_sprites.append(root)
 		_animate_companion(spr, str(def.get("eff", "")), i)
+
 func add_eye_glow(spr: Sprite2D, ox: float, oy: float, r: float) -> void:
 	var halo = Polygon2D.new()
 	halo.polygon = _game.circle(r, 20)
@@ -2041,13 +2073,71 @@ func _animate_companion(spr: Sprite2D, role: String, idx: int) -> void:
 	tw.parallel().tween_property(spr, "scale", base_scale, period * 0.5)
 	tw.parallel().tween_property(spr, "rotation", -tilt, period * 0.5)
 
-## Вспышка спутника в момент применения способности (вызывается из combat_system).
-func pulse_companion(index: int) -> void:
+## Анимация спутника в момент применения способности (вызывается из combat_system).
+## role — тип способности (atk/block/heal/rage/energy); target_x — куда смотрит стрела/удар.
+func pulse_companion(index: int, role: String = "") -> void:
 	if index < 0 or index >= _game.companion_sprites.size():
 		return
-	var spr = _game.companion_sprites[index]
-	if spr == null or not is_instance_valid(spr):
+	var root = _game.companion_sprites[index]
+	if root == null or not is_instance_valid(root):
 		return
+	var body := root.get_node_or_null("Body") as Sprite2D
+	if body == null:
+		return
+	var base_x: float = root.position.x
+	var base_y: float = root.position.y
+	# Прыжок-подбадривание и яркая вспышка в цвет способности.
+	var tint := Color(1.5, 1.5, 1.3, 1.0)
+	var ring_color := Color(1.0, 1.0, 1.0, 0.55)
+	match role:
+		"atk": tint = Color(1.6, 1.4, 0.9, 1.0); ring_color = Color(1.0, 0.82, 0.35, 0.65)
+		"block": tint = Color(1.0, 1.25, 1.7, 1.0); ring_color = Color(0.45, 0.75, 1.0, 0.65)
+		"heal": tint = Color(1.0, 1.6, 1.15, 1.0); ring_color = Color(0.45, 1.0, 0.6, 0.65)
+		"rage": tint = Color(1.8, 0.95, 0.85, 1.0); ring_color = Color(1.0, 0.35, 0.25, 0.65)
+		"energy": tint = Color(1.35, 1.1, 1.8, 1.0); ring_color = Color(0.75, 0.55, 1.0, 0.65)
 	var tw = _game.create_tween()
-	tw.tween_property(spr, "modulate", Color(1.6, 1.6, 1.3, 1.0), 0.08)
-	tw.tween_property(spr, "modulate", Color(1, 1, 1, 1), 0.25)
+	if role == "atk" or role == "rage":
+		# Рывок вперёд (к врагам) и возврат.
+		tw.tween_property(root, "position:x", base_x + 34.0, 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(root, "position:x", base_x, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	else:
+		tw.tween_property(root, "position:y", base_y - 16.0, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(root, "position:y", base_y, 0.18).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	var flash = _game.create_tween()
+	flash.tween_property(body, "modulate", tint, 0.08)
+	flash.tween_property(body, "modulate", Color(1, 1, 1, 1), 0.30)
+	# Кольцо энергии у ног: расширяется и гаснет.
+	var ring := Polygon2D.new()
+	ring.polygon = _game.circle(30, 24)
+	ring.scale = Vector2(0.6, 0.16)
+	ring.position = Vector2(0, 2)
+	ring.color = ring_color
+	root.add_child(ring)
+	var rtw = _game.create_tween()
+	rtw.tween_property(ring, "scale", Vector2(2.6, 0.7), 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	rtw.parallel().tween_property(ring, "modulate:a", 0.0, 0.45)
+	rtw.tween_callback(ring.queue_free)
+	# Снаряд лучницы: быстрая стрела летит вправо, к врагам.
+	if role == "atk":
+		var arrow := Line2D.new()
+		arrow.width = 4.0
+		arrow.default_color = Color(1.0, 0.9, 0.5, 0.95)
+		arrow.points = PackedVector2Array([Vector2(0, 0), Vector2(26, 0)])
+		arrow.position = Vector2(20, -92)
+		root.add_child(arrow)
+		var atw = _game.create_tween()
+		atw.tween_property(arrow, "position:x", 520.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		atw.parallel().tween_property(arrow, "modulate:a", 0.0, 0.28)
+		atw.tween_callback(arrow.queue_free)
+	# Целительница/магичка: всплывают искры вверх.
+	if role == "heal" or role == "energy":
+		for n in 4:
+			var spark := Polygon2D.new()
+			spark.polygon = _game.circle(4, 8)
+			spark.color = Color(ring_color.r, ring_color.g, ring_color.b, 0.9)
+			spark.position = Vector2(-30.0 + 20.0 * float(n), -60.0 - 10.0 * float(n % 2))
+			root.add_child(spark)
+			var stw = _game.create_tween()
+			stw.tween_property(spark, "position:y", spark.position.y - 70.0, 0.7).set_delay(0.06 * float(n))
+			stw.parallel().tween_property(spark, "modulate:a", 0.0, 0.7).set_delay(0.06 * float(n))
+			stw.tween_callback(spark.queue_free)

@@ -31,18 +31,15 @@ func _layout_battle_navigation() -> void:
 			valid_buttons.append(button)
 	if valid_buttons.is_empty():
 		return
-	var button_size = 58.0
+	var button_w = 88.0
+	var button_h = 78.0
 	var gap = 8.0
-	var total_width = float(valid_buttons.size()) * button_size + float(maxi(0, valid_buttons.size() - 1)) * gap
+	var total_width = float(valid_buttons.size()) * button_w + float(maxi(0, valid_buttons.size() - 1)) * gap
 	var x = maxf(10.0, (_game.VW - total_width) * 0.5)
 	for button in valid_buttons:
-		button.position = Vector2(x, 48.0)
-		button.size = Vector2(button_size, button_size)
-		var icon_rect = button.get_node_or_null("NavigationIcon") as TextureRect
-		if icon_rect != null:
-			icon_rect.position = Vector2(6.0, 6.0)
-			icon_rect.size = Vector2(46.0, 46.0)
-		x += button_size + gap
+		button.position = Vector2(x, 44.0)
+		button.size = Vector2(button_w, button_h)
+		x += button_w + gap
 
 func _register_battle_overlay_nodes() -> void:
 	# Любой элемент боя попадает в одну группу: модальные окна скрывают их целиком,
@@ -98,7 +95,7 @@ func _sync_modal_battle_overlay() -> void:
 	for enemy in _game.enemies:
 		if typeof(enemy) != TYPE_DICTIONARY:
 			continue
-		for key in ["visual", "intent", "label", "bar_bg"]:
+		for key in ["visual", "intent", "intent_badge", "label", "bar_bg"]:
 			var enemy_node = enemy.get(key)
 			if is_instance_valid(enemy_node) and enemy_node is CanvasItem:
 				battle_nodes.append(enemy_node as CanvasItem)
@@ -134,7 +131,8 @@ func _set_battle_hud_visible(is_visible: bool) -> void:
 		_game.inv_btn, _game.deck_btn, _game.potion_btn, _game.relic_btn, _game.quest_btn, _game.talent_btn, _game.ach_btn, _game.journal_btn,
 		_game.player_stats_panel, _game.player_status_strip, _game.hp_label, _game.strength_label, _game.armor_label, _game.floor_label, _game.biome_label, _game.gold_label, _game.equip_label, _game.race_icon_ui, _game.potion_shelf_backdrop, _game.potion_field_title,
 		_game.potion_bag_button, _game.potion_bag_popup, _game.player_bar, _game.player_block_bar, _game.enemy_bar, _game.enemy_ui_layer, _game.energy_panel, _game.energy_orb, _game.energy_label,
-		_game.hand_panel, _game.hand_box, _game.potion_box, _game.end_btn, _game.quick_reset_hint
+		_game.hand_panel, _game.hand_box, _game.potion_box, _game.end_btn, _game.quick_reset_hint,
+		_game.get_node_or_null("PileDrawV69"), _game.get_node_or_null("PileDiscardV69")
 	]
 	for hud_node in hud_nodes:
 		if hud_node != null and is_instance_valid(hud_node):
@@ -170,7 +168,7 @@ func _set_battle_world_visible(is_visible: bool) -> void:
 				particle_node.visible = is_visible
 	for enemy_state in _game.enemies:
 		if not (enemy_state is Dictionary): continue
-		for key in ["visual", "intent", "label", "bar", "bar_bg", "target_button", "hover_area"]:
+		for key in ["visual", "intent", "intent_badge", "label", "bar", "bar_bg", "target_button", "hover_area"]:
 			var enemy_node = enemy_state.get(key)
 			if enemy_node != null and is_instance_valid(enemy_node) and enemy_node is CanvasItem:
 				enemy_node.visible = is_visible
@@ -391,13 +389,11 @@ func _build_enemy_visuals() -> void:
 		enemy_plate_style.set_corner_radius_all(0)
 		enemy_plate_style.shadow_size = 0
 		enemy_hud_frame.add_theme_stylebox_override("panel", enemy_plate_style)
-		var enemy_gothic_frame = TextureRect.new()
+		# V69: панель врага в том же стиле, что и панель Руни (красный акцент вместо готической текстуры).
+		var enemy_gothic_frame = Panel.new()
 		enemy_gothic_frame.name = "EnemyGothicFrameV524"
-		enemy_gothic_frame.texture = _game.BATTLE_HUD_FRAME_V512
 		enemy_gothic_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		enemy_gothic_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		enemy_gothic_frame.stretch_mode = TextureRect.STRETCH_SCALE
-		enemy_gothic_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		enemy_gothic_frame.add_theme_stylebox_override("panel", _game._architecture_modules["ui"]._make_v69_plate_style(Color("d8626c")))
 		enemy_gothic_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		enemy_gothic_frame.z_index = -1
 		enemy_hud_frame.add_child(enemy_gothic_frame)
@@ -412,50 +408,91 @@ func _build_enemy_visuals() -> void:
 		var actual_art_width = desired_art_width if supplied_enemy_texture != null else float(spr.texture.get_width()) * absf(spr.scale.x)
 		var hp_bar_width = maxf(48.0, actual_art_width)
 		var is_elite_or_boss = enemy_is_boss or bool(e.get("is_elite", false))
-		var bar_frame: ColorRect = null
-		if is_elite_or_boss:
-			bar_frame = ColorRect.new()
-			bar_frame.name = "EnemyEliteGoldHPFrame_%d" % i
-			bar_frame.position = Vector2(-hp_bar_width * 0.5 - 2.0, -actual_art_height - 16.0)
-			bar_frame.size = Vector2(hp_bar_width + 4.0, 8.0)
-			bar_frame.color = Color("d9ad57")
-			bar_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			bar_frame.z_index = 118
-			bar_frame.z_as_relative = false
-			e_vis.add_child(bar_frame)
-			bar_frame.visible = false
+		# V69: как в Slay the Spire — полоска здоровья всегда под ногами врага, с цифрами; значок намерения над головой.
+		hp_bar_width = clampf(hp_bar_width, 96.0, 230.0)
 		var bar_bg = ColorRect.new()
-		bar_bg.position = Vector2(-hp_bar_width * 0.5, -actual_art_height - 14.0)
-		bar_bg.size = Vector2(hp_bar_width, 4.0)
-		bar_bg.color = Color("090711", 0.98)
+		bar_bg.name = "EnemyHpBarV69"
+		bar_bg.position = Vector2(-hp_bar_width * 0.5, 14.0)
+		bar_bg.size = Vector2(hp_bar_width, 12.0)
+		bar_bg.color = Color("100b1a", 0.96)
 		bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bar_bg.z_index = 119
 		bar_bg.z_as_relative = false
 		e_vis.add_child(bar_bg)
+		var bar_edge = ColorRect.new()
+		bar_edge.position = Vector2(-1.0, -1.0)
+		bar_edge.size = Vector2(hp_bar_width + 2.0, 14.0)
+		bar_edge.color = Color("d9ad57") if is_elite_or_boss else Color("5b4a78")
+		bar_edge.show_behind_parent = true
+		bar_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar_bg.add_child(bar_edge)
 		var fill = ColorRect.new()
 		fill.position = Vector2(1.0, 1.0)
-		fill.size = Vector2(hp_bar_width - 2.0, 2.0)
-		fill.color = Color("e35b63")
+		fill.size = Vector2(hp_bar_width - 2.0, 10.0)
+		fill.color = Color("e0555f")
 		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bar_bg.add_child(fill)
 		if is_elite_or_boss:
 			for phase_mark in range(1, 4):
 				var phase_tick = ColorRect.new()
 				phase_tick.position = Vector2(hp_bar_width * float(phase_mark) * 0.25 - 1.0, 0.0)
-				phase_tick.size = Vector2(2.0, 4.0)
+				phase_tick.size = Vector2(2.0, 12.0)
 				phase_tick.color = Color("f3d48c", 0.96)
 				phase_tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				bar_bg.add_child(phase_tick)
 		var block_bar = ColorRect.new()
-		block_bar.position = Vector2(1.0, 1.0)
-		block_bar.size = Vector2(0.0, 2.0)
+		block_bar.position = Vector2(1.0, 8.0)
+		block_bar.size = Vector2(0.0, 3.0)
 		block_bar.color = Color("63b9ff", 0.98)
 		block_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bar_bg.add_child(block_bar)
+		var hp_text = Label.new()
+		hp_text.name = "EnemyHpTextV69"
+		hp_text.position = Vector2(0.0, -2.0)
+		hp_text.size = Vector2(hp_bar_width, 16.0)
+		hp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		hp_text.add_theme_font_size_override("font_size", 11)
+		hp_text.add_theme_color_override("font_color", Color("fff5e8"))
+		hp_text.add_theme_color_override("font_outline_color", Color("090711"))
+		hp_text.add_theme_constant_override("outline_size", 4)
+		hp_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar_bg.add_child(hp_text)
+		e["hp_text"] = hp_text
+		# Значок намерения над головой: иконка + число. Всегда виден, пока враг жив.
+		var intent_badge := Control.new()
+		intent_badge.name = "EnemyIntentBadgeV69"
+		intent_badge.position = Vector2(-30.0, -actual_art_height - 46.0)
+		intent_badge.size = Vector2(60.0, 40.0)
+		intent_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		intent_badge.z_index = 121
+		intent_badge.z_as_relative = false
+		var intent_icon := TextureRect.new()
+		intent_icon.name = "Icon"
+		intent_icon.position = Vector2(2.0, 2.0)
+		intent_icon.size = Vector2(34.0, 34.0)
+		intent_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		intent_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		intent_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		intent_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		intent_badge.add_child(intent_icon)
+		var intent_num := Label.new()
+		intent_num.name = "Num"
+		intent_num.position = Vector2(34.0, 4.0)
+		intent_num.size = Vector2(28.0, 30.0)
+		intent_num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		intent_num.add_theme_font_size_override("font_size", 20)
+		intent_num.add_theme_color_override("font_color", Color("fff0df"))
+		intent_num.add_theme_color_override("font_outline_color", Color("090711"))
+		intent_num.add_theme_constant_override("outline_size", 5)
+		intent_num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		intent_badge.add_child(intent_num)
+		e_vis.add_child(intent_badge)
+		e["intent_badge"] = intent_badge
 		e["bar"] = fill
 		e["block_bar"] = block_bar
 		e["bar_bg"] = bar_bg
-		e["bar_frame"] = bar_frame
+		e["bar_frame"] = null
 		e["bar_fill_max_width"] = hp_bar_width - 2.0
 		var nm_lbl = Label.new()
 		nm_lbl.name = "EnemyReadableStatsV512_%d" % i
@@ -592,7 +629,20 @@ func _make_hud_stat_icon(icon_texture: Texture2D, icon_position: Vector2, hint: 
 	_game.add_child(icon)
 	return icon
 
+func _update_pile_counters() -> void:
+	var draw_btn = _game.get_node_or_null("PileDrawV69")
+	if draw_btn != null:
+		var c = draw_btn.get_node_or_null("Count") as Label
+		if c != null: c.text = str(_game.deck.size())
+		draw_btn.tooltip_text = "Колода добора: %d карт.\nКогда она кончится, сброс перемешается и вернётся сюда.\nНажми, чтобы посмотреть состав колоды." % _game.deck.size()
+	var discard_btn = _game.get_node_or_null("PileDiscardV69")
+	if discard_btn != null:
+		var c2 = discard_btn.get_node_or_null("Count") as Label
+		if c2 != null: c2.text = str(_game.discard.size())
+		discard_btn.tooltip_text = "Сброс: %d карт.\nСюда уходят сыгранные и сброшенные карты." % _game.discard.size()
+
 func update_ui() -> void:
+	_update_pile_counters()
 	if _game.energy_label and is_instance_valid(_game.energy_label): _game.energy_label.text = "ЭНЕРГИЯ %d/%d" % [_game.energy, _game._energy_capacity()]
 	for pip_index in range(_game.energy_pips.size()):
 		var pip = _game.energy_pips[pip_index]
@@ -671,15 +721,15 @@ func update_ui() -> void:
 		var max_enemy_bar_width = float(e.get("bar_fill_max_width", 112.0))
 		if e.has("bar") and is_instance_valid(e["bar"]):
 			var frac = maxf(0.0, float(e["hp"])) / maxf(1.0, float(e["max_hp"]))
-			e["bar"].size = Vector2(max_enemy_bar_width * frac, 2.0)
+			e["bar"].size = Vector2(max_enemy_bar_width * frac, 10.0)
 			if e.has("bar_bg") and is_instance_valid(e["bar_bg"]):
-				var has_taken_damage = int(e.get("hp", 0)) < int(e.get("max_hp", 1))
-				e["bar_bg"].visible = has_taken_damage
-				if e.get("bar_frame") != null and is_instance_valid(e["bar_frame"]):
-					e["bar_frame"].visible = has_taken_damage
+				e["bar_bg"].visible = int(e.get("hp", 0)) > 0
+		if e.get("hp_text") != null and is_instance_valid(e["hp_text"]):
+			e["hp_text"].text = "%d / %d" % [maxi(0, int(e.get("hp", 0))), int(e.get("max_hp", 1))]
 		if e.has("block_bar") and is_instance_valid(e["block_bar"]):
 			var enemy_block_fraction = clampf(float(e.get("block", 0)) / maxf(1.0, float(e.get("max_hp", 1))), 0.0, 1.0)
-			e["block_bar"].size = Vector2(max_enemy_bar_width * enemy_block_fraction, 2.0)
+			e["block_bar"].size = Vector2(max_enemy_bar_width * enemy_block_fraction, 3.0)
+		_update_enemy_intent_badge(e)
 		if e.has("label") and is_instance_valid(e["label"]):
 			e["label"].text = _game._format_enemy_combat_line(e)
 			# Не используем стандартную чёрную всплывающую плашку Godot: все данные видны строками над врагом.
@@ -702,6 +752,44 @@ func update_ui() -> void:
 		_game.enemy_label.text = "ВРАГИ\n" + "\n".join(enemy_lines)
 	_game.refresh_hand()
 	_game.refresh_potions()
+# V69: значок намерения над врагом (меч + урон, щит + блок, зелье — лечение, лёд — заморозка, фиолетовый — особое действие).
+func _update_enemy_intent_badge(e: Dictionary) -> void:
+	var badge = e.get("intent_badge")
+	if badge == null or not is_instance_valid(badge):
+		return
+	var icon := badge.get_node_or_null("Icon") as TextureRect
+	var num := badge.get_node_or_null("Num") as Label
+	if int(e.get("hp", 0)) <= 0:
+		badge.visible = false
+		return
+	badge.visible = true
+	var tex: Texture2D = _game.intent_tex_attack
+	var value_text := ""
+	var tint := Color(1, 1, 1, 1)
+	var planned: int = int(e.get("next", 0))
+	var act: String = str(e.get("mob_act", ""))
+	if planned <= 0 and act == "":
+		planned = int(e.get("dmg", 0))
+	if int(e.get("frozen", 0)) > 0:
+		tex = _game.intent_tex_ice
+	elif act in ["shield", "bulwark", "guard_ally", "totem", "alarm"] or bool(e.get("intent_block", false)):
+		tex = _game.intent_tex_block
+		if int(e.get("block_intent_amount", 0)) > 0: value_text = str(int(e.get("block_intent_amount", 0)))
+	elif act in ["heal", "resurrect", "incense", "rewind_ally"] or bool(e.get("intent_heal", false)):
+		tex = _game.intent_tex_heal
+	elif act in ["charge", "thief_wait", "hatch_wait", "rest", "dig", "brood", "puppet", "entangle", "doom", "spores", "steal", "flee", "hatch"]:
+		# Особое действие, а не простой удар: фиолетовый значок с «?», детали — в подсказке при наведении.
+		tint = Color(0.85, 0.6, 1.0, 1.0)
+		value_text = "?"
+	else:
+		if planned > 0: value_text = str(planned)
+		if act == "double": value_text = "%d×2" % maxi(1, planned)
+	if icon != null:
+		icon.texture = tex
+		icon.modulate = tint
+	if num != null:
+		num.text = value_text
+
 func _hide_enemy_visuals_for_reward() -> void:
 	# Некоторые статусные панели создаются отдельно от общего слоя врагов.
 	# Скрываем все их варианты до открытия окна награды, чтобы ни одна плашка

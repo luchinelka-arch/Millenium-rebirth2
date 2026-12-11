@@ -112,7 +112,8 @@ func put_on(ename: String) -> void:
 	if _game.meta["equip_seen"].size() >= _game.EQUIP_DEFS.size(): _game.unlock_achievement("equip_54")
 	_game.play_sfx(_game.sfx_chest)
 	_game.refresh_hero_look()
-	_game.float_text(_game.player_visual.position + Vector2(-50, -180), "Надето: %s" % ename, _game.EQUIP_COLORS.get(slot, Color.WHITE))
+	if _game.player_visual != null and is_instance_valid(_game.player_visual):
+		_game.float_text(_game.player_visual.position + Vector2(-50, -180), "Надето: %s" % ename, _game.EQUIP_COLORS.get(slot, Color.WHITE))
 	if not ename in _game.meta["cards_seen"]: _game.meta["cards_seen"].append(ename)
 	if _game.equipment.size() >= 5: _game.unlock_achievement("collector")
 	_game.check_quests()
@@ -926,31 +927,33 @@ func show_equip_panel() -> void:
 	var hero_shadow := Polygon2D.new()
 	hero_shadow.name = "RuniPortraitDropShadow"
 	hero_shadow.polygon = _game.circle(100, 34)
-	hero_shadow.position = Vector2(226, 493)
+	hero_shadow.position = Vector2(222, 490)
 	hero_shadow.scale = Vector2(0.74, 0.16)
 	hero_shadow.color = Color(0.0, 0.0, 0.0, 0.42)
 	stage.add_child(hero_shadow)
-	var v60_hero: Texture2D = _v60_texture("inventory_v60/runi_inventory.png")
 	var hero_preview = Node2D.new()
-	hero_preview.position = Vector2(222, 276) if v60_hero != null else Vector2(222, 318 if _game.runi_hero_texture != null else 300)
+	hero_preview.name = "RuniInventoryPreview"
+	hero_preview.position = Vector2(222, 470)
 	stage.add_child(hero_preview)
-	var hero_sprite = Sprite2D.new()
-	if v60_hero != null:
-		# Портрет V60 — 360×630 с прозрачным фоном: 248×435 px на сцене, между заголовком и подписью.
-		hero_sprite.texture = v60_hero
-		hero_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		hero_sprite.scale = Vector2(0.69, 0.69)
+	# V69: в инвентаре стоит тот же новый Руни, что и в бою (анимация покоя), старый портрет убран.
+	var hero_frames: SpriteFrames = _game._build_runi_pixel_sprite_frames()
+	if hero_frames != null and hero_frames.has_animation("idle"):
+		var hero_anim := AnimatedSprite2D.new()
+		hero_anim.sprite_frames = hero_frames
+		hero_anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		hero_anim.scale = Vector2(1.0, 1.0)
+		# Холст кадра 500x320, ноги на y=313: поднимаем так, чтобы стопы стояли на тени.
+		hero_anim.position = Vector2(20, -135)
+		hero_preview.add_child(hero_anim)
+		hero_anim.play("idle")
 	else:
+		var hero_sprite = Sprite2D.new()
 		hero_sprite.texture = _game._get_runi_hero_texture()
-		if _game.runi_hero_texture != null:
-			hero_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-			hero_sprite.scale = Vector2(0.43, 0.43)
-		else:
-			hero_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			hero_sprite.scale = Vector2(7.6, 7.6)
-	hero_preview.add_child(hero_sprite)
-	if v60_hero == null and _game.runi_hero_texture == null:
-		_game.add_eye_glow(hero_sprite, -0.5, -8.5, 4.0)
+		hero_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		hero_sprite.scale = Vector2(7.6, 7.6)
+		hero_sprite.position = Vector2(0, -150)
+		hero_preview.add_child(hero_sprite)
+
 	# Чистый портрет без синтетических пиксельных накладок: они не совпадали с художественным стилем героя.
 
 	var stage_note = Label.new()
@@ -1025,6 +1028,17 @@ func show_equip_panel() -> void:
 		_game.settings_panel = null)
 	panel.add_child(close)
 
+func _finish_unequip() -> void:
+	_game.refresh_hero_look()
+	_game.update_ui()
+	_game.save_run_file()
+	if _game.settings_panel and is_instance_valid(_game.settings_panel):
+		_game.settings_panel.queue_free()
+		_game.settings_panel = null
+	# Ждём кадр, чтобы старое окно успело уйти, и открываем новое.
+	await _game.get_tree().process_frame
+	_game.show_equip_panel()
+
 func _confirm_unequip(slot: String, en: String) -> void:
 	if not _game.equipment.has(slot) or _game.equipment[slot] != en: return
 	var confirm = ColorRect.new()
@@ -1044,20 +1058,17 @@ func _confirm_unequip(slot: String, en: String) -> void:
 	yes.size = Vector2(100, 40)
 	_game.style_button(yes, Color("d84438"))
 	yes.pressed.connect(func():
-		var old_max_bonus = int(_game._equipment_bonus("max_hp"))
-		_game.equipment.erase(slot)
-		var new_max_bonus = int(_game._equipment_bonus("max_hp"))
-		_game.player_max_hp = maxi(1, _game.player_max_hp + new_max_bonus - old_max_bonus)
-		_game.player_hp = mini(_game.player_hp, _game.player_max_hp)
-		_game.quest_counters["equip_count"] = _game.equipment.size()
-		confirm.queue_free()
-		_game.refresh_hero_look()
-		_game.update_ui()
-		_game.save_run_file()
-		if _game.settings_panel and is_instance_valid(_game.settings_panel):
-			_game.settings_panel.queue_free()
-			_game.settings_panel = null
-		_game.show_equip_panel())
+		yes.disabled = true
+		if _game.equipment.has(slot):
+			var old_max_bonus = int(_game._equipment_bonus("max_hp"))
+			_game.equipment.erase(slot)
+			var new_max_bonus = int(_game._equipment_bonus("max_hp"))
+			_game.player_max_hp = maxi(1, _game.player_max_hp + new_max_bonus - old_max_bonus)
+			_game.player_hp = clampi(_game.player_hp, 1, _game.player_max_hp)
+			_game.quest_counters["equip_count"] = _game.equipment.size()
+		if is_instance_valid(confirm): confirm.queue_free()
+		# Окно перерисовываем в конце кадра: нажатая кнопка принадлежит старому окну, и удалять его «на лету» нельзя.
+		_game.get_tree().process_frame.connect(_finish_unequip, CONNECT_ONE_SHOT))
 	confirm.add_child(yes)
 	var no = Button.new()
 	no.text = "Нет"

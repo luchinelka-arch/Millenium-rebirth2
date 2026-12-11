@@ -70,7 +70,7 @@ func attack_bonus() -> int:
 	if _game.player_berserk > 0.0 and _game.player_hp < _game.player_max_hp * _game.player_berserk: bonus += 5
 	for companion_name in _game.companions:
 		if _game.NPC_DEFS.has(companion_name) and str(_game.NPC_DEFS[companion_name].get("eff", "")) == "rage":
-			bonus += 2 # V68: Тор даёт +2 силы всегда
+			bonus += 2 + int(_game.biome_index() / 2) # V69: Тор даёт +2 силы всегда, растёт с локациями
 			if _game.player_hp * 2 < _game.player_max_hp:
 				bonus += int(_game.NPC_DEFS[companion_name].get("val", 0))
 	if _game.player_weak > 0: bonus = int(bonus * 0.75)

@@ -1380,6 +1380,37 @@ func event_resolve(eff: Dictionary, overlay: Control, event_type: String = "neut
 	var boon_scale = 1.25 if is_good_event else 1.0
 	var harm_scale = 1.6 if is_bad_event else 1.0
 
+	# V69: награды событий растут с глубиной и стоят риска. Небольшие значения подтягиваются вверх,
+	# штрафы растут медленнее наград, а за проклятие и «плохие» исходы добавляется компенсация.
+	var ev_biome: float = float(_game.biome_index())
+	var reward_scale: float = (1.35 + ev_biome * 0.18) * (1.15 if is_bad_event else 1.0)
+	eff = eff.duplicate(true)
+	if eff.has("gold") and int(eff["gold"]) > 0:
+		eff["gold"] = maxi(12, int(ceil(float(eff["gold"]) * reward_scale)))
+	if eff.has("heal") and int(eff["heal"]) > 0:
+		eff["heal"] = maxi(10, int(ceil(float(eff["heal"]) * (1.25 + ev_biome * 0.12))))
+	if eff.has("block") and int(eff["block"]) > 0:
+		eff["block"] = int(ceil(float(eff["block"]) * (1.3 + ev_biome * 0.12)))
+	if eff.has("max_hp") and int(eff["max_hp"]) > 0:
+		eff["max_hp"] = int(ceil(float(eff["max_hp"]) * 1.25))
+	if eff.has("self_damage"):
+		eff["self_damage"] = int(ceil(float(eff["self_damage"]) * (1.0 + ev_biome * 0.08)))
+		# Заплатил здоровьем и ничего не получил? Добавляем плату золотом.
+		if not eff.has("gold") and not eff.has("card_random") and not eff.has("heal") and not eff.has("strength") and not eff.has("regen") and not eff.has("max_hp") and not eff.has("equip_random") and not eff.has("relic_random") and not eff.has("energy_per_turn") and not eff.has("max_energy") and not eff.has("draw_per_turn") and not eff.has("draw") and not eff.has("upgrade_random_card") and not eff.has("flat_dmg") and is_bad_event and not eff.has("start_battle"):
+			eff["gold"] = int(ceil(18.0 * reward_scale))
+	if eff.has("curse"):
+		# Проклятие — самая дорогая цена: оно должно окупаться.
+		if not eff.has("card_random") and not eff.has("strength") and not eff.has("equip_random") and not eff.has("energy_per_turn"):
+			eff["relic_random"] = true
+		if not eff.has("gold"):
+			eff["gold"] = int(ceil(20.0 * reward_scale))
+	if eff.has("start_battle"):
+		# Засада — рискованный выбор: за согласие на бой игрок сразу получает золото и зелье.
+		eff["gold"] = int(ceil(25.0 * reward_scale))
+		eff["potion_random"] = true
+	if eff.has("poison_player") and not eff.has("gold"):
+		eff["gold"] = int(ceil(15.0 * reward_scale))
+
 	if eff.has("start_battle"): start_battle = true
 	if eff.has("quest") and not _game.available_quests.is_empty(): # ПУНКТ 11: квест из события
 		var qid: String = _game.available_quests[0]
@@ -1519,12 +1550,16 @@ func event_resolve(eff: Dictionary, overlay: Control, event_type: String = "neut
 			_game.player_strength += 1
 			lines.append("+1 сила.")
 
-	if event_roll >= 0.70 and event_roll < 0.90:
-		var event_bonus = randi_range(5, 9)
+	if event_roll >= 0.62 and event_roll < 0.92:
+		var event_bonus = int(round(float(randi_range(10, 18)) * (1.0 + ev_biome * 0.22)))
 		_game.gold += event_bonus
 		lines.append("Скрытая удача: найдено ещё %d Я-коинов." % event_bonus)
-	elif event_roll >= 0.90:
-		var event_damage = randi_range(8, 12) if is_bad_event else randi_range(3, 6)
+		if randf() < 0.35 and _game.player_hp < _game.player_max_hp:
+			var luck_heal: int = 4 + int(ev_biome)
+			_game.player_hp = mini(_game.player_hp + luck_heal, _game.player_max_hp)
+			lines.append("Скрытая удача: восстановлено %d HP." % luck_heal)
+	elif event_roll >= 0.96:
+		var event_damage = randi_range(6, 9) if is_bad_event else randi_range(2, 4)
 		_game.player_hp = maxi(1, _game.player_hp - event_damage)
 		lines.append("Скрытое осложнение: ловушка нанесла %d урона." % event_damage)
 	if start_battle and lines.is_empty():

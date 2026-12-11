@@ -24,6 +24,12 @@ func _elite_trait_label(trait_name: String) -> String:
 
 # Элитные враги получают одну читаемую особую способность по своему архетипу.
 # Базовые HP/урон и обычные враги остаются без изменений.
+# Кривая роста силы врагов по позиции в забеге (0 — начало, 10 — финал).
+func _difficulty_curve(run_pos: float) -> float:
+	if run_pos <= 1.0: return 1.0 + 0.30 * run_pos
+	if run_pos <= 2.0: return 1.30 + 0.20 * (run_pos - 1.0)
+	return 1.50 * pow(1.14, run_pos - 2.0)
+
 func _make_enemy_from_name(nm: String, elite := false) -> Dictionary:
 	var def: Dictionary = {}
 	for candidate in _game.ENEMY_DEFS:
@@ -40,20 +46,21 @@ func _make_enemy_from_name(nm: String, elite := false) -> Dictionary:
 	_game._mark_enemy_seen(nm)
 	var map_key = str(def["map"])
 	var colors: Dictionary = _game.ENEMY_ART[map_key]["colors"].duplicate()
-	var biome_scale = 1.0 + float(_game.biome_index()) * 0.065
-	var local_step = float(_game.floor_in_biome() - 1)
-	# Более жёсткая кривая: у обычных противников выросли и здоровье, и урон.
-	# В режиме «Лошпедус» вся кривая, включая рост по этажам, действительно ослабляется.
+	# V69: единая плавная кривая сложности вместо «пилы» (раньше 10-й этаж локации был тяжелее 1-го этажа следующей).
+	# Позиция в забеге L: 0..10 (номер локации + доля пройденных этажей внутри неё).
+	# Локация 1 → ×1.00…1.30, локация 2 стартует с ×1.30 (+30%) и растёт до ×1.50, дальше около +14% за локацию.
 	var is_loshpedus = _game.difficulty <= 0.4
-	# V68: плавный вход — первые этажи слабее (герой стартует с 40 HP), к 7-му этажу кривая выходит на прежний уровень.
-	# Глубокие локации (с 4-й) получают небольшую надбавку, чтобы они не были «лёгкими».
-	var ease_in: float = clampf(float(_game.floor_num - 1) / 6.0, 0.0, 1.0)
-	var early_mult: float = lerpf(0.72, 1.0, ease_in)
-	var late_mult: float = 1.0 + float(maxi(0, _game.biome_index() - 3)) * 0.04
+	var run_pos: float = float(_game.biome_index()) + float(_game.floor_in_biome() - 1) / float(_game.FLOORS_PER_BIOME)
+	var curve: float = _difficulty_curve(run_pos)
+	# Мягкий вход: самые первые этажи слабее, чтобы герой (40 HP) успевал освоиться.
+	var ease_in: float = clampf(float(_game.floor_num - 1) / 8.0, 0.0, 1.0)
+	var early_mult: float = lerpf(0.62, 1.0, ease_in)
+	var depth_hp: float = curve * (1.0 + 0.045 * pow(maxf(0.0, run_pos - 2.0), 1.1))
+	var depth_dmg: float = 1.0 + (curve - 1.0) * 0.85
 	var hp_floor = 5 if is_loshpedus else int(lerpf(14.0, 22.0, ease_in))
 	var dmg_floor = 1 if is_loshpedus else (2 if ease_in < 0.5 else 3)
-	var hp = maxi(hp_floor, int((float(def["hp"]) * biome_scale * 2.65 + local_step * 7.4) * _game.difficulty * early_mult * late_mult))
-	var dmg = maxi(dmg_floor, int((float(def["dmg"]) * (1.80 + float(_game.biome_index()) * 0.07) + local_step * 1.45) * _game.difficulty * early_mult * late_mult + 0.5))
+	var hp = maxi(hp_floor, int(float(def["hp"]) * 2.65 * depth_hp * _game.difficulty * early_mult))
+	var dmg = maxi(dmg_floor, int(float(def["dmg"]) * 1.80 * depth_dmg * _game.difficulty * early_mult + 0.5))
 	if elite:
 		hp = int(float(hp) * 1.5)
 		dmg += 2
@@ -630,18 +637,20 @@ func start_turn() -> void:
 		if not _game.NPC_DEFS.has(npc): continue
 		var def: Dictionary = _game.NPC_DEFS[npc]
 		if _game._architecture_modules.has("art"):
-			_game._architecture_modules["art"].pulse_companion(comp_idx)
+			_game._architecture_modules["art"].pulse_companion(comp_idx, str(def["eff"]))
 		var comp_pos: Vector2 = _game.player_visual.position + Vector2(-130, -150)
-		# V68: способности спутников стали ощутимыми и показывают себя всплывающим текстом.
+		# V69: способности спутников растут с локацией (biome_index) и заметно влияют на бой.
+		var comp_biome: int = int(_game.biome_index())
 		match str(def["eff"]):
 			"block":
-				_game.player_block += int(def["val"])
-				_game.float_text(comp_pos, "%s: +%d блока" % [npc, int(def["val"])], Color(0.55, 0.78, 1.0))
+				var block_amt: int = int(def["val"]) + comp_biome * 3
+				_game.player_block += block_amt
+				_game.float_text(comp_pos, "%s: +%d блока" % [npc, block_amt], Color(0.55, 0.78, 1.0))
 			"heal":
-				var heal_amt: int = int(def["val"])
+				var heal_amt: int = int(def["val"]) + comp_biome * 2
 				_game.player_hp = mini(_game.player_hp + heal_amt, _game.player_max_hp)
-				if _game.player_poison > 0: _game.player_poison -= 1
-				if _game.player_burn > 0: _game.player_burn -= 1
+				_game.player_poison = 0
+				_game.player_burn = 0
 				_game.float_text(comp_pos, "%s: +%d HP" % [npc, heal_amt], Color(0.5, 1.0, 0.6))
 			"atk":
 				var alive = _game._alive_enemies()
@@ -649,13 +658,18 @@ func start_turn() -> void:
 					var tgt: Dictionary = alive[0]
 					for cand in alive:
 						if int(cand["hp"]) < int(tgt["hp"]): tgt = cand
-					var shot: int = int(def["val"]) + int(comp_floor / 3)
+					var shot: int = int(def["val"]) + comp_biome * 2 + int(comp_floor / 4)
+					var remaining: int = maxi(0, int(tgt["hp"]) - int(tgt.get("block", 0)))
+					# Добивание: если одного выстрела недостаточно, но цель почти мертва — выстрел усиливается.
+					if remaining > shot and remaining <= int(float(shot) * 1.6): shot = remaining
 					tgt["hp"] = int(tgt["hp"]) - shot
 					_game.float_text(comp_pos, "%s: стрела −%d" % [npc, shot], Color(1.0, 0.85, 0.4))
 			"energy":
+				var mage_block: int = 3 + comp_biome
 				_game.energy += int(def["val"])
-				_game.player_block += 3
-				_game.float_text(comp_pos, "%s: +1 энергия, +3 блока" % npc, Color(0.78, 0.65, 1.0))
+				_game.player_block += mage_block
+				_game.draw_cards(1)
+				_game.float_text(comp_pos, "%s: +1 энергия, +1 карта, +%d блока" % [npc, mage_block], Color(0.78, 0.65, 1.0))
 			"rage":
 				pass # «Берсерк» считается в attack_bonus(): условный бонус, а не накопление каждый ход
 
