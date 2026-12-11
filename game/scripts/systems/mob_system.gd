@@ -1060,7 +1060,7 @@ func animate_enemy(e: Dictionary, t: float) -> void:
 	if spr == null:
 		return
 	if int(e.get("hp", 0)) <= 0:
-		for hud_key in ["bar_bg", "bar_frame", "bar", "block_bar"]:
+		for hud_key in ["bar_bg", "bar_frame", "bar", "block_bar", "intent_badge"]:
 			var hud_node = e.get(hud_key)
 			if hud_node != null and is_instance_valid(hud_node) and hud_node is CanvasItem:
 				(hud_node as CanvasItem).visible = false
