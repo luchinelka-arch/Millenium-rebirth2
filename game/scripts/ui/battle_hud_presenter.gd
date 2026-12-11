@@ -259,6 +259,15 @@ func _build_enemy_visuals() -> void:
 			enemy_scale = 2.85
 			desired_art_height = 258.0
 			desired_art_width = 274.0
+		# V68: точная высота из таблицы HEIGHTS (Руни = 238 px) — мобы больше не «плавают» в масштабе.
+		var exact_h: float = float(_game._architecture_modules["mobs"].height_of(str(e.get("original_name", ""))))
+		if exact_h > 0.0 and not enemy_is_boss:
+			var crowd_k: float = 0.82 if n >= 5 else (0.9 if n >= 4 else 1.0)
+			desired_art_height = exact_h * crowd_k
+			desired_art_width = exact_h * 1.25 * crowd_k
+		elif enemy_is_boss:
+			desired_art_height = 340.0
+			desired_art_width = 380.0
 		var x = center_x + (enemy_slot - (n - 1) / 2.0) * spread
 		var e_vis = Node2D.new()
 		e_vis.add_to_group("battle_overlay_hide")
@@ -290,7 +299,8 @@ func _build_enemy_visuals() -> void:
 			actual_art_height = 64.0 * enemy_scale
 		# HP-плашка и имя ставятся относительно фактического размера PNG, а не его исходных пикселей.
 		var bar_y = ground - actual_art_height - 14.0
-		var name_y = bar_y - 72.0
+		# V68: плашка не уезжает за верх экрана у очень высоких мобов и не налезает на стопку карт.
+		var name_y = maxf(bar_y - 72.0, 14.0)
 		# Не добавляем белое свечение поверх арта: оно вызывало мигание пикселей.
 		if supplied_enemy_texture == null: _game.add_eye_glow(spr, -0.5, -2.5, 4.0)
 		e_vis.add_child(spr)
@@ -654,8 +664,9 @@ func update_ui() -> void:
 		_game.player_block_bar.visible = displayed_block > 0
 	if _game.player_block_aura != null and is_instance_valid(_game.player_block_aura):
 		var aura_block = maxi(0, _game.player_block + _game.stone_armor + _game.armor_per_turn())
-		_game.player_block_aura.visible = aura_block > 0
-		_game.player_block_aura.modulate.a = 0.55 + 0.12 * sin(_game.t * 3.2) if aura_block > 0 else 0.0
+		# V68: вместо старой ауры — щиток возле Руни (рисунок shield.png) и поза защиты.
+		_game.player_block_aura.visible = false
+		_update_runi_shield(aura_block)
 	for e in _game.enemies:
 		var max_enemy_bar_width = float(e.get("bar_fill_max_width", 112.0))
 		if e.has("bar") and is_instance_valid(e["bar"]):
@@ -706,3 +717,46 @@ func _hide_enemy_visuals_for_reward() -> void:
 			var enemy_node = enemy_entry.get(visual_key)
 			if enemy_node != null and is_instance_valid(enemy_node) and enemy_node is CanvasItem:
 				enemy_node.visible = false
+
+
+# ───────────────────────── V68: щиток брони возле Руни ─────────────────────────
+const SHIELD_TEX := "res://assets/fx/v68/shield.png"
+const SHIELD_CRACKED_TEX := "res://assets/fx/v68/shield_cracked.png"
+var _v68_shield: Sprite2D = null
+var _v68_last_block: int = 0
+
+func _update_runi_shield(block_value: int) -> void:
+	if _game.player_visual == null or not is_instance_valid(_game.player_visual):
+		return
+	if _v68_shield == null or not is_instance_valid(_v68_shield):
+		_v68_shield = Sprite2D.new()
+		_v68_shield.name = "V68_RuniShield"
+		_v68_shield.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_v68_shield.position = Vector2(86, -112)
+		_v68_shield.z_index = 3
+		_game.player_visual.add_child(_v68_shield)
+	var tex_path: String = SHIELD_TEX
+	var tex = _game._load_pixel_png(tex_path)
+	if tex != null and _v68_shield.texture != tex:
+		_v68_shield.texture = tex
+		var k: float = 120.0 / maxf(1.0, float(tex.get_height()))
+		_v68_shield.scale = Vector2(k, k)
+	_v68_shield.visible = block_value > 0
+	# Чем меньше брони относительно запаса — тем прозрачнее; пульсация даёт ощущение «живого» щита.
+	if block_value > 0:
+		var strength: float = clampf(float(block_value) / 12.0, 0.45, 1.0)
+		_v68_shield.modulate = Color(1, 1, 1, strength * (0.85 + 0.15 * sin(_game.t * 3.0)))
+		_v68_shield.position.y = -112.0 + sin(_game.t * 2.0) * 3.0
+	# Поза защиты, пока есть броня; при её потере возвращаемся в стойку.
+	var spr = _game.runi_battle_sprite
+	if spr != null and is_instance_valid(spr) and spr.sprite_frames != null and spr.sprite_frames.has_animation("guard"):
+		if block_value > 0 and spr.animation == "idle":
+			spr.play("guard")
+		elif block_value <= 0 and spr.animation == "guard":
+			spr.play("idle")
+	# Всплеск при получении брони.
+	if block_value > _v68_last_block and _v68_shield.visible:
+		var tw = _game.create_tween()
+		tw.tween_property(_v68_shield, "scale", _v68_shield.scale * 1.18, 0.08)
+		tw.tween_property(_v68_shield, "scale", _v68_shield.scale, 0.14)
+	_v68_last_block = block_value
