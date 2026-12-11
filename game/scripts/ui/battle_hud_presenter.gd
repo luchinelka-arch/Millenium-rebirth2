@@ -31,18 +31,15 @@ func _layout_battle_navigation() -> void:
 			valid_buttons.append(button)
 	if valid_buttons.is_empty():
 		return
-	var button_size = 58.0
+	var button_w = 88.0
+	var button_h = 78.0
 	var gap = 8.0
-	var total_width = float(valid_buttons.size()) * button_size + float(maxi(0, valid_buttons.size() - 1)) * gap
+	var total_width = float(valid_buttons.size()) * button_w + float(maxi(0, valid_buttons.size() - 1)) * gap
 	var x = maxf(10.0, (_game.VW - total_width) * 0.5)
 	for button in valid_buttons:
-		button.position = Vector2(x, 48.0)
-		button.size = Vector2(button_size, button_size)
-		var icon_rect = button.get_node_or_null("NavigationIcon") as TextureRect
-		if icon_rect != null:
-			icon_rect.position = Vector2(6.0, 6.0)
-			icon_rect.size = Vector2(46.0, 46.0)
-		x += button_size + gap
+		button.position = Vector2(x, 44.0)
+		button.size = Vector2(button_w, button_h)
+		x += button_w + gap
 
 func _register_battle_overlay_nodes() -> void:
 	# Любой элемент боя попадает в одну группу: модальные окна скрывают их целиком,
@@ -134,7 +131,8 @@ func _set_battle_hud_visible(is_visible: bool) -> void:
 		_game.inv_btn, _game.deck_btn, _game.potion_btn, _game.relic_btn, _game.quest_btn, _game.talent_btn, _game.ach_btn, _game.journal_btn,
 		_game.player_stats_panel, _game.player_status_strip, _game.hp_label, _game.strength_label, _game.armor_label, _game.floor_label, _game.biome_label, _game.gold_label, _game.equip_label, _game.race_icon_ui, _game.potion_shelf_backdrop, _game.potion_field_title,
 		_game.potion_bag_button, _game.potion_bag_popup, _game.player_bar, _game.player_block_bar, _game.enemy_bar, _game.enemy_ui_layer, _game.energy_panel, _game.energy_orb, _game.energy_label,
-		_game.hand_panel, _game.hand_box, _game.potion_box, _game.end_btn, _game.quick_reset_hint
+		_game.hand_panel, _game.hand_box, _game.potion_box, _game.end_btn, _game.quick_reset_hint,
+		_game.get_node_or_null("PileDrawV69"), _game.get_node_or_null("PileDiscardV69")
 	]
 	for hud_node in hud_nodes:
 		if hud_node != null and is_instance_valid(hud_node):
@@ -631,7 +629,20 @@ func _make_hud_stat_icon(icon_texture: Texture2D, icon_position: Vector2, hint: 
 	_game.add_child(icon)
 	return icon
 
+func _update_pile_counters() -> void:
+	var draw_btn = _game.get_node_or_null("PileDrawV69")
+	if draw_btn != null:
+		var c = draw_btn.get_node_or_null("Count") as Label
+		if c != null: c.text = str(_game.deck.size())
+		draw_btn.tooltip_text = "Колода добора: %d карт.\nКогда она кончится, сброс перемешается и вернётся сюда.\nНажми, чтобы посмотреть состав колоды." % _game.deck.size()
+	var discard_btn = _game.get_node_or_null("PileDiscardV69")
+	if discard_btn != null:
+		var c2 = discard_btn.get_node_or_null("Count") as Label
+		if c2 != null: c2.text = str(_game.discard.size())
+		discard_btn.tooltip_text = "Сброс: %d карт.\nСюда уходят сыгранные и сброшенные карты." % _game.discard.size()
+
 func update_ui() -> void:
+	_update_pile_counters()
 	if _game.energy_label and is_instance_valid(_game.energy_label): _game.energy_label.text = "ЭНЕРГИЯ %d/%d" % [_game.energy, _game._energy_capacity()]
 	for pip_index in range(_game.energy_pips.size()):
 		var pip = _game.energy_pips[pip_index]
