@@ -348,6 +348,16 @@ func _enemy_catalog() -> Array:
 		if nm != "" and not names.has(nm):
 			names[nm] = true
 			catalogue.append(entry)
+	var mob_book = preload("res://scripts/data/mob_data.gd")
+	for mob_name in mob_book.MOBS.keys():
+		var mob_info: Dictionary = mob_book.MOBS[mob_name]
+		if bool(mob_info.get("hidden", false)) or names.has(str(mob_name)): continue
+		names[str(mob_name)] = true
+		var mob_biome = 0
+		for pack_biome in mob_book.PACKS.keys():
+			for pack in mob_book.PACKS[pack_biome]:
+				if str(mob_name) in pack["mobs"]: mob_biome = int(pack_biome)
+		catalogue.append({"name":str(mob_name),"hp":int(mob_info["hp"]),"dmg":int(mob_info["dmg"]),"style":str(mob_info["style"]),"map":str(mob_info["map"]),"biome":mob_biome,"boss":false})
 	for i in _game.BIOMES.size():
 		var boss_name = str(_game.BIOMES[i].get("boss", "Страж замка"))
 		if names.has(boss_name): continue
@@ -442,6 +452,8 @@ func _enemy_journal_lore(def: Dictionary) -> String:
 		"Босс":"Неопознанный страж глубин. Наблюдай за его намерением и готовь защиту к следующему действию — запись будет уточнена после идентификации."
 	}
 	if lore_by_name.has(enemy_name): return str(lore_by_name[enemy_name])
+	var mob_trait: String = _game._architecture_modules["mobs"].desc_of(enemy_name)
+	if mob_trait != "": return mob_trait
 	var style = str(def.get("style", ""))
 	match style:
 		"fast": return "Быстрый противник, стремящийся прорвать защиту короткой атакой."

@@ -147,6 +147,10 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 	if selected_target_index >= 0 and (selected_target_index >= _game.enemies.size() or int(_game.enemies[selected_target_index].get("hp", 0)) <= 0):
 		selected_target_index = -1
 	var card_needs_single_target = not bool(info.get("multi", false)) and (info.has("dmg") or info.has("weaken_dmg") or info.has("vuln"))
+	var taunt_force: int = _game._architecture_modules["mobs"].taunt_index()
+	if card_needs_single_target and taunt_force >= 0 and selected_target_index != taunt_force:
+		if selected_target_index >= 0: _game._architecture_modules["mobs"].taunt_notice(taunt_force)
+		selected_target_index = taunt_force
 	if card_needs_single_target:
 		var living_count = 0
 		for enemy in _game.enemies:

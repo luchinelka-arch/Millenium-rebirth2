@@ -302,6 +302,8 @@ func _additional_enemy_texture(enemy_name: String) -> Texture2D:
 	for mutation_key in _game.MUTATION_DEFS.keys():
 		var mutation_title = str(_game.MUTATION_DEFS[mutation_key].get("title", "")) + " "
 		if clean_name.begins_with(mutation_title): clean_name = clean_name.trim_prefix(mutation_title)
+	var v66_texture = _game._architecture_modules["mobs"].texture_for(clean_name)
+	if v66_texture != null: return v66_texture
 	# Other supplied enemy sprites keep exact-name lookup after mutation normalization.
 	if _game.ADDITIONAL_ENEMY_SPRITES.has(clean_name):
 		return _game._load_pixel_png(str(_game.ADDITIONAL_ENEMY_SPRITES[clean_name]))

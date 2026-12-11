@@ -35,6 +35,7 @@ func _make_enemy_from_name(nm: String, elite := false) -> Dictionary:
 			if str(candidate["name"]) == nm:
 				def = candidate
 				break
+	if def.is_empty(): def = _game._architecture_modules["mobs"].def_for(nm)
 	if def.is_empty(): def = _game.ENEMY_DEFS[0]
 	_game._mark_enemy_seen(nm)
 	var map_key = str(def["map"])
@@ -62,6 +63,7 @@ func _make_enemy_from_name(nm: String, elite := false) -> Dictionary:
 		"is_elite": elite, "elite_trait": _game._elite_trait_for_style(str(def["style"])) if elite else "",
 		"intent_elite_ambush": false, "intent_elite_weak": false, "intent_elite_poison": false
 	}
+	_game._architecture_modules["mobs"].decorate(enemy, nm)
 	var mut_chance = 0.06 + float(_game.biome_index()) * 0.004
 	if is_loshpedus: mut_chance *= 0.15
 	elif is_equal_approx(_game.difficulty, 0.8): mut_chance *= 0.65
@@ -145,6 +147,7 @@ func new_enemy() -> void:
 	_game.first_attack_done = false
 	_game._floor_won_guard = false
 	_game.enemies.clear()
+	_game._architecture_modules["mobs"].reset_battle()
 	var is_boss = _game.floor_in_biome() == _game.FLOORS_PER_BIOME and not _game.event_battle_active
 	var was_elite = _game.map_force_elite
 	_game.enter_castle_anim = true
@@ -162,20 +165,19 @@ func new_enemy() -> void:
 		e["mutated"] = false # Боссы не мутируют
 		_game.enemies.append(e)
 	else:
-		var pool: Array = _game.ENCOUNTERS.get(_game.biome_index(), [["Крыса-тень"]]).duplicate(true)
-		# 24 дополнительных моба распределены по подходящим биомам и добавлены в случайные встречи.
-		for extra_enemy in _game.ADDITIONAL_ENEMIES:
-			if int(extra_enemy.get("biome", -1)) == _game.biome_index():
-				pool.append([str(extra_enemy["name"])])
-		var group: Array = pool[randi() % pool.size()]
-		var group_size = mini(group.size(), 2)
+		# V66: готовые связки (танк + боец + поддержка) вместо случайного набора.
+		var pack_names: Array = _game._architecture_modules["mobs"].pick_pack()
+		if pack_names.is_empty():
+			var pool: Array = _game.ENCOUNTERS.get(_game.biome_index(), [["Крыса-тень"]]).duplicate(true)
+			pack_names = pool[randi() % pool.size()]
+		var group_size = mini(pack_names.size(), 3)
 		for i in range(group_size):
-			var pick_name = str(group[i % group.size()])
+			var pick_name = str(pack_names[i])
 			var e2 = _game._make_enemy_from_name(pick_name, was_elite and i == 0)
 			if group_size > 1:
-				# Группы остаются опасными, но в паре враги заметно мягче по HP и урону.
-				var hp_scale = 0.86 if group_size == 2 else 0.94
-				var dmg_scale = 0.76 if group_size == 2 else 0.90
+				# Группы остаются опасными, но в связке враги мягче по HP и урону.
+				var hp_scale = 0.86 if group_size == 2 else 0.72
+				var dmg_scale = 0.76 if group_size == 2 else 0.66
 				e2["max_hp"] = maxi(1, int(float(e2["max_hp"]) * hp_scale))
 				e2["hp"] = e2["max_hp"]
 				e2["dmg"] = maxi(1, int(float(e2["dmg"]) * dmg_scale))
@@ -185,6 +187,8 @@ func new_enemy() -> void:
 	if _game.enemies.is_empty(): _game.enemies.append(_game._make_enemy_from_name("Крыса-тень"))
 	_game._build_enemy_visuals()
 	_game.locked_enemy_index = _first_living_enemy()
+	var taunt_start: int = _game._architecture_modules["mobs"].taunt_index()
+	if taunt_start >= 0: _game.locked_enemy_index = taunt_start
 	_update_target_marker()
 	if _game.bg_rect and is_instance_valid(_game.bg_rect):
 		_game.bg_rect.texture = _game._battle_background_texture()
@@ -203,6 +207,10 @@ func _on_enemy_target_button_pressed(enemy_index: int) -> void:
 		return
 	if int(_game.enemies[enemy_index].get("hp", 0)) <= 0:
 		return
+	var taunt_click: int = _game._architecture_modules["mobs"].taunt_index()
+	if taunt_click >= 0 and taunt_click != enemy_index:
+		_game._architecture_modules["mobs"].taunt_notice(taunt_click)
+		enemy_index = taunt_click
 	# Клик по врагу всегда выбирает его постоянной целью: карты бьют по ней сами.
 	_set_locked_target(enemy_index)
 	if _game._target_selection_active:
@@ -215,6 +223,11 @@ func _first_living_enemy() -> int:
 	return -1
 
 func _get_locked_target() -> int:
+	var taunt_idx: int = _game._architecture_modules["mobs"].taunt_index()
+	if taunt_idx >= 0:
+		if _game.locked_enemy_index != taunt_idx:
+			_game.locked_enemy_index = taunt_idx
+		return taunt_idx
 	var idx: int = _game.locked_enemy_index
 	if idx < 0 or idx >= _game.enemies.size() or int(_game.enemies[idx].get("hp", 0)) <= 0:
 		idx = _first_living_enemy()
@@ -292,6 +305,9 @@ func _request_enemy_target(card_name: String) -> int:
 		return -1
 	if living_indices.size() == 1:
 		return living_indices[0]
+	var taunt_req: int = _game._architecture_modules["mobs"].taunt_index()
+	if taunt_req >= 0:
+		return taunt_req
 	# Цель выбирает игрок кликом по врагу заранее — карта бьёт по ней без лишних вопросов.
 	var locked_idx: int = _get_locked_target()
 	if locked_idx >= 0:
@@ -396,6 +412,8 @@ func _effects_text(e: Dictionary) -> String:
 	if int(e.get("block", 0)) > 0: parts.append("БЛОК %d" % int(e["block"]))
 	if bool(e.get("mutated", false)): parts.append("МУТАЦИЯ: %s" % str(e.get("mutation_name", "БЕЗДНА")))
 	if bool(e.get("is_elite", false)): parts.append("ЭЛИТА: %s" % _game._elite_trait_label(str(e.get("elite_trait", ""))))
+	for mob_part in _game._architecture_modules["mobs"].effect_parts(e):
+		parts.append(str(mob_part))
 	return " · ".join(parts)
 
 func _format_player_combat_line() -> String:
@@ -403,10 +421,12 @@ func _format_player_combat_line() -> String:
 
 func _format_enemy_combat_line(e: Dictionary) -> String:
 	var planned_damage = int(e.get("next", 0))
-	if planned_damage <= 0 and not bool(e.get("intent_block", false)) and not bool(e.get("intent_heal", false)) and int(e.get("hp", 0)) > 0:
+	if planned_damage <= 0 and not bool(e.get("intent_block", false)) and not bool(e.get("intent_heal", false)) and str(e.get("mob_act", "")) == "" and int(e.get("hp", 0)) > 0:
 		planned_damage = int(e.get("dmg", 0))
-	var parts: Array[String] = ["%s: HP %d/%d" % [str(e.get("name", "Враг")), maxi(int(e.get("hp", 0)), 0), int(e.get("max_hp", 0))]]
-	if planned_damage > 0: parts.append("Атака: %d" % planned_damage)
+	var parts: Array[String] = ["%s%s: HP %d/%d" % [_game._architecture_modules["mobs"].role_tag(e), str(e.get("name", "Враг")), maxi(int(e.get("hp", 0)), 0), int(e.get("max_hp", 0))]]
+	var mob_line: String = _game._architecture_modules["mobs"].intent_text(e)
+	if mob_line != "": parts.append(mob_line)
+	elif planned_damage > 0: parts.append("Атака: %d" % planned_damage)
 	var current_block = int(e.get("block", 0))
 	if current_block > 0: parts.append("Блок: %d" % current_block)
 	return "\n".join(parts)
@@ -450,6 +470,9 @@ func _enemy_status_badges(e: Dictionary) -> Array:
 func _intent_text_single(e: Dictionary) -> String:
 	if int(e.get("hp", 0)) <= 0: return "повержен"
 	if int(e.get("frozen", 0)) > 0: return "заморожен: пропуск 1 хода"
+	var mob_intent: String = _game._architecture_modules["mobs"].intent_text(e)
+	if mob_intent != "" and not bool(e.get("intent_elite_ambush", false)) and not bool(e.get("intent_elite_weak", false)) and not bool(e.get("intent_elite_poison", false)):
+		return mob_intent
 	if bool(e.get("intent_elite_ambush", false)):
 		return "засада: тяжёлая атака %d урона" % int(e.get("next", 0))
 	if bool(e.get("intent_elite_weak", false)):
@@ -711,6 +734,8 @@ func start_turn() -> void:
 					e["intent_heal"] = false
 					e["intent_elite_poison"] = true
 		_game.enemies[idx] = e
+	_game._architecture_modules["mobs"].plan_all()
+	_game._architecture_modules["mobs"].apply_player_start()
 	_game.busy = false
 	if _game.end_btn: _game.end_btn.disabled = false
 	_game.update_ui()
@@ -726,6 +751,7 @@ func deal_damage_to(e_idx: int, dmg: int, ignore_block := false) -> void:
 	var was_alive = int(e["hp"]) > 0
 	# Отрицательный итоговый урон не должен лечить врага или увеличивать его блок.
 	var real = maxi(0, dmg)
+	real = int(_game._architecture_modules["mobs"].modify_incoming(e, real))
 	if int(e.get("vuln", 0)) > 0: real = int(ceil(real * 1.5))
 	if not ignore_block and int(e.get("block", 0)) > 0:
 		var absorbed = mini(int(e["block"]), real)
@@ -749,6 +775,8 @@ func deal_damage_to(e_idx: int, dmg: int, ignore_block := false) -> void:
 		else: _game.float_text(_game._enemy_text_pos(e, Vector2(-40, -140)), "Блок!", Color(0.6, 0.8, 1))
 	_game.shake(6.0)
 	_game.enemies[e_idx] = e
+	_game._architecture_modules["mobs"].on_enemy_hit(e, real)
+	_game._architecture_modules["mobs"].after_damage()
 	_game.check_quests()
 	_game.update_ui()
 func _all_enemies_dead() -> bool:
@@ -771,6 +799,7 @@ func _on_end_turn() -> void:
 		if int(e.get("bleed", 0)) > 0: e["hp"] = int(e["hp"]) - int(e["bleed"]); e["bleed"] = maxi(0, int(e.get("bleed", 0)) - 1)
 		if int(e.get("vuln", 0)) > 0: e["vuln"] = maxi(0, int(e["vuln"]) - 1)
 		_game.enemies[idx] = e
+	_game._architecture_modules["mobs"].after_damage()
 	_game.update_ui()
 	if _game._all_enemies_dead(): _game.win_floor(); return
 	# ПУНКТ v6: Способности боссов работают в бою
@@ -889,6 +918,15 @@ func _on_end_turn() -> void:
 		if _game._consume_enemy_freeze_skip(e):
 			_game.enemies[idx] = e
 			continue
+		if _game._architecture_modules["mobs"].enemy_turn(e, idx):
+			e["block"] = 0
+			_game.enemies[idx] = e
+			_game.update_ui()
+			await _game.get_tree().create_timer(0.35).timeout
+			if not _game.is_inside_tree(): return
+			_game._architecture_modules["mobs"].after_damage()
+			if _game.player_hp <= 0: break
+			continue
 		if bool(e.get("intent_elite_weak", false)):
 			_game.player_weak = maxi(_game.player_weak, 2)
 			_game.float_text(_game.player_visual.position + Vector2(-50, -150), "Порча элиты: слабость", Color(0.78, 0.55, 0.92))
@@ -952,6 +990,7 @@ func _on_end_turn() -> void:
 							"frost": _game._apply_freeze_to_player()
 
 				elif _game.player_block == 0: _game.float_text(_game.player_visual.position + Vector2(-50, -150), "Блок!", Color(0.6, 0.8, 1))
+				_game._architecture_modules["mobs"].post_attack(e)
 			e["block"] = 0
 		_game.enemies[idx] = e
 		# Смерть/срабатывание воскрешения обрабатывается до следующего врага.
@@ -962,6 +1001,9 @@ func _on_end_turn() -> void:
 		if not revived: revived = _game._try_relic_revive()
 		if not revived: _game.game_over(); return
 	_game._tick_freeze_resistance_timers()
+	_game._architecture_modules["mobs"].finish_enemy_phase()
+	_game._architecture_modules["mobs"].after_damage()
+	if _game._all_enemies_dead(): _game.update_ui(); _game.busy = false; _game.win_floor(); return
 	await _game.get_tree().create_timer(0.3).timeout
 	if not _game.is_inside_tree(): return
 	_game.start_turn()
