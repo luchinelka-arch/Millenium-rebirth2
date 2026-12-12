@@ -114,7 +114,7 @@ jobs:
           name: Millenium-Rebirth-Asset-Audit
           path: ${{ runner.temp }}/asset-audit/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
       - name: Run five fresh map-to-combat smoke tests
         shell: bash
@@ -213,7 +213,7 @@ jobs:
           name: Millenium-Rebirth-UI-Screenshots
           path: ${{ runner.temp }}/ui-screenshots/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
       - name: Verify the tested game folder
         shell: bash
@@ -229,4 +229,4 @@ jobs:
           name: Millenium-Rebirth-V55_3-UI-fixes
           path: game/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 1
