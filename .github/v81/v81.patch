@@ -1,0 +1,54 @@
+--- a/game/tools/tests/v77_combat_softlock_smoke.gd
++++ b/game/tools/tests/v77_combat_softlock_smoke.gd
+@@ -100,6 +100,9 @@
+ 		copy["max_hp"] = maxi(hp, int(copy.get("max_hp", hp)))
+ 		copy["block"] = 0
+ 		copy["mob_dead"] = false
++		# Тест проверяет правила боя, а не случайного моба: особые способности
++		# (например, «Лопата −3» у Могильщика) делают результат лотереей.
++		copy.erase("abil")
+ 		kept.append(copy)
+ 	game._clear_enemy_visuals()
+ 	game.enemies = kept
+@@ -167,7 +170,6 @@
+ 	await game.start_turn()
+ 	for _frame in range(10):
+ 		await process_frame
+-	print("V77_INFO после Лиры: hp0=", game.enemies[0].get("hp"), " abil0=", game.enemies[0].get("abil", ""), " name0=", game.enemies[0].get("name", ""), " block0=", game.enemies[0].get("block", 0), " hp1=", game.enemies[1].get("hp"), " companions=", game.companions)
+ 	_check(int(game.enemies[0].get("hp", 1)) <= 0, "стрела Лиры добила раненого врага")
+ 	_check(int(game.enemies[1].get("hp", 0)) > 0, "здоровый враг жив — бой продолжается")
+ 	_check(not bool(game.busy), "после хода спутника игра не «зависла» (busy снят)")
+--- a/game/tools/tests/ui_visual_snapshot.gd
++++ b/game/tools/tests/ui_visual_snapshot.gd
+@@ -162,6 +162,11 @@
+ 	if _find_node_by_name(game, "ForgeUpgradeCostBadge") != null or _find_node_by_name(game, "UpgradePriceLabel") != null:
+ 		_failures.append("Memory Forge still displays a separate invented cost/currency label")
+ 	if forge_upgraded_button == null:
++		var forge_texts: Array = []
++		for candidate_dbg in forge_upgrade_buttons:
++			if candidate_dbg is Button:
++				forge_texts.append("%s/%s" % [(candidate_dbg as Button).text, str((candidate_dbg as Button).disabled)])
++		print("UI_FORGE_INFO deck=", game.deck, " buttons=", forge_texts)
+ 		_failures.append("Memory Forge does not show the upgraded card state on its action button")
+ 	if forge_remove_button == null or forge_remove_button.icon == null or forge_remove_button.tooltip_text != "Убрать карту из колоды":
+ 		_failures.append("Memory Forge remove affordance is missing its trash icon/tooltip")
+--- a/game/tools/tests/v81_card_drag_smoke.gd
++++ b/game/tools/tests/v81_card_drag_smoke.gd
+@@ -92,6 +92,9 @@
+ 		copy["max_hp"] = maxi(hp, int(copy.get("max_hp", hp)))
+ 		copy["block"] = 0
+ 		copy["mob_dead"] = false
++		# Тест проверяет правила боя, а не случайного моба: особые способности
++		# (например, «Лопата −3» у Могильщика) делают результат лотереей.
++		copy.erase("abil")
+ 		kept.append(copy)
+ 	game._clear_enemy_visuals()
+ 	game.enemies = kept
+@@ -155,7 +158,6 @@
+ 	var hp_first := int(game.enemies[0].get("hp", 0))
+ 	var hp_second := int(game.enemies[1].get("hp", 0))
+ 	var drop_at := _enemy_drop_point(game, 1)
+-	print("V81_INFO точка броска=", drop_at, " враг0=", _enemy_drop_point(game, 0), " враг1=", drop_at)
+ 	game._drag_card_active = false
+ 	game._drag_card_index = -1
+ 	game._handle_card_drop(0, drop_at)

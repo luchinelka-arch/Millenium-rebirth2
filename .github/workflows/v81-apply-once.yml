@@ -1,0 +1,38 @@
+name: V81 apply patch (one-shot)
+
+on:
+  push:
+    branches:
+      - v81-fix-drag
+    paths:
+      - ".github/v81/apply.trigger"
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          ref: v81-fix-drag
+      - name: Apply V81 patch and verify blob hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          git apply --check .github/v81/v81.patch
+          git apply .github/v81/v81.patch
+          while read -r sha path; do
+            got="$(git hash-object "$path")"
+            if [ "$got" != "$sha" ]; then echo "Hash mismatch: $path ($got != $sha)"; exit 1; fi
+            echo "OK $path"
+          done < .github/v81/expected.sha1
+          git rm -q .github/v81/v81.patch .github/v81/expected.sha1 .github/v81/apply.trigger .github/workflows/v81-apply-once.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A game
+          git commit -m "V81: тесты боя без случайных способностей моба; диагностика кузницы"
+          git push origin HEAD:v81-fix-drag
+
