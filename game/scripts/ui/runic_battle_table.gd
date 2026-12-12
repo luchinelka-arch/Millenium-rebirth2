@@ -26,6 +26,8 @@ var hero_fill: Panel
 var hero_text: Label
 var hero_shield: Panel
 var hero_shield_text: Label
+var hero_guard: Panel
+var hero_guard_text: Label
 var enemy_bars := {}
 
 # ---------------------------------------------------------------- стили
@@ -490,7 +492,7 @@ func _build_hero_bar() -> void:
 	hero_fill.position = Vector2(2, 2)
 	hero_fill.size = Vector2(BAR_W - 4.0, BAR_H - 4.0)
 	hero_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hero_fill.add_theme_stylebox_override("panel", _bar_style(Color("3f7fae"), 6, Color("7cc4e6")))
+	hero_fill.add_theme_stylebox_override("panel", _bar_style(Color("c23a44"), 6, Color("ff9a9a")))
 	frame.add_child(hero_fill)
 	hero_text = Label.new()
 	hero_text.name = "Value"
@@ -509,6 +511,27 @@ func _build_hero_bar() -> void:
 	hero_shield_text = shield_parts["value"]
 	hero_shield.position = Vector2(-34, 0)
 	frame.add_child(hero_shield)
+	# Полоска брони: растёт с каждым очком блока, число блока — под ней.
+	hero_guard = Panel.new()
+	hero_guard.name = "Guard"
+	hero_guard.position = Vector2(0, BAR_H + 3.0)
+	hero_guard.size = Vector2(0, 5)
+	hero_guard.visible = false
+	hero_guard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero_guard.add_theme_stylebox_override("panel", _bar_style(Color("4f9fd8"), 3, Color("8fd0ff")))
+	hero_bar.add_child(hero_guard)
+	hero_guard_text = Label.new()
+	hero_guard_text.name = "GuardValue"
+	hero_guard_text.position = Vector2(0, BAR_H + 9.0)
+	hero_guard_text.size = Vector2(BAR_W, 14)
+	hero_guard_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hero_guard_text.add_theme_font_size_override("font_size", 11)
+	hero_guard_text.add_theme_color_override("font_color", Color("cfe8ff"))
+	hero_guard_text.add_theme_color_override("font_outline_color", Color("090711"))
+	hero_guard_text.add_theme_constant_override("outline_size", 3)
+	hero_guard_text.visible = false
+	hero_guard_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero_bar.add_child(hero_guard_text)
 
 func _update_hero_bar() -> void:
 	if not is_instance_valid(hero_bar) or not is_instance_valid(player_visual):
@@ -520,6 +543,10 @@ func _update_hero_bar() -> void:
 	var block_total := maxi(0, player_block + stone_armor + armor_per_turn())
 	hero_shield.visible = block_total > 0
 	hero_shield_text.text = str(block_total)
+	hero_guard.visible = block_total > 0
+	hero_guard_text.visible = block_total > 0
+	hero_guard.size.x = minf(BAR_W, float(block_total) * 8.0)
+	hero_guard_text.text = "БЛОК %d" % block_total
 
 ## Штатные полоски врагов убираем: вместо них — аккуратные, в стиле Slay the Spire.
 func _hide_base_bars() -> void:
@@ -528,6 +555,31 @@ func _hide_base_bars() -> void:
 			var node = foe.get(key)
 			if node != null and is_instance_valid(node):
 				node.visible = false
+
+## Плашка со статами и медальон расы скрываются каждый кадр: базовый код включает
+## их обратно, когда закрываются служебные панели, — поэтому разовое скрытие не держится.
+func _hide_leftover_panels() -> void:
+	if is_instance_valid(player_stats_panel):
+		player_stats_panel.visible = false
+	for leftover in ["RuniBattleStatsFrameV524", "RuniRaceMedallionV512"]:
+		var node := get_node_or_null(leftover) as CanvasItem
+		if node != null:
+			node.visible = false
+
+## Закреплённая цель погибла — переводим её на живого врага.
+## Иначе карты продолжают бить труп, и бой заходит в тупик.
+func _ensure_live_target() -> void:
+	if locked_enemy_index < 0 or locked_enemy_index >= enemies.size():
+		return
+	if int(enemies[locked_enemy_index].get("hp", 0)) > 0:
+		return
+	var combat = _architecture_modules.get("combat")
+	if combat == null:
+		return
+	for i in range(enemies.size()):
+		if int(enemies[i].get("hp", 0)) > 0:
+			combat._set_locked_target(i)
+			return
 
 func _build_enemy_bars() -> void:
 	enemy_bars.clear()
@@ -597,12 +649,11 @@ func _update_enemy_bars() -> void:
 # ---------------------------------------------------------------- стол и кучи
 
 ## Карты больше не залезают на полоски врагов: рука опущена, а полоски рисуются поверх.
+## Слой руки не трогаем: под ним лежит затемнение, из-за которого карты читались хуже.
 func _tune_hand() -> void:
 	if not is_instance_valid(hand_panel):
 		return
 	hand_panel.position.y = VH - 274.0
-	hand_panel.z_index = 60
-	hand_panel.z_as_relative = false
 
 ## Счётчики стопок: «Колода» открывает добор, «Сброс» — сброс. Раньше обе кнопки
 ## открывали одну и ту же летопись карт, из-за чего сброс показывал не себя.
@@ -617,6 +668,50 @@ func _rewire_piles() -> void:
 		for conn in discard_btn.pressed.get_connections():
 			discard_btn.pressed.disconnect(conn["callable"])
 		discard_btn.pressed.connect(func() -> void: _show_pile_panel(discard, "Сброс"))
+
+## Миниатюра карты для панелей добора и сброса: настоящая карта, а не строка названия.
+func _card_thumb(card_name: String, spot: Vector2) -> Control:
+	var deck_mod = _architecture_modules.get("deck")
+	var info: Dictionary = deck_mod.card_info(card_name) if deck_mod != null else {}
+	var holder := Panel.new()
+	holder.position = spot
+	holder.size = Vector2(92, 118)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_theme_stylebox_override("panel", _bar_style(Color("1a1327", 0.96), 7, Color("bd995d")))
+	var art := TextureRect.new()
+	var art_tex: Texture2D = _card_art_texture(info, card_name)
+	if art_tex != null:
+		art.texture = art_tex
+	art.position = Vector2(4, 4)
+	art.size = Vector2(84, 78)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(art)
+	var cost := Label.new()
+	cost.text = str(int(info.get("cost", 0)))
+	cost.position = Vector2(5, 2)
+	cost.size = Vector2(20, 20)
+	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cost.add_theme_font_size_override("font_size", 14)
+	cost.add_theme_color_override("font_color", Color("ffe9b8"))
+	cost.add_theme_color_override("font_outline_color", Color("0b0713"))
+	cost.add_theme_constant_override("outline_size", 4)
+	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(cost)
+	var title := Label.new()
+	title.text = card_name
+	title.position = Vector2(3, 84)
+	title.size = Vector2(86, 32)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_size_override("font_size", 11)
+	title.add_theme_color_override("font_color", Color("efe4f7"))
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(title)
+	return holder
 
 func _show_pile_panel(cards: Array, title_text: String) -> void:
 	if get_node_or_null("PilePanelV75") != null:
@@ -633,8 +728,8 @@ func _show_pile_panel(cards: Array, title_text: String) -> void:
 			dim.queue_free())
 	add_child(dim)
 	var panel := Panel.new()
-	panel.position = Vector2(VW * 0.5 - 330.0, VH * 0.5 - 230.0)
-	panel.size = Vector2(660.0, 460.0)
+	panel.position = Vector2(VW * 0.5 - 350.0, VH * 0.5 - 310.0)
+	panel.size = Vector2(700, 620)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color("141020", 0.98)
@@ -646,7 +741,7 @@ func _show_pile_panel(cards: Array, title_text: String) -> void:
 	var title := Label.new()
 	title.text = "%s  ·  %d" % [title_text, cards.size()]
 	title.position = Vector2(0, 14)
-	title.size = Vector2(660, 32)
+	title.size = Vector2(700, 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", LETTERS)
 	title.add_theme_font_size_override("font_size", 24)
@@ -657,34 +752,31 @@ func _show_pile_panel(cards: Array, title_text: String) -> void:
 		var empty := Label.new()
 		empty.text = "Пусто"
 		empty.position = Vector2(0, 200)
-		empty.size = Vector2(660, 30)
+		empty.size = Vector2(700, 30)
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.add_theme_color_override("font_color", Color("9c8fa8"))
 		empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_child(empty)
 	else:
-		var counts := {}
-		for card_name in cards:
-			var key := str(card_name)
-			counts[key] = int(counts.get(key, 0)) + 1
-		var names: Array = counts.keys()
-		names.sort()
-		var per_col := 12
-		for i in range(mini(names.size(), 48)):
-			var row := Label.new()
-			var name_text := str(names[i])
-			var amount := int(counts[names[i]])
-			row.text = "• %s%s" % [name_text, ("  ×%d" % amount) if amount > 1 else ""]
-			row.position = Vector2(36 + (i / per_col) * 300, 62 + (i % per_col) * 30)
-			row.size = Vector2(290, 26)
-			row.add_theme_font_size_override("font_size", 14)
-			row.add_theme_color_override("font_color", Color("e8dcf2"))
-			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			panel.add_child(row)
+		var gap := 10.0
+		var per_row := 6
+		for i in range(mini(cards.size(), 24)):
+			var thumb := _card_thumb(str(cards[i]), Vector2(28.0 + (i % per_row) * 102.0,
+				62.0 + (i / per_row) * 128.0))
+			panel.add_child(thumb)
+		if cards.size() > 24:
+			var more := Label.new()
+			more.text = "и ещё %d" % (cards.size() - 24)
+			more.position = Vector2(28, 578)
+			more.size = Vector2(300, 24)
+			more.add_theme_font_size_override("font_size", 13)
+			more.add_theme_color_override("font_color", Color("b9a8c8"))
+			more.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			panel.add_child(more)
 	var hint := Label.new()
 	hint.text = "Нажми в любом месте, чтобы закрыть"
-	hint.position = Vector2(0, 424)
-	hint.size = Vector2(660, 24)
+	hint.position = Vector2(0, 584)
+	hint.size = Vector2(700, 24)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", Color("8d7f9a"))
@@ -752,6 +844,8 @@ func _set_enemy_hud_hover(enemy_index: int, hovered: bool) -> void:
 
 func update_ui() -> void:
 	super.update_ui()
+	_hide_leftover_panels()
+	_ensure_live_target()
 	_apply_intent_icons()
 	_sync_crystals()
 	_refresh_enemy_rail()
