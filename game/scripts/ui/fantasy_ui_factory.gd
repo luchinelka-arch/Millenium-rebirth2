@@ -547,7 +547,8 @@ func build_ui() -> void:
 	end_pulse.tween_property(_game.end_btn, "self_modulate", Color(1.18, 1.12, 1.3, 1.0), 0.9).set_trans(Tween.TRANS_SINE)
 	end_pulse.tween_property(_game.end_btn, "self_modulate", Color(1, 1, 1, 1), 0.9).set_trans(Tween.TRANS_SINE)
 	# V69: счётчики стопок как в Slay the Spire — «Колода» (слева внизу) и «Сброс» (справа внизу), клик открывает состав колоды.
-	for pile_def in [["PileDrawV69", "КОЛОДА", Vector2(24.0, _game.VH - 104.0)], ["PileDiscardV69", "СБРОС", Vector2(_game.VW - 124.0, _game.VH - 74.0)]]:
+	# V80: третья стопка — «СОЖЖЕНО» (левее сброса): карты, убранные из боя до его конца.
+	for pile_def in [["PileDrawV69", "КОЛОДА", Vector2(24.0, _game.VH - 104.0)], ["PileDiscardV69", "СБРОС", Vector2(_game.VW - 124.0, _game.VH - 74.0)], ["PileExhaustV80", "СОЖЖЕНО", Vector2(_game.VW - 234.0, _game.VH - 74.0)]]:
 		var pile_btn = Button.new()
 		pile_btn.name = str(pile_def[0])
 		pile_btn.position = pile_def[2]
@@ -639,7 +640,12 @@ func build_ui() -> void:
 	_game.inv_btn = _game._mk_top_btn("ИНВЕНТАРЬ", 0.0, "Снаряжение и предметы", func() -> void: _game.show_inventory(), "inventory")
 	_game.relic_btn = _game._mk_top_btn("РЕЛИКВИИ", 0.0, "Собранные реликвии", func() -> void: _game.show_relics_panel(), "relics")
 	_game.deck_btn = _game._mk_top_btn("КОЛОДА", 0.0, "Колода карт", func() -> void: _game.show_deck_panel(), "deck")
+	# V80: вкладка «Зелья» убрана с экрана боя — для зелий есть «Сумка алхимика».
+	# Кнопка создаётся скрытой и не попадает в навигацию, чтобы старый код не падал на null.
 	_game.potion_btn = _game._mk_top_btn("ЗЕЛЬЯ", 0.0, "Зелья и расходники", func() -> void: _game.show_potions_panel(), "potions")
+	_game.battle_nav_buttons.erase(_game.potion_btn)
+	_game.potion_btn.visible = false
+	_game.potion_btn.set_meta("v80_removed", true)
 	_game.companion_btn = _game._mk_top_btn("СПУТНИКИ", 0.0, "Твой отряд и способности спутников", func() -> void: _game.show_companions_panel(), "companions")
 	_game.journal_btn = _game._mk_top_btn("БЕСТИАРИЙ", 0.0, "Бестиарий и кодекс существ", func() -> void: _game.show_bestiary_panel(), "bestiary")
 	_game.ach_btn = _game._mk_top_btn("ДОСТИЖЕНИЯ", 0.0, "Достижения забега", func() -> void: _game.show_achievements(), "achievements")

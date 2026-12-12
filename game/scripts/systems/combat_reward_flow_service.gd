@@ -108,6 +108,17 @@ func _roll_card_picks(table: Array, count: int) -> Array:
 				if not _game._card_allowed_for_selected_heritage(str(k)): continue
 				pool.append(k)
 		if pool.is_empty(): pool = ["Удар"]
+		# V80: награды поддерживают выбранный архетип. Если в колоде уже есть 2+ карты одного
+		# архетипа (масло, яд, страж, скверна, пепел, отголоски), первая карта — из него с шансом 60%,
+		# вторая — 30%, третья всегда случайная: есть и смысл собирать колоду, и выход сменить план.
+		var arch_synergy = _game._architecture_modules.get("synergy")
+		if arch_synergy != null and i < 2:
+			var focus: String = arch_synergy.dominant_archetype()
+			var focus_chance := 0.6 if i == 0 else 0.3
+			if focus != "" and randf() < focus_chance:
+				var focus_pool: Array = pool.filter(func(card_key): return arch_synergy.card_archetype(_game.CARDS[card_key]) == focus)
+				if not focus_pool.is_empty():
+					pool = focus_pool
 		var pick: String = pool[randi() % pool.size()]
 		picks.append(pick)
 		used[pick] = true

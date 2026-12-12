@@ -132,7 +132,7 @@ func _set_battle_hud_visible(is_visible: bool) -> void:
 		_game.player_stats_panel, _game.player_status_strip, _game.hp_label, _game.strength_label, _game.armor_label, _game.floor_label, _game.biome_label, _game.gold_label, _game.equip_label, _game.race_icon_ui, _game.potion_shelf_backdrop, _game.potion_field_title,
 		_game.potion_bag_button, _game.potion_bag_popup, _game.player_bar, _game.player_block_bar, _game.enemy_bar, _game.enemy_ui_layer, _game.energy_panel, _game.energy_orb, _game.energy_label,
 		_game.hand_panel, _game.hand_box, _game.potion_box, _game.end_btn, _game.quick_reset_hint,
-		_game.get_node_or_null("PileDrawV69"), _game.get_node_or_null("PileDiscardV69")
+		_game.get_node_or_null("PileDrawV69"), _game.get_node_or_null("PileDiscardV69"), _game.get_node_or_null("PileExhaustV80")
 	]
 	for hud_node in hud_nodes:
 		if hud_node != null and is_instance_valid(hud_node):
@@ -141,7 +141,7 @@ func _set_battle_hud_visible(is_visible: bool) -> void:
 		if hud_icon != null and is_instance_valid(hud_icon): hud_icon.visible = is_visible
 	if is_visible and not _game.run_finished:
 		if _game.potion_box != null and is_instance_valid(_game.potion_box): _game.potion_box.visible = false
-		if _game.potion_btn != null and is_instance_valid(_game.potion_btn): _game.potion_btn.visible = true
+		if _game.potion_btn != null and is_instance_valid(_game.potion_btn): _game.potion_btn.visible = false
 		if _game.potion_bag_button != null and is_instance_valid(_game.potion_bag_button): _game.potion_bag_button.visible = true
 	else:
 		_game._close_battle_potion_bag()
@@ -639,7 +639,12 @@ func _update_pile_counters() -> void:
 	if discard_btn != null:
 		var c2 = discard_btn.get_node_or_null("Count") as Label
 		if c2 != null: c2.text = str(_game.discard.size())
-		discard_btn.tooltip_text = "Сброс: %d карт.\nСюда уходят сыгранные и сброшенные карты." % _game.discard.size()
+		discard_btn.tooltip_text = "Сброс: %d карт.\nСюда уходят сыгранные и сброшенные карты.\nКогда колода добора пустеет, сброс перемешивается и становится новой колодой." % _game.discard.size()
+	var exhaust_btn = _game.get_node_or_null("PileExhaustV80")
+	if exhaust_btn != null:
+		var c3 = exhaust_btn.get_node_or_null("Count") as Label
+		if c3 != null: c3.text = str(_game.exhaust_pile.size())
+		exhaust_btn.tooltip_text = "Сожжено: %d карт.\nСожжённые карты не вернутся в этом бою — только картами «Восставший из пепла» и «Феникс».\nПосле боя все карты снова в колоде." % _game.exhaust_pile.size()
 
 func update_ui() -> void:
 	_update_pile_counters()

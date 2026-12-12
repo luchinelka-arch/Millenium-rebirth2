@@ -209,7 +209,7 @@ func _inventory_bonus_summary() -> String:
 		for relic_name in _game.relics:
 			lines.append("• %s — %s" % [str(relic_name), str(_game.RELICS.get(relic_name, {}).get("desc", "Эффект не описан"))])
 	if not _game.potions.is_empty(): lines.append("\nЗЕЛЬЯ: " + ", ".join(_game.potions))
-	lines.append("\nКОЛОДА: %d · Рука: %d · Сброс: %d · Изгнано: %d" % [_game.deck.size(), _game.hand.size(), _game.discard.size(), _game.exhaust_pile.size()])
+	lines.append("\nКОЛОДА: %d · Рука: %d · Сброс: %d · Сожжено: %d" % [_game.deck.size(), _game.hand.size(), _game.discard.size(), _game.exhaust_pile.size()])
 	return "\n".join(lines)
 
 func armor_per_turn() -> int:
@@ -1258,7 +1258,7 @@ func show_deck_panel() -> void:
 
 	var pile_summary = Label.new()
 	pile_summary.name = "DeckArchivePileSummary"
-	pile_summary.text = "В КОЛОДЕ: %d    ·    В РУКЕ: %d    ·    В СБРОСЕ: %d    ·    ИЗГНАНО: %d" % [_game.deck.size(), _game.hand.size(), _game.discard.size(), _game.exhaust_pile.size()]
+	pile_summary.text = "В КОЛОДЕ: %d    ·    В РУКЕ: %d    ·    В СБРОСЕ: %d    ·    СОЖЖЕНО: %d" % [_game.deck.size(), _game.hand.size(), _game.discard.size(), _game.exhaust_pile.size()]
 	pile_summary.position = Vector2(70.0, 88.0)
 	pile_summary.size = Vector2(1030.0, 22.0)
 	pile_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

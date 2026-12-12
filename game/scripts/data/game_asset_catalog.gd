@@ -191,6 +191,9 @@ const STATUS_EFFECT_ICON_TEXTURES := {
 	"elite_bastion": preload("res://assets/ui/status_effects/elite_bastion.png"),
 	"elite_corruption": preload("res://assets/ui/status_effects/elite_corruption.png"),
 	"elite_spores": preload("res://assets/ui/status_effects/elite_spores.png"),
+	"oil": preload("res://assets/ui/status_effects/oil.png"),
+	"exhaust_pile": preload("res://assets/ui/status_effects/exhaust_pile.png"),
+	"discard_pile": preload("res://assets/ui/status_effects/discard_pile.png"),
 }
 
 const RADIO_TRACKS := [

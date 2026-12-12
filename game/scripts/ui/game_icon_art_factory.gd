@@ -1523,6 +1523,19 @@ func _card_art_file(info: Dictionary, title_text: String) -> String:
 
 	# У этих 20 карт есть собственные сюжетные арты; проверяем имя до общей группировки эффектов.
 	var specific_card_art = {
+		# V80: новые арты архетипов.
+		"кувшин масла": "runi_oil_jug", "масляный разлив": "runi_oil_jug", "запальный болт": "runi_oil_jug",
+		"вспышка": "runi_ignite_burst", "огненный котёл": "runi_ignite_burst", "раздуть пламя": "runi_ignite_burst", "пылающая душа": "runi_ignite_burst",
+		"катализатор": "runi_catalyst", "нарыв": "runi_catalyst", "ядовитая игла": "runi_catalyst", "ядовитая железа": "runi_catalyst",
+		"эпидемия": "runi_epidemic", "гнилостный туман": "runi_epidemic", "чумная пандемия": "runi_epidemic",
+		"таран щитом": "runi_shield_ram", "стена клинков": "runi_shield_ram", "сокрушающий бастион": "runi_shield_ram",
+		"бастион": "runi_bastion", "удвоение брони": "runi_bastion", "клятва стража": "runi_bastion",
+		"пир скверны": "runi_curse_feast", "тёмный договор": "runi_curse_feast", "покров тьмы": "runi_curse_feast", "жатва проклятых": "runi_curse_feast",
+		"пасть бездны": "runi_abyss_maw", "клеймо бездны": "runi_abyss_maw",
+		"ритуал пепла": "runi_ash_ritual", "пепельный клинок": "runi_ash_ritual", "погребальный костёр": "runi_ash_ritual", "тлеющая искра": "runi_ash_ritual", "пепельная броня": "runi_ash_ritual",
+		"феникс": "runi_phoenix", "восставший из пепла": "runi_phoenix",
+		"отголосок клинка": "runi_echo_knives", "шквал ножей": "runi_echo_knives", "отголосок теней": "runi_echo_knives", "ловкость рук": "runi_echo_knives",
+		"перетасовка": "runi_card_storm", "возврат из сброса": "runi_card_storm", "мастер отголосков": "runi_card_storm", "новая колода": "runi_card_storm", "отражённый ураган": "runi_card_storm",
 		"копьё": "runi_spear_cast",
 		"топор": "runi_axe_cleave",
 		"стрела": "runi_piercing_arrow",
@@ -1714,30 +1727,12 @@ func make_card_frame(info: Dictionary, title_text: String, show_affordability: b
 	var is_curse = bool(info.get("curse", false))
 	var can_afford = card_cost <= _game.energy and not is_curse
 
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color("100d19")
-	sb.border_color = Color(0, 0, 0, 0)
-	sb.set_border_width_all(0)
-	sb.set_corner_radius_all(7)
-	sb.shadow_color = Color(0, 0, 0, 0.68)
-	sb.shadow_size = 6
-	sb.content_margin_left = 0
-	sb.content_margin_right = 0
-	sb.content_margin_top = 0
-	sb.content_margin_bottom = 0
-	btn.add_theme_stylebox_override("normal", sb)
-	var hover: StyleBoxFlat = sb.duplicate()
-	hover.bg_color = Color("171323")
-	hover.shadow_color = Color(rcol.r, rcol.g, rcol.b, 0.58)
-	hover.shadow_size = 10
-	btn.add_theme_stylebox_override("hover", hover)
-	var pressed: StyleBoxFlat = sb.duplicate()
-	pressed.bg_color = Color("0a0811")
-	btn.add_theme_stylebox_override("pressed", pressed)
-	var dis: StyleBoxFlat = sb.duplicate()
-	dis.bg_color = Color("100d19")
-	dis.shadow_size = 0
-	btn.add_theme_stylebox_override("disabled", dis)
+	# V80: у кнопки карты больше нет тёмного прямоугольника и тени под рамкой —
+	# раньше он торчал из-за скруглённых углов PNG-рамки. Кнопка полностью прозрачна,
+	# видно только саму карту (рамка + арт). Подсветка при наведении — мягкое свечение рамки.
+	var sb = StyleBoxEmpty.new()
+	for state in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
+		btn.add_theme_stylebox_override(state, sb)
 
 	# Иллюстрация сначала вписывается в клип-окно по принципу cover,
 	# а затем рамка накладывается сверху. Масштаб равномерный — без деформации.
@@ -1775,20 +1770,32 @@ func make_card_frame(info: Dictionary, title_text: String, show_affordability: b
 		frame.scale = Vector2(base_card_size.x / float(frame_texture.get_width()), base_card_size.y / float(frame_texture.get_height()))
 		frame.z_index = 2
 		face.add_child(frame)
+	# Свечение рамки при наведении вместо прежней тёмной тени-прямоугольника.
+	var hover_glow = Panel.new()
+	hover_glow.name = "CardHoverGlow"
+	hover_glow.position = Vector2(4, 4)
+	hover_glow.size = base_card_size - Vector2(8, 8)
+	var glow_sb := StyleBoxFlat.new()
+	glow_sb.bg_color = Color(0, 0, 0, 0)
+	glow_sb.set_corner_radius_all(10)
+	glow_sb.shadow_color = Color(rcol.r, rcol.g, rcol.b, 0.55)
+	glow_sb.shadow_size = 9
+	hover_glow.add_theme_stylebox_override("panel", glow_sb)
+	hover_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hover_glow.z_index = -1
+	hover_glow.visible = false
+	face.add_child(hover_glow)
+	btn.mouse_entered.connect(func():
+		if is_instance_valid(hover_glow):
+			hover_glow.visible = true
+	)
+	btn.mouse_exited.connect(func():
+		if is_instance_valid(hover_glow):
+			hover_glow.visible = false
+	)
 
-	# Rarity quality glyphs from the user's second sprite sheet: one compact
-	# mark on the lower-right of the artwork, without changing frame/game rules.
-	var quality_glyph = TextureRect.new()
-	quality_glyph.name = "CardRarityQualityIcon"
-	quality_glyph.texture = _game.MAP_RARITY_ICON_ART.get(rar, _game.MAP_RARITY_ICON_ART["common"])
-	quality_glyph.position = Vector2(143, 151)
-	quality_glyph.size = Vector2(27, 27)
-	quality_glyph.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	quality_glyph.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	quality_glyph.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	quality_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	quality_glyph.z_index = 9
-	face.add_child(quality_glyph)
+	# V80: крупный значок-кристалл редкости убран — он перекрывал арт и выглядел как обрезка.
+	# Редкость и так видна по цвету рамки.
 
 	# Энергия — только цифра, без второго круга поверх рамки.
 	# Центрированная по настоящему круглому гнезду (центр около 34x30 в сетке 186x260).
@@ -1850,8 +1857,17 @@ func make_card_frame(info: Dictionary, title_text: String, show_affordability: b
 	desc.fit_content = false
 	desc.scroll_active = false
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.bbcode_enabled = false
-	desc.text = full_card_desc
+	# V80: в руке числа урона/блока актуальные (с силой и снаряжением) и подсвечены цветом.
+	var live_desc := str(info.get("desc_bbcode", ""))
+	if live_desc != "":
+		desc.bbcode_enabled = true
+		var live_text := live_desc.strip_edges().replace("; ", "\n").replace(" · ", "\n")
+		if live_text.contains(" — "):
+			live_text = live_text.replace(" — ", "\nУСЛОВИЕ: ")
+		desc.text = live_text
+	else:
+		desc.bbcode_enabled = false
+		desc.text = full_card_desc
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	# 12 px — основной читаемый размер. Только 5 самых длинных описаний

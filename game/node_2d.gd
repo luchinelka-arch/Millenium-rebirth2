@@ -1666,11 +1666,7 @@ func _handle_card_drop(index: int, drop_position: Vector2) -> void:
 	if dropped_cost > energy:
 		_show_dialogue("Недостаточно энергии для этой карты", 1.4, Color("ff9b9b"))
 		return
-	if discard_zone_panel != null and is_instance_valid(discard_zone_panel):
-		var discard_rect := Rect2(discard_zone_panel.global_position, discard_zone_panel.size)
-		if discard_rect.has_point(drop_position):
-			_discard_hand_card(index)
-			return
+	# V80: бросок карты в зону сброса больше не сбрасывает её бесплатно.
 	for enemy_index in enemies.size():
 		var foe: Dictionary = enemies[enemy_index]
 		if int(foe.get("hp", 0)) <= 0 or not foe.has("visual") or not is_instance_valid(foe["visual"]):
@@ -1731,9 +1727,8 @@ func _on_hand_card_gui_input(event: InputEvent, index: int) -> void:
 		_drag_card_index = index
 		_drag_card_origin = get_global_mouse_position()
 		_drag_card_active = false
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-		_discard_hand_card(index)
-		get_viewport().set_input_as_handled()
+	# V80: сброс карты правой кнопкой мыши убран. Карты уходят в сброс только
+	# эффектами карт («Сбросьте N») — на этом строятся синергии со сбросом.
 
 func _on_hand_card_pressed(index: int) -> void:
 	if _suppress_card_click:

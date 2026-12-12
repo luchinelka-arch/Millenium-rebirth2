@@ -6,13 +6,23 @@ extends "res://scripts/core/game_module_base.gd"
 func draw_cards(n: int) -> void:
 	for i in n:
 		if _game.deck.is_empty():
+			# Колода кончилась — сброс перемешивается и становится новой колодой добора.
+			# Сожжённые карты (Пепел) в перемешивание не попадают.
+			if _game.discard.is_empty(): return
 			_game.deck = _game.discard.duplicate()
 			_game.discard.clear()
 			_game.deck.shuffle()
+			if _game.player_visual != null and is_instance_valid(_game.player_visual):
+				_game.float_text(_game.player_visual.position + Vector2(-70, -260), "Сброс перемешан в колоду", Color("cfe8ff"))
 		if _game.deck.is_empty(): return
 		var cname: String = _game.deck.pop_back()
 		_game.hand.append(cname)
 		var info = _game.card_info(cname)
+		var demon_draw = _game._architecture_modules.get("synergy")
+		if demon_draw != null and demon_draw.is_demon() and bool(info.get("curse", false)):
+			# Демон: добор проклятия даёт 1 энергию вместо урона или хаоса.
+			_game.energy += 1
+			continue
 		if int(info.get("draw_damage", 0)) > 0:
 			_game.player_hp -= int(info["draw_damage"])
 			_game.float_text(_game.player_visual.position + Vector2(-50, -150), "-%d (проклятие)" % int(info["draw_damage"]), Color(0.8, 0.3, 0.4))
@@ -44,6 +54,10 @@ func _apply_curse_upkeep() -> void:
 	var pain = 0
 	var weakness = 0
 	var darkness = 0
+	# V80: демон не страдает от проклятий — он ими питается (см. card_synergy_system.demon_turn_bonus).
+	var curse_synergy = _game._architecture_modules.get("synergy")
+	if curse_synergy != null and curse_synergy.demon_curse_upkeep_factor() <= 0.0:
+		return
 	for pile in [_game.deck, _game.hand, _game.discard, _game.exhaust_pile]:
 		for card_name in pile:
 			var cinfo = _game.card_info(str(card_name))
@@ -119,6 +133,8 @@ func _choose_discard_cards(amount: int) -> void:
 				var selected_card = str(_game.hand[selected_index])
 				_game.hand.remove_at(selected_index)
 				_game.discard.append(selected_card)
+				var discard_synergy = _game._architecture_modules.get("synergy")
+				if discard_synergy != null: discard_synergy.on_card_discarded(selected_card)
 				picks_left -= 1
 				_game.refresh_hand()
 				if picks_left <= 0:
@@ -140,6 +156,9 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 	var card: String = str(_game.hand[i])
 	var info = _game.card_info(card)
 	if info.get("curse", false): return
+	# V80: цифры карты учитывают проклятия, сожжения, сброс и текущий блок (архетипы).
+	var synergy_mod = _game._architecture_modules.get("synergy")
+	if synergy_mod != null: info = synergy_mod.scaled_info(info)
 	# Сначала проверяем энергию: при нехватке ресурса не открываем выбор цели.
 	var cost = int(info["cost"])
 	if _game.all_cards_free or _game.next_card_free or (_game.player_crown_first_card_free and not _game.race_crown_card_used): cost = 0
@@ -165,7 +184,9 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 	if _game.player_crown_first_card_free and not _game.race_crown_card_used: _game.race_crown_card_used = true
 	_game.hand.remove_at(i)
 	_game._architecture_modules["heritage"].stat("cards", 1)
-	if bool(info.get("exhaust", false)): _game.exhaust_pile.append(card)
+	if bool(info.get("exhaust", false)):
+		_game.exhaust_pile.append(card)
+		if synergy_mod != null: synergy_mod.on_card_burned(card)
 	else: _game.discard.append(card)
 	# Класс определяется не только по нескольким старым иконкам: для новых и гибридных
 	# карт есть безопасная классификация по эффектам.
@@ -195,6 +216,17 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 			blocked_enemy["block"] = 0
 			_game.enemies[bi] = blocked_enemy
 	var card_effect_targets: Array[int] = []
+	# V80: «сбрось, затем ударь» — для карт, чей урон растёт от сброса в этот ход.
+	if synergy_mod != null and int(info.get("dmg_per_discard", 0)) > 0 and int(info.get("discard_random", 0)) > 0:
+		var pre_drop := mini(int(info["discard_random"]), _game.hand.size())
+		for _pd in pre_drop:
+			var pdi := randi() % _game.hand.size()
+			var pre_card := str(_game.hand[pdi])
+			_game.hand.remove_at(pdi)
+			_game.discard.append(pre_card)
+			synergy_mod.on_card_discarded(pre_card)
+		info.erase("discard_random")
+		info["dmg"] = int(info.get("dmg", 0)) + int(info["dmg_per_discard"]) * pre_drop
 	if info.has("dmg"):
 		_game._set_runi_animation("idle")
 		var hits: int = int(info.get("hits", 1))
@@ -359,11 +391,16 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 	if info.has("blood_pact"): _game.player_flat_dmg += int(info["blood_pact"]); _game.player_hp = maxi(1, _game.player_hp - 1) # КАРТЫ: «Кровавый пакт»
 	if bool(info.get("double_dmg", false)): _game.player_double_dmg = true
 	if info.has("energy_per_turn"): _game.player_energy_per_turn += int(info["energy_per_turn"])
+	if synergy_mod != null:
+		synergy_mod.apply_power(info)
+		synergy_mod.apply_card_extras(info, card_effect_targets, card)
 	if info.has("draw"):
 		_game.draw_cards(int(info["draw"]))
 		if _game._resolve_battle_player_death(): return
 	if info.has("discard"):
 		await _game._choose_discard_cards(int(info["discard"]))
+	if synergy_mod != null and int(info.get("after_discard_draw", 0)) > 0:
+		_game.draw_cards(int(info["after_discard_draw"]))
 	if bool(info.get("free_next", false)): _game.next_card_free = true
 	if bool(info.get("free_hand", false)): _game.all_cards_free = true
 	
@@ -449,30 +486,101 @@ func show_card_chooser(title: String, only_upgradable: bool, cb: Callable) -> vo
 		dim.queue_free(); _game.settings_panel = null; _game.show_map())
 	dim.add_child(close)
 
+const V80_UPGRADE_TITLES := {
+	"retain": "Удержание", "exhaust": "Сжигается", "oil": "Масло", "ignite_burst": "Сила подрыва", "oil_aura": "Урон тика поджога",
+	"poison_mult": "Множитель яда", "poison_tick": "Внеочередные тики яда", "venom_aura": "Урон тика яда", "poison_on_attack_bonus": "Яд на атаках",
+	"dmg_from_block": "Урон от блока", "guard_echo": "Блок за защиту", "dmg_per_curse": "Урон за проклятие", "block_per_curse": "Блок за проклятие",
+	"strength_per_curse": "Сила за проклятие", "heal_per_eaten": "Лечение за проклятие", "dmg_per_burned": "Урон за сожжённую", "block_per_burned": "Блок за сожжённую",
+	"return_burned": "Возврат из пепла", "on_burn_dmg": "Урон при сгорании", "ash_block": "Блок за сожжение", "ash_dmg": "Урон за сожжение",
+	"dmg_per_discard": "Урон за сброс", "on_discard_dmg": "Отголосок: урон", "on_discard_draw": "Отголосок: добор", "draw_from_discard": "Карты из сброса",
+	"discard_block": "Блок за сброс", "discard_dmg": "Урон за сброс", "weaken_dmg": "Ослабление врага", "block_next": "Блок на след. ход",
+	"hp_drain": "Потеря HP/ход", "self_damage": "Плата здоровьем", "scaling": "Бонус по раненым", "execute": "Порог добивания", "stun": "Шанс оглушить",
+	"blood_pact": "Урон атак", "hits": "Удары",
+}
+
 func _generated_card_upgrade_values(info: Dictionary) -> Dictionary:
+	# V80: улучшение усиливает то, ради чего карту берут, а не добавляет случайные «+5 урона».
+	# 1) Числовые эффекты растут примерно в 1.35–1.5 раза (как «+» в Slay the Spire).
+	# 2) Служебные карты без чисел (сила боя, бесплатная рука, полное лечение…) становятся
+	#    дешевле на 1, теряют «Сжигается» или получают «Удержание» — то есть играются чаще.
 	var up: Dictionary = {}
-	if info.has("dmg"): up["dmg"] = maxi(int(info["dmg"]) + 2, int(int(info["dmg"]) * 1.5))
-	if info.has("hits"): up["hits"] = int(info["hits"]) + 1
-	if info.has("block"): up["block"] = maxi(int(info["block"]) + 2, int(int(info["block"]) * 1.5))
-	if info.has("heal"): up["heal"] = maxi(int(info["heal"]) + 3, int(int(info["heal"]) * 1.5))
-	if info.has("strength"): up["strength"] = maxi(int(info["strength"]) + 2, int(int(info["strength"]) * 1.5))
+	if info.has("dmg") and int(info["dmg"]) > 0: up["dmg"] = maxi(int(info["dmg"]) + 3, int(round(float(info["dmg"]) * 1.4)))
+	if info.has("hits") and int(info["hits"]) >= 3: up["hits"] = int(info["hits"]) + 1
+	if info.has("block") and int(info["block"]) > 0: up["block"] = maxi(int(info["block"]) + 3, int(round(float(info["block"]) * 1.4)))
+	if info.has("heal"): up["heal"] = maxi(int(info["heal"]) + 3, int(round(float(info["heal"]) * 1.4)))
+	if info.has("strength"): up["strength"] = int(info["strength"]) + maxi(1, int(int(info["strength"]) / 2))
 	if info.has("draw"): up["draw"] = int(info["draw"]) + 1
 	if info.has("energy_gain"): up["energy_gain"] = int(info["energy_gain"]) + 1
-	if info.has("poison"): up["poison"] = int(int(info["poison"]) * 1.5) + 1
-	if info.has("burn"): up["burn"] = int(int(info["burn"]) * 1.5) + 1
-	if info.has("bleed"): up["bleed"] = int(int(info["bleed"]) * 1.5) + 1
+	if info.has("poison"): up["poison"] = int(info["poison"]) + maxi(2, int(int(info["poison"]) / 2))
+	if info.has("burn"): up["burn"] = int(info["burn"]) + maxi(2, int(int(info["burn"]) / 2))
+	if info.has("bleed"): up["bleed"] = int(info["bleed"]) + maxi(1, int(int(info["bleed"]) / 2))
 	if info.has("vuln"): up["vuln"] = int(info["vuln"]) + 1
-	if info.has("stone"): up["stone"] = maxi(int(info["stone"]) + 2, int(int(info["stone"]) * 1.5))
-	if info.has("regen"): up["regen"] = maxi(int(info["regen"]) + 1, int(int(info["regen"]) * 1.5))
-	if info.has("lifesteal"): up["lifesteal"] = maxi(int(info["lifesteal"]) + 1, int(int(info["lifesteal"]) * 1.5))
+	if info.has("weaken_dmg"): up["weaken_dmg"] = int(info["weaken_dmg"]) + 2
+	if info.has("stone"): up["stone"] = int(info["stone"]) + maxi(2, int(int(info["stone"]) / 2))
+	if info.has("regen"): up["regen"] = int(info["regen"]) + 1
+	if info.has("lifesteal"): up["lifesteal"] = int(info["lifesteal"]) + 1
 	if info.has("thorns"): up["thorns"] = int(info["thorns"]) + 2
+	if info.has("block_next"): up["block_next"] = int(info["block_next"]) + 5
+	if info.has("battle_max_hp"): up["battle_max_hp"] = int(info["battle_max_hp"]) + 4
 	if info.has("dodge"): up["dodge"] = minf(0.8, float(info["dodge"]) + 0.05)
-	if info.has("crit"): up["crit"] = minf(1.0, float(info["crit"]) + 0.08)
+	if info.has("crit") and float(info["crit"]) < 1.0: up["crit"] = minf(1.0, float(info["crit"]) + 0.15)
+	if info.has("stun"): up["stun"] = minf(1.0, float(info["stun"]) + 0.15)
+	if info.has("freeze_chance"): up["freeze_chance"] = minf(0.6, float(info["freeze_chance"]) + 0.1)
+	if info.has("execute"): up["execute"] = minf(0.5, float(info["execute"]) + 0.08)
+	if info.has("scaling"): up["scaling"] = int(info["scaling"]) + 5
 	if info.has("max_hp"): up["max_hp"] = int(info["max_hp"]) + 3
 	if info.has("attack_poison"): up["attack_poison"] = int(info["attack_poison"]) + 1
 	if info.has("attack_burn"): up["attack_burn"] = int(info["attack_burn"]) + 1
-	if info.has("energy_per_turn"): up["energy_per_turn"] = int(info["energy_per_turn"]) + 1
-	if up.is_empty(): up["dmg"] = 5
+	if info.has("flat_dmg"): up["flat_dmg"] = int(info["flat_dmg"]) + 1
+	if info.has("blood_pact"): up["blood_pact"] = int(info["blood_pact"]) + 2
+	if info.has("energy_per_turn") and int(info.get("cost", 1)) > 1: up["cost"] = int(info["cost"]) - 1
+	if info.has("hp_drain"): up["hp_drain"] = maxi(0, int(info["hp_drain"]) - 1)
+	if info.has("self_damage"): up["self_damage"] = maxi(0, int(info["self_damage"]) - 1)
+	# --- Архетипы V80: усиливаем именно механику.
+	if info.has("oil"): up["oil"] = int(info["oil"]) + 2
+	if info.has("ignite_burst"): up["ignite_burst"] = float(info["ignite_burst"]) + 0.5
+	if info.has("burn_mult"): up["keep_cost_zero"] = true
+	if info.has("oil_aura"): up["oil_aura"] = int(info["oil_aura"]) + 2
+	if info.has("poison_mult"): up["poison_mult"] = int(info["poison_mult"]) + 1
+	if info.has("poison_tick"): up["poison_tick"] = int(info["poison_tick"]) + 1
+	if info.has("venom_aura"): up["venom_aura"] = int(info["venom_aura"]) + 1
+	if info.has("poison_on_attack_bonus"): up["poison_on_attack_bonus"] = int(info["poison_on_attack_bonus"]) + 1
+	if info.has("dmg_from_block"): up["dmg_from_block"] = float(info["dmg_from_block"]) + 0.5
+	if info.has("guard_echo"): up["guard_echo"] = int(info["guard_echo"]) + 2
+	if info.has("dmg_per_curse"): up["dmg_per_curse"] = int(info["dmg_per_curse"]) + 2
+	if info.has("block_per_curse"): up["block_per_curse"] = int(info["block_per_curse"]) + 1
+	if info.has("strength_per_curse"): up["strength_per_curse"] = int(info["strength_per_curse"]) + 1
+	if info.has("heal_per_eaten"): up["heal_per_eaten"] = int(info["heal_per_eaten"]) + 3
+	if info.has("dmg_per_burned"): up["dmg_per_burned"] = int(info["dmg_per_burned"]) + 2
+	if info.has("block_per_burned"): up["block_per_burned"] = int(info["block_per_burned"]) + 2
+	if info.has("burn_from_hand"): up["draw"] = int(info.get("draw", 0)) + 1
+	if info.has("return_burned"): up["return_burned"] = int(info["return_burned"]) + 1
+	if info.has("on_burn_dmg"): up["on_burn_dmg"] = int(info["on_burn_dmg"]) + 3
+	if info.has("ash_block"): up["ash_block"] = int(info["ash_block"]) + 2
+	if info.has("ash_dmg"): up["ash_dmg"] = int(info["ash_dmg"]) + 2
+	if info.has("dmg_per_discard"): up["dmg_per_discard"] = int(info["dmg_per_discard"]) + 2
+	if info.has("on_discard_dmg"): up["on_discard_dmg"] = int(info["on_discard_dmg"]) + 4
+	if info.has("on_discard_energy"): up["on_discard_draw"] = int(info.get("on_discard_draw", 0)) + 1
+	if info.has("draw_from_discard"): up["draw_from_discard"] = int(info["draw_from_discard"]) + 1
+	if info.has("discard_block"): up["discard_block"] = int(info["discard_block"]) + 2
+	if info.has("discard_dmg"): up["discard_dmg"] = int(info["discard_dmg"]) + 2
+	up.erase("keep_cost_zero")
+	# --- Карты без чисел: делаем их удобнее.
+	var numeric_changed := not up.is_empty()
+	if bool(info.get("free_hand", false)) or bool(info.get("heal_full", false)) or bool(info.get("double_dmg", false)) or bool(info.get("free_next", false)) or bool(info.get("retain_block", false)) or bool(info.get("block_mult", false)) or info.has("burn_mult") or info.has("poison_spread") or bool(info.get("shuffle_discard_now", false)) or bool(info.get("consume_curses", false)):
+		if int(info.get("cost", 1)) > 0:
+			up["cost"] = int(info["cost"]) - 1
+		elif not bool(info.get("retain", false)):
+			up["retain"] = true
+		numeric_changed = true
+	if bool(info.get("exhaust", false)) and not bool(info.get("no_return", false)) and (info.has("energy_gain") or info.has("draw")) and int(info.get("energy_gain", 0)) <= 1:
+		# «Сжигается» снимается только у слабых карт темпа: сильная бесплатная энергия навсегда сломала бы баланс.
+		up["exhaust"] = false
+	if not numeric_changed:
+		if int(info.get("cost", 1)) > 0:
+			up["cost"] = int(info.get("cost", 1)) - 1
+		else:
+			up["retain"] = true
 	return up
 
 func _card_upgrade_preview_text(card_name: String) -> String:
@@ -483,13 +591,13 @@ func _card_upgrade_preview_text(card_name: String) -> String:
 	var field_titles = {"dmg":"Урон", "block":"Блок", "heal":"Лечение", "strength":"Сила атаки", "stone":"Блок/ход", "draw":"Добор", "energy_gain":"Энергия", "energy_per_turn":"Энергия/ход", "poison":"Яд", "burn":"Поджог", "bleed":"Кровотечение", "vuln":"Уязвимость", "regen":"Лечение/ход", "lifesteal":"Вампиризм", "thorns":"Шипы", "crit":"Крит", "dodge":"Уклонение", "max_hp":"Макс. HP", "attack_poison":"Яд на атаках", "attack_burn":"Поджог на атаках", "flat_dmg":"Урон атак", "battle_max_hp":"Макс. HP в бою", "max_energy":"Макс. энергия", "freeze_chance":"Шанс заморозки"}
 	var preview_parts: Array[String] = []
 	for key in changes.keys():
-		if key == "cost":
+		if key == "cost" or key == "v80" or key == "up_desc":
 			continue
 		var before = current.get(key, false if changes[key] is bool else 0)
 		var after = changes[key]
 		if before == after:
 			continue
-		var title_text = str(field_titles.get(key, key))
+		var title_text = str(field_titles.get(key, V80_UPGRADE_TITLES.get(key, key)))
 		if after is bool:
 			if bool(after):
 				preview_parts.append("Добавится: " + title_text.to_lower())
@@ -685,11 +793,12 @@ func _card_upgrade_rows(card_name: String) -> Array:
 	var changes: Dictionary = _game.CARD_UPGRADES[card_name].duplicate(true) if _game.CARD_UPGRADES.has(card_name) else _game._generated_card_upgrade_values(current)
 	var titles = {"dmg":"Урон", "hits":"Удары", "block":"Блок", "heal":"Лечение", "strength":"Сила", "stone":"Блок/ход", "draw":"Добор", "energy_gain":"Энергия", "energy_per_turn":"Энергия/ход", "poison":"Яд", "burn":"Поджог", "bleed":"Кровотечение", "vuln":"Уязвимость", "regen":"Лечение/ход", "lifesteal":"Вампиризм", "thorns":"Шипы", "crit":"Крит", "dodge":"Уклонение", "max_hp":"Макс. HP", "attack_poison":"Яд на атаках", "attack_burn":"Поджог на атаках", "flat_dmg":"Урон атак", "battle_max_hp":"Макс. HP в бою", "max_energy":"Макс. энергия", "freeze_chance":"Шанс заморозки", "cost":"Стоимость"}
 	for key in changes.keys():
+		if key == "v80" or key == "up_desc": continue
 		var before = current.get(key, false if changes[key] is bool else 0)
 		var after = changes[key]
 		if before == after:
 			continue
-		var title_text = str(titles.get(key, key))
+		var title_text = str(titles.get(key, V80_UPGRADE_TITLES.get(key, key)))
 		if after is bool:
 			rows.append([title_text, "нет" if bool(after) else "есть", "есть" if bool(after) else "нет"])
 			continue
@@ -1268,6 +1377,10 @@ func _balanced_card_energy_cost(card_name: String, info: Dictionary) -> int:
 	var original_cost = clampi(int(info.get("cost", 1)), 0, 5)
 	if bool(info.get("curse", false)):
 		return 0
+	# V80: у карт архетипов главный эффект не числовой (масло, подрыв, катализатор, сожжение),
+	# поэтому автоматическая формула их недооценивает — цена задана вручную.
+	if str(info.get("arch", "")) != "":
+		return original_cost
 	var impact = _game._card_energy_impact_score(info)
 	if original_cost == 0:
 		# Бесплатные карты сохраняют свою роль, если они исчерпываются,
@@ -1303,59 +1416,133 @@ func card_info(cname: String) -> Dictionary:
 		if _game.CARD_UPGRADES.has(base):
 			for k in _game.CARD_UPGRADES[base]: info2[k] = _game.CARD_UPGRADES[base][k]
 			info2["is_up"] = true
-		elif not _game.auto_upgrades.has(cname):
-			# Совместимость со старыми сохранениями: восстанавливаем динамическое
-			# улучшение по той же формуле, если старый сейв не хранил его значения.
-			_game.auto_upgrades[cname] = _game._generated_card_upgrade_values(info2)
+		elif not _game.auto_upgrades.has(cname) or not bool((_game.auto_upgrades[cname] as Dictionary).get("v80", false)):
+			# V80: улучшения из старых сохранений (там был бессмысленный «+5 урона») пересчитываются
+			# по новой формуле. Ручные цены карт берём из каталога, а не из старого слепка.
+			var regenerated: Dictionary = _game._generated_card_upgrade_values(info2)
+			if not regenerated.has("cost"): regenerated["cost"] = int(_game.card_info(base).get("cost", info2.get("cost", 1)))
+			regenerated["v80"] = true
+			_game.auto_upgrades[cname] = regenerated
 		if _game.auto_upgrades.has(cname):
 			for k2 in _game.auto_upgrades[cname]: info2[k2] = _game.auto_upgrades[cname][k2]
 			info2["is_up"] = true
-		# Пересобираем текст ПОСЛЕ применения всех улучшений: цифры на карточке
-		# теперь совпадают с фактическими параметрами, включая auto_upgrades.
+		# V80: текст улучшенной карты больше не собирается из одних цифр (раньше «Совершенство+»
+		# превращалось в «5 урона»). Берём исходный текст и заменяем в нём старые числа новыми,
+		# а изменения без чисел (стоимость, «Удержание», снятое сжигание) дописываем отдельной строкой.
 		if bool(info2.get("is_up", false)):
-			var desc_parts: Array[String] = []
-			if info2.has("dmg"): desc_parts.append("%d урона" % int(info2["dmg"]))
-			if info2.has("hits") and int(info2["hits"]) > 1: desc_parts.append("%d раза" % int(info2["hits"]))
-			if info2.has("block"): desc_parts.append("%d блока" % int(info2["block"]))
-			if info2.has("heal"): desc_parts.append("+%d HP" % int(info2["heal"]))
-			if info2.has("energy_gain"): desc_parts.append("+%d энергии" % int(info2["energy_gain"]))
-			if info2.has("strength"): desc_parts.append("+%d силы" % int(info2["strength"]))
-			if info2.has("max_hp"): desc_parts.append("+%d макс. HP" % int(info2["max_hp"]))
-			if info2.has("max_energy"): desc_parts.append("+%d макс. энергии" % int(info2["max_energy"]))
-			if info2.has("stone"): desc_parts.append("+%d блока/ход" % int(info2["stone"]))
-			if info2.has("regen"): desc_parts.append("+%d HP/ход" % int(info2["regen"]))
-			if info2.has("lifesteal"): desc_parts.append("+%d HP за атаку" % int(info2["lifesteal"]))
-			if info2.has("dodge"): desc_parts.append("+%d%% уклонения" % int(float(info2["dodge"]) * 100.0))
-			if info2.has("crit"): desc_parts.append("+%d%% крита" % int(float(info2["crit"]) * 100.0))
-			if info2.has("thorns"): desc_parts.append("+%d шипов" % int(info2["thorns"]))
-			if info2.has("draw"): desc_parts.append("добор %d" % int(info2["draw"]))
-			if info2.has("draw_damage"): desc_parts.append("добор %d при получении урона" % int(info2["draw_damage"]))
-			if info2.has("block_next"): desc_parts.append("+%d блока в начале следующего боя" % int(info2["block_next"]))
-			if info2.has("energy_per_turn"): desc_parts.append("+%d энергии/ход" % int(info2["energy_per_turn"]))
-			if info2.has("flat_dmg"): desc_parts.append("+%d урона к атакам" % int(info2["flat_dmg"]))
-			if info2.has("attack_poison"): desc_parts.append("+%d яда на атаках" % int(info2["attack_poison"]))
-			if info2.has("attack_burn"): desc_parts.append("+%d поджога на атаках" % int(info2["attack_burn"]))
-			if info2.has("freeze"): desc_parts.append("заморозка %d" % int(info2["freeze"]))
-			if info2.has("freeze_chance"): desc_parts.append("шанс заморозки %d%%" % int(float(info2["freeze_chance"]) * 100.0))
-			if info2.has("weaken_dmg"): desc_parts.append("снижение урона врага на %d" % int(info2["weaken_dmg"]))
-			if info2.has("max_hp"): desc_parts.append("+%d макс. HP" % int(info2["max_hp"]))
-			if info2.has("poison"): desc_parts.append("+%d яда" % int(info2["poison"]))
-			if info2.has("burn"): desc_parts.append("+%d поджога" % int(info2["burn"]))
-			if info2.has("bleed"): desc_parts.append("+%d кровотечения" % int(info2["bleed"]))
-			if info2.has("vuln"): desc_parts.append("уязвимость %d" % int(info2["vuln"]))
-			if info2.has("double_dmg"): desc_parts.append("двойной урон")
-			if desc_parts.size() > 0: info2["desc"] = ", ".join(desc_parts)
-			else: info2["desc"] = str(info2.get("desc", "Карта улучшена")) + " (Улучшено)"
-			info2["cost"] = int(_game.card_info(base).get("cost", info2.get("cost", 1)))
+			var base_info: Dictionary = _game.CARDS[base]
+			info2["desc"] = _upgraded_desc(base_info, info2)
+			var upgraded_cost := int(_game.card_info(base).get("cost", info2.get("cost", 1)))
+			var up_src: Dictionary = _game.CARD_UPGRADES[base] if _game.CARD_UPGRADES.has(base) else _game.auto_upgrades.get(cname, {})
+			if up_src.has("cost"):
+				upgraded_cost = clampi(int(up_src["cost"]), 0, 5)
+			info2["cost"] = upgraded_cost
 		return _game._card_duration_note(info2)
 	return _game._card_duration_note(_game.CARDS["Удар"].duplicate())
+## Текст улучшенной карты: исходное описание, где числа заменены новыми значениями.
+## V80: число ищется рядом со «своим» словом (урон, яд, блок…), а каждое место в тексте
+## заменяется не больше одного раза — так «2 урона и 3 яда» → «3 урона и 5 яда», а не путаница.
+const V80_DESC_KEYWORDS := {
+	"hits": "удар", "dmg": "урон", "block": "блок", "heal": "HP|здоров", "strength": "сил", "energy_gain": "энерг",
+	"poison": "яд", "burn": "поджог", "bleed": "кровот", "vuln": "х\\.|ход", "stone": "блока/ход", "regen": "HP/ход",
+	"lifesteal": "HP", "thorns": "шип", "oil": "масл", "oil_aura": "урон", "venom_aura": "урон", "poison_on_attack_bonus": "яд",
+	"guard_echo": "блок", "dmg_per_curse": "за кажд", "block_per_curse": "за кажд", "strength_per_curse": "сил",
+	"strength_per_eaten": "сил", "heal_per_eaten": "HP", "dmg_per_burned": "за кажд", "block_per_burned": "блок",
+	"return_burned": "сожж", "on_burn_dmg": "урон", "ash_block": "блок", "ash_dmg": "урон", "dmg_per_discard": "урон|за кажд",
+	"on_discard_dmg": "урон", "on_discard_energy": "энерг", "draw_from_discard": "случайн|карт", "discard_block": "блок",
+	"discard_dmg": "урон", "poison_mult": "", "burn_mult": "", "poison_tick": "раз", "self_damage": "HP", "hp_drain": "HP",
+	"energy_per_turn": "энерг", "attack_burn": "поджог", "attack_poison": "яд", "block_next": "блок", "flat_dmg": "урон",
+}
+const V80_DESC_PREFIX := {"draw": "[Дд]обор\\s*", "on_discard_draw": "[Дд]обор\\s*", "poison_mult": "×", "burn_mult": "×", "max_hp": "\\+"}
+
+func _v80_find_number(text: String, value: int, key: String, claimed: Array) -> Vector2i:
+	# Каждое выражение ловит само число первой группой захвата (без «плавающего» lookbehind).
+	var patterns: Array[String] = []
+	if V80_DESC_PREFIX.has(key):
+		patterns.append("(?:%s)(%d)(?![0-9])" % [V80_DESC_PREFIX[key], value])
+	var kw := str(V80_DESC_KEYWORDS.get(key, ""))
+	if kw != "":
+		patterns.append("(?<![0-9])(%d)(?=\\s*[^0-9\\s]{0,3}\\s*(?:%s))" % [value, kw])
+	patterns.append("(?<![0-9])(%d)(?![0-9%%])" % value)
+	for pat in patterns:
+		var rx := RegEx.new()
+		if rx.compile(pat) != OK: continue
+		for m in rx.search_all(text):
+			var span := Vector2i(m.get_start(1), m.get_end(1))
+			var busy := false
+			for c in claimed:
+				if (c as Vector2i).x == span.x: busy = true
+			if not busy: return span
+	return Vector2i(-1, -1)
+
+func _upgraded_desc(base_info: Dictionary, up_info: Dictionary) -> String:
+	if up_info.has("up_desc"):
+		return str(up_info["up_desc"])
+	var text := str(base_info.get("desc", ""))
+	var notes: Array[String] = []
+	var claimed: Array = []
+	var edits: Array = []
+	var fields := ["hits", "dmg", "block", "heal", "strength", "draw", "energy_gain", "poison", "burn", "bleed", "vuln", "stone", "regen", "lifesteal", "thorns", "weaken_dmg", "block_next", "battle_max_hp", "max_hp", "attack_poison", "attack_burn", "flat_dmg", "blood_pact", "scaling", "hp_drain", "self_damage", "oil", "oil_aura", "poison_mult", "burn_mult", "poison_tick", "venom_aura", "poison_on_attack_bonus", "guard_echo", "dmg_per_curse", "block_per_curse", "strength_per_curse", "strength_per_eaten", "heal_per_eaten", "dmg_per_burned", "block_per_burned", "return_burned", "on_burn_dmg", "ash_block", "ash_dmg", "dmg_per_discard", "on_discard_dmg", "on_discard_energy", "on_discard_draw", "draw_from_discard", "discard_block", "discard_dmg", "energy_per_turn"]
+	for key in fields:
+		if not up_info.has(key): continue
+		var after := int(up_info[key])
+		if not base_info.has(key):
+			if after > 0:
+				match key:
+					"draw": notes.append("Добор %d" % after)
+					"on_discard_draw": notes.append("Отголосок: добор %d" % after)
+					"vuln": notes.append("Уязвимость %d х." % after)
+					"burn": notes.append("+%d поджога" % after)
+					"thorns": notes.append("+%d шипов" % after)
+					"hits": notes.append("Ударов: %d" % after)
+					_: pass
+			continue
+		var before := int(base_info[key])
+		if before == after: continue
+		var span := _v80_find_number(text, before, key, claimed)
+		if span.x >= 0:
+			claimed.append(span)
+			edits.append([span, str(after)])
+		else:
+			notes.append("%s: %d" % [str(V80_UPGRADE_TITLES.get(key, key)), after])
+	# Замены применяем с конца текста, чтобы не сдвигать позиции.
+	edits.sort_custom(func(a, b): return (a[0] as Vector2i).x > (b[0] as Vector2i).x)
+	for ed in edits:
+		var sp: Vector2i = ed[0]
+		text = text.substr(0, sp.x) + str(ed[1]) + text.substr(sp.y)
+	for fkey in ["ignite_burst", "dmg_from_block", "crit", "stun", "freeze_chance", "execute", "dodge"]:
+		if up_info.has(fkey) and base_info.has(fkey) and float(up_info[fkey]) != float(base_info[fkey]):
+			var bpct := int(round(float(base_info[fkey]) * 100.0))
+			var apct := int(round(float(up_info[fkey]) * 100.0))
+			if text.contains("%d%%" % bpct):
+				text = text.replace("%d%%" % bpct, "%d%%" % apct)
+			else:
+				match fkey:
+					"ignite_burst": notes.append("Подрыв ×%.1f" % float(up_info[fkey]))
+					"dmg_from_block": notes.append("Урон ×%.2f от блока" % float(up_info[fkey]))
+					"crit": notes.append("Крит %d%%" % apct)
+					"stun": notes.append("Шанс оглушить %d%%" % apct)
+					"freeze_chance": notes.append("Заморозка %d%%" % apct)
+					"execute": notes.append("Добивание при HP < %d%%" % apct)
+					"dodge": notes.append("Уклонение %d%%" % apct)
+	if bool(base_info.get("exhaust", false)) and up_info.has("exhaust") and not bool(up_info["exhaust"]):
+		text = text.replace("Сжигается. ", "").replace(" Сжигается.", "")
+		notes.append("Больше не сжигается")
+	if bool(up_info.get("retain", false)) and not bool(base_info.get("retain", false)):
+		notes.append("Удержание: остаётся в руке")
+	if not notes.is_empty():
+		text = text.strip_edges() + "\n" + " · ".join(notes)
+	return text
+
 func upgrade_card(cname: String) -> String:
 	if cname.ends_with("+"): return cname
 	var info: Dictionary = _game.card_info(cname)
 	if bool(info.get("curse", false)): return cname
 	# Один и тот же расчёт используется и в подсказке до клика, и при фактическом улучшении.
 	var up: Dictionary = _game.CARD_UPGRADES[cname].duplicate(true) if _game.CARD_UPGRADES.has(cname) else _game._generated_card_upgrade_values(info)
-	up["cost"] = int(info.get("cost", 1))
+	# V80: снижение стоимости — тоже улучшение, его больше не затираем.
+	if not up.has("cost"): up["cost"] = int(info.get("cost", 1))
+	up["v80"] = true
 	_game.auto_upgrades[cname + "+"] = up
 	return cname + "+"
 func refresh_hand() -> void:
@@ -1390,6 +1577,10 @@ func refresh_hand() -> void:
 		var cost = int(info["cost"])
 		if _game.all_cards_free or _game.next_card_free: cost = 0
 		var display_info: Dictionary = info.duplicate()
+		# V80: на карте в руке — актуальные цифры (сила, снаряжение, реликвии, проклятия, блок, уязвимость).
+		var live_synergy = _game._architecture_modules.get("synergy")
+		if live_synergy != null:
+			display_info = live_synergy.live_card_info(info)
 		display_info["cost"] = cost
 		var btn = _game.make_card_frame(display_info, card, true, Vector2(card_w, card_h))
 		var card_affordable = cost <= _game.energy and not bool(info.get("curse", false))
@@ -1404,7 +1595,7 @@ func refresh_hand() -> void:
 		btn.set_meta("hand_base_z", i + 2)
 		btn.pivot_offset = Vector2(card_w * 0.5, card_h)
 		btn.disabled = _game.busy
-		btn.tooltip_text = ("Не хватает энергии: нужно %d, доступно %d. " % [cost, _game.energy] if cost > _game.energy else "") + "ЛКМ — разыграть · ПКМ — сбросить без эффекта · перетащи на врага, чтобы выбрать цель."
+		btn.tooltip_text = ("Не хватает энергии: нужно %d, доступно %d. " % [cost, _game.energy] if cost > _game.energy else "") + "ЛКМ — разыграть · перетащи на врага, чтобы выбрать цель."
 		btn.pressed.connect(_game._on_hand_card_pressed.bind(i))
 		btn.gui_input.connect(_game._on_hand_card_gui_input.bind(i))
 		btn.set_meta("hand_card_index", i)

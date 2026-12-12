@@ -645,6 +645,7 @@ const STATUS_TINTS := {
 	"frozen": Color("7fd4ff"), "freeze_resistance": Color("9fc8e8"), "boss_frost_weakening": Color("7fb6ff"),
 	"vulnerability": Color("ffb347"), "weakness": Color("b08cff"), "battle_strength": Color("ff6a5e"),
 	"regeneration": Color("63e0a0"), "thorns": Color("c9a26b"), "next_turn_block": Color("63b9ff"),
+	"oil": Color("d8b25a"),
 }
 
 func _fill_status_strip(strip: HBoxContainer, entries: Array) -> void:
@@ -884,6 +885,36 @@ func _rewire_piles() -> void:
 		for conn in discard_btn.pressed.get_connections():
 			discard_btn.pressed.disconnect(conn["callable"])
 		discard_btn.pressed.connect(func() -> void: _show_pile_panel(discard, "Сброс"))
+	# V80: значки стопок — горящие карты у «Сожжено», карты со стрелкой у «Сброса».
+	for pile_icon in [["PileDiscardV69", "discard_pile"], ["PileExhaustV80", "exhaust_pile"]]:
+		var pile_node := get_node_or_null(str(pile_icon[0])) as Button
+		if pile_node == null or pile_node.get_node_or_null("PileIconV80") != null:
+			continue
+		var pile_tex = STATUS_EFFECT_ICON_TEXTURES.get(str(pile_icon[1]))
+		if pile_tex == null:
+			continue
+		var pile_rect := TextureRect.new()
+		pile_rect.name = "PileIconV80"
+		pile_rect.texture = pile_tex
+		pile_rect.position = Vector2(4, 26)
+		pile_rect.size = Vector2(32, 32)
+		pile_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pile_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pile_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pile_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pile_node.add_child(pile_rect)
+	var exhaust_btn := get_node_or_null("PileExhaustV80") as Button
+	if exhaust_btn != null:
+		for conn in exhaust_btn.pressed.get_connections():
+			exhaust_btn.pressed.disconnect(conn["callable"])
+		exhaust_btn.pressed.connect(func() -> void: _show_pile_panel(exhaust_pile, "Сожжено"))
+		var ex_style := exhaust_btn.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
+		if ex_style != null:
+			ex_style.border_color = Color("e0743a", 0.95)
+			exhaust_btn.add_theme_stylebox_override("normal", ex_style)
+		var ex_title := exhaust_btn.get_node_or_null("Title") as Label
+		if ex_title != null:
+			ex_title.add_theme_color_override("font_color", Color("ffb27a"))
 
 ## Миниатюра карты для панелей добора и сброса: настоящая карта, а не строка названия.
 ## V78: миниатюра — настоящая карта игры в уменьшенном виде (как в руке), только для просмотра.
@@ -973,7 +1004,15 @@ func _show_pile_panel(cards: Array, title_text: String) -> void:
 		for card_name in sorted_cards:
 			grid.add_child(_card_thumb(str(card_name), Vector2.ZERO))
 	var hint := Label.new()
-	hint.text = "Нажми в любом месте, чтобы закрыть"
+	# V80: подсказка для планирования хода — когда сброс вернётся в колоду.
+	var plan_text := "Нажми в любом месте, чтобы закрыть"
+	if title_text == "Колода добора":
+		plan_text = "Порядок карт скрыт. Ещё %d карт до перемешивания сброса (%d) · " % [deck.size(), discard.size()] + plan_text
+	elif title_text == "Сброс":
+		plan_text = "Эти карты перемешаются в новую колоду, когда в колоде добора останется 0 (сейчас %d) · " % deck.size() + plan_text
+	elif title_text == "Сожжено":
+		plan_text = "Сожжённые карты не вернутся до конца боя без «Восставшего из пепла» или «Феникса» · " + plan_text
+	hint.text = plan_text
 	hint.position = Vector2(0, 584)
 	hint.size = Vector2(700, 24)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1046,8 +1085,39 @@ func _set_enemy_hud_hover(enemy_index: int, hovered: bool) -> void:
 	if intent_node != null and is_instance_valid(intent_node):
 		intent_node.visible = false
 
+## V80: полоска здоровья Руни видна ТОЛЬКО в бою. Раньше она висела на фигуре героя
+## поверх всех слоёв (z 126) и проступала поверх комикса-пролога, карты мира и меню.
+func _hero_bar_should_show() -> bool:
+	if not is_instance_valid(player_visual) or not player_visual.is_visible_in_tree():
+		return false
+	for overlay in [intro_overlay, ending_comic_layer, map_layer, title_screen_layer]:
+		if overlay != null and is_instance_valid(overlay) and overlay is CanvasItem and (overlay as CanvasItem).visible:
+			return false
+	if enemies.is_empty():
+		return false
+	var any_alive := false
+	for foe in enemies:
+		if foe is Dictionary and int(foe.get("hp", 0)) > 0:
+			any_alive = true
+			break
+	if not any_alive:
+		return false
+	return is_instance_valid(hand_box) and hand_box.visible
+
+func _sync_hero_bar_visibility() -> void:
+	if is_instance_valid(hero_bar):
+		hero_bar.visible = _hero_bar_should_show()
+	# V80: вкладка зелий снята с боевого экрана навсегда — зелья пьются из сумки алхимика.
+	if potion_btn != null and is_instance_valid(potion_btn) and potion_btn.visible:
+		potion_btn.visible = false
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	_sync_hero_bar_visibility()
+
 func update_ui() -> void:
 	super.update_ui()
+	_sync_hero_bar_visibility()
 	_hide_leftover_panels()
 	_ensure_live_target()
 	_apply_intent_icons()

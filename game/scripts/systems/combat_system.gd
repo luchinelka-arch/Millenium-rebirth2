@@ -57,13 +57,17 @@ func _make_enemy_from_name(nm: String, elite := false) -> Dictionary:
 	var early_mult: float = lerpf(0.62, 1.0, ease_in)
 	var depth_hp: float = curve * (1.0 + 0.045 * pow(maxf(0.0, run_pos - 2.0), 1.1))
 	var depth_dmg: float = 1.0 + (curve - 1.0) * 0.85
-	var hp_floor = 5 if is_loshpedus else int(lerpf(14.0, 22.0, ease_in))
-	var dmg_floor = 1 if is_loshpedus else (2 if ease_in < 0.5 else 3)
-	var hp = maxi(hp_floor, int(float(def["hp"]) * 2.65 * depth_hp * _game.difficulty * early_mult))
-	var dmg = maxi(dmg_floor, int(float(def["dmg"]) * 1.80 * depth_dmg * _game.difficulty * early_mult + 0.5))
+	# V80: враги заметно сильнее. Множитель растёт по ходу забега: на первой локации ×1.2 к урону,
+	# к середине — ×1.65, к Бездне — ×2.0. Урон обычного моба в поздних локациях — 25–40 вместо 6–8 в группе.
+	var v80_dmg_mult: float = 1.20 + 0.09 * run_pos
+	var v80_hp_mult: float = 1.15 + 0.08 * run_pos
+	var hp_floor = 5 if is_loshpedus else int(lerpf(16.0, 28.0, ease_in))
+	var dmg_floor = 1 if is_loshpedus else (3 if ease_in < 0.5 else 4) + int(run_pos * 1.5)
+	var hp = maxi(hp_floor, int(float(def["hp"]) * 2.65 * depth_hp * v80_hp_mult * _game.difficulty * early_mult))
+	var dmg = maxi(dmg_floor, int(float(def["dmg"]) * 1.80 * depth_dmg * v80_dmg_mult * _game.difficulty * early_mult + 0.5))
 	if elite:
-		hp = int(float(hp) * 1.5)
-		dmg += 2
+		hp = int(float(hp) * 1.6)
+		dmg = int(ceil(float(dmg) * 1.25)) + 2
 		if _game.ENEMY_ELITE_COLORS.has(map_key): colors = _game.ENEMY_ELITE_COLORS[map_key]
 	var enemy = {
 		"name": ("Элитный " if elite else "") + nm, "original_name": nm,
@@ -126,6 +130,11 @@ func new_enemy() -> void:
 		battle_start_max_hp = maxi(1, _game._resume_battle_base_max_hp)
 		_game._resume_battle_baseline_pending = false
 		_game._resume_battle_base_max_hp = -1
+	var battle_synergy = _game._architecture_modules.get("synergy")
+	if battle_synergy != null:
+		battle_synergy.reset_battle()
+		battle_synergy.clear_powers()
+		battle_synergy.demon_battle_reset()
 	_game._battle_baseline = {
 		"max_hp": battle_start_max_hp, "strength": _game.player_strength, "stone": _game.stone_armor, "thorns": _game.player_thorns,
 		"regen": _game.player_regen, "lifesteal": _game.player_lifesteal,
@@ -167,9 +176,11 @@ func new_enemy() -> void:
 	if is_boss:
 		var e = _game._make_enemy_from_name(str(b["boss"]))
 		e["name"] = str(b["boss"])
-		e["max_hp"] = maxi(20, int((180 + 35 * _game.biome_index() + 6 * _game.floor_in_biome()) * _game.difficulty))
+		# V80: боссы толще и бьют сильнее: 240 HP / 21 урон на первом, ~980 HP / 52 урона у Хозяина Бездны.
+		var boss_bi: int = _game.biome_index()
+		e["max_hp"] = maxi(20, int((240.0 + 55.0 * boss_bi + 3.0 * boss_bi * boss_bi) * _game.difficulty))
 		e["hp"] = e["max_hp"]
-		e["dmg"] = maxi(2, int((17 + 2.35 * _game.biome_index()) * _game.difficulty))
+		e["dmg"] = maxi(2, int((21.0 + 3.5 * boss_bi) * _game.difficulty))
 		e["style"] = "golem"
 		e["map"] = str(b.get("boss_map", "golem"))
 		e["colors"] = _game.BOSS_COLORS[_game.biome_index() % _game.BOSS_COLORS.size()]
@@ -188,8 +199,9 @@ func new_enemy() -> void:
 			var e2 = _game._make_enemy_from_name(pick_name, was_elite and i == 0)
 			if group_size > 1:
 				# Группы остаются опасными, но в связке враги мягче по HP и урону.
-				var hp_scale = 0.86 if group_size == 2 else 0.72
-				var dmg_scale = 0.76 if group_size == 2 else 0.66
+				# V80: смягчение для групп уменьшено — раньше тройка мобов била по 6–8 даже в конце.
+				var hp_scale = 0.92 if group_size == 2 else 0.82
+				var dmg_scale = 0.88 if group_size == 2 else 0.80
 				e2["max_hp"] = maxi(1, int(float(e2["max_hp"]) * hp_scale))
 				e2["hp"] = e2["max_hp"]
 				e2["dmg"] = maxi(1, int(float(e2["dmg"]) * dmg_scale))
@@ -254,6 +266,8 @@ func _set_locked_target(idx: int) -> void:
 	_game.locked_enemy_index = idx
 	_game.play_sfx(_game.sfx_card)
 	_update_target_marker()
+	# V80: урон на картах зависит от цели (уязвимость, «по раненым») — перерисовываем руку.
+	if not _game.busy: _game.refresh_hand()
 
 func _update_target_marker() -> void:
 	var living := 0
@@ -451,7 +465,7 @@ func _player_status_badges() -> Array:
 	if _game.player_vuln > 0: entries.append({"key":"vulnerability", "value":_game.player_vuln, "hint":"УЯЗВИМОСТЬ: %d хода" % _game.player_vuln})
 	if _game.player_frozen > 0: entries.append({"key":"frozen", "value":_game.player_frozen, "hint":"ЗАМОРОЗКА: следующий ход пропускается"})
 	if _game.player_freeze_resist_turns > 0: entries.append({"key":"freeze_resistance", "value":_game.player_freeze_resist_turns, "hint":"СОПРОТИВЛЕНИЕ ЗАМОРОЗКЕ: %d хода" % _game.player_freeze_resist_turns})
-	if _game.player_block > 0 or _game.stone_armor > 0: entries.append({"key":"block", "value":_game.player_block + _game.stone_armor, "hint":"БЛОК %d: поглощает входящий урон до HP. Сбрасывается в начале следующего хода Руни." % (_game.player_block + _game.stone_armor)})
+	if _game.player_block > 0 or _game.stone_armor > 0: entries.append({"key":"block", "value":_game.player_block + _game.stone_armor, "hint":"БЛОК %d: поглощает входящий урон до HP. Остаток сгорает после хода врагов (карта «Бастион» его сохраняет)." % (_game.player_block + _game.stone_armor)})
 	if _game.player_block_next > 0: entries.append({"key":"next_turn_block", "value":_game.player_block_next, "hint":"БЛОК НА СЛЕДУЮЩИЙ ХОД: %d" % _game.player_block_next})
 	if _game.battle_strength > 0: entries.append({"key":"battle_strength", "value":_game.battle_strength, "hint":"БОЕВАЯ СИЛА: +%d" % _game.battle_strength})
 	if _game.player_regen > 0: entries.append({"key":"regeneration", "value":_game.player_regen, "hint":"РЕГЕНЕРАЦИЯ: +%d HP в начале хода" % _game.player_regen})
@@ -462,6 +476,7 @@ func _enemy_status_badges(e: Dictionary) -> Array:
 	var entries: Array = []
 	if int(e.get("poison", 0)) > 0: entries.append({"key":"poison", "value":int(e["poison"]), "hint":"ЯД: %d" % int(e["poison"])})
 	if int(e.get("burn", 0)) > 0: entries.append({"key":"burn", "value":int(e["burn"]), "hint":"ОЖОГ: %d" % int(e["burn"])})
+	if int(e.get("oil", 0)) > 0: entries.append({"key":"oil", "value":int(e["oil"]), "hint":"МАСЛО: %d — каждый тик поджога сильнее на 2 за заряд; «Вспышка» подрывает поджог + масло." % int(e["oil"])})
 	if int(e.get("bleed", 0)) > 0: entries.append({"key":"bleed", "value":int(e["bleed"]), "hint":"КРОВОТЕЧЕНИЕ: %d" % int(e["bleed"])})
 	if int(e.get("frozen", 0)) > 0: entries.append({"key":"frozen", "value":int(e["frozen"]), "hint":"ЗАМОРОЖЕН"})
 	if int(e.get("freeze_resist_turns", 0)) > 0: entries.append({"key":"freeze_resistance", "value":int(e["freeze_resist_turns"]), "hint":"СОПРОТИВЛЕНИЕ ЛЬДУ: %d хода" % int(e["freeze_resist_turns"])})
@@ -608,9 +623,19 @@ func start_turn() -> void:
 	_game.end_btn.visible = true
 	# Энергия задаётся до добора: «Проклятие хаоса» может сразу её уменьшить.
 	_game.energy = _game._energy_capacity()
-	_game.discard.append_array(_game.hand)
-	_game.hand.clear()
-	_game.draw_cards(5 + _game.player_draw_per_turn + int(_game._equipment_bonus("draw")))
+	var turn_synergy = _game._architecture_modules.get("synergy")
+	if turn_synergy != null: turn_synergy.on_turn_start()
+	# Конец хода: рука уходит в сброс. Карты «Удержание» (retain) остаются в руке.
+	var kept_hand: Array = []
+	for held_card in _game.hand:
+		if bool(_game.card_info(str(held_card)).get("retain", false)): kept_hand.append(held_card)
+		elif bool(_game.card_info(str(held_card)).get("ethereal", false)):
+			_game.exhaust_pile.append(held_card)
+			if turn_synergy != null: turn_synergy.on_card_burned(str(held_card))
+		else: _game.discard.append(held_card)
+	_game.hand = kept_hand
+	_game.draw_cards(maxi(0, 5 + _game.player_draw_per_turn + int(_game._equipment_bonus("draw")) - kept_hand.size()))
+	if turn_synergy != null: turn_synergy.demon_turn_bonus()
 	_game._architecture_modules["heritage"].stat("turns", 1)
 	_game._apply_curse_upkeep()
 	if _game.player_hp_drain_per_turn > 0:
@@ -841,8 +866,19 @@ func _on_end_turn() -> void:
 	for idx in _game.enemies.size():
 		var e: Dictionary = _game.enemies[idx]
 		if int(e["hp"]) <= 0: continue
-		if int(e.get("burn", 0)) > 0: e["hp"] = int(e["hp"]) - int(e["burn"]); e["burn"] = maxi(0, int(e["burn"]) - 1)
-		if int(e.get("poison", 0)) > 0: e["hp"] = int(e["hp"]) - int(e.get("poison", 0)); e["poison"] = maxi(0, int(e.get("poison", 0)) - 1)
+		var tick_synergy = _game._architecture_modules.get("synergy")
+		if int(e.get("burn", 0)) > 0:
+			# V80: масло усиливает каждый тик поджога (+2 за каждый заряд масла).
+			var burn_tick: int = tick_synergy.burn_tick_damage(e) if tick_synergy != null else int(e["burn"])
+			e["hp"] = int(e["hp"]) - burn_tick
+			e["burn"] = maxi(0, int(e["burn"]) - 1)
+			if tick_synergy != null: e = tick_synergy.after_burn_tick(e)
+			if burn_tick > int(e.get("burn", 0)) + 1:
+				_game.float_text(_game._enemy_text_pos(e, Vector2(-40, -140)), "Поджог+масло -%d" % burn_tick, Color("ffb347"))
+		if int(e.get("poison", 0)) > 0:
+			var poison_tick: int = tick_synergy.poison_tick_damage(e) if tick_synergy != null else int(e["poison"])
+			e["hp"] = int(e["hp"]) - poison_tick
+			e["poison"] = maxi(0, int(e.get("poison", 0)) - 1)
 		if int(e.get("bleed", 0)) > 0: e["hp"] = int(e["hp"]) - int(e["bleed"]); e["bleed"] = maxi(0, int(e.get("bleed", 0)) - 1)
 		if int(e.get("vuln", 0)) > 0: e["vuln"] = maxi(0, int(e["vuln"]) - 1)
 		_game.enemies[idx] = e
@@ -1006,7 +1042,9 @@ func _on_end_turn() -> void:
 				var block_total: int = _game.player_block
 				var absorbed_block = mini(block_total, atk)
 				var dmg = maxi(0, atk - block_total)
-				_game.player_block = 0
+				# V80: блок тратится ровно на поглощённый урон — остаток держит следующие удары.
+				# Раньше первый же удар обнулял весь блок, и билд «Страж» не имел смысла.
+				_game.player_block = maxi(0, block_total - absorbed_block)
 				var effective_dodge = clampf(_game.player_dodge + _game._equipment_bonus("dodge"), 0.0, 0.80)
 				if effective_dodge > 0.0 and randf() < effective_dodge: dmg = 0
 				if _game.player_damage_cap > 0: dmg = mini(dmg, _game.player_damage_cap)
@@ -1051,6 +1089,10 @@ func _on_end_turn() -> void:
 	_game._architecture_modules["mobs"].finish_enemy_phase()
 	_game._architecture_modules["mobs"].after_damage()
 	if _game._all_enemies_dead(): _game.update_ui(); _game.busy = false; _game.win_floor(); return
+	# V80: неиспользованный блок сгорает после хода врагов; карты «Бастион» сохраняют его.
+	var keep_synergy = _game._architecture_modules.get("synergy")
+	var kept_block: int = keep_synergy.block_to_keep() if keep_synergy != null else 0
+	_game.player_block = kept_block
 	await _game.get_tree().create_timer(0.3).timeout
 	if not _game.is_inside_tree(): return
 	_game.start_turn()
