@@ -914,15 +914,7 @@ func show_equip_panel() -> void:
 	stage_title.add_theme_color_override("font_color", Color("e1d8ff"))
 	stage.add_child(stage_title)
 
-	# Light behind the character keeps the silhouette readable without hiding details.
-	var back_glow = Polygon2D.new()
-	back_glow.polygon = _game.circle(116, 40)
-	back_glow.position = Vector2(222, 302)
-	back_glow.scale = Vector2(0.72, 1.24)
-	var class_tint: Color = _game._runi_class_tint(_game.player_race)
-	back_glow.color = Color(class_tint.r, class_tint.g, class_tint.b, 0.22)
-	back_glow.scale = Vector2(0.82, 1.30)
-	stage.add_child(back_glow)
+	# V77: цветной овал за Руни в инвентаре (зелёный круг) убран. Тень под ногами остаётся.
 
 	var hero_shadow := Polygon2D.new()
 	hero_shadow.name = "RuniPortraitDropShadow"

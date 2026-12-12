@@ -87,16 +87,8 @@ func build_ui() -> void:
 	_game.player_block_aura.visible = false
 	_game.player_block_aura.z_index = 1
 	_game.player_visual.add_child(_game.player_block_aura)
-	# Мягкое холодное свечение располагается позади персонажа, не перекрывая экипировку.
-	var player_aura = Polygon2D.new()
-	player_aura.polygon = _game.circle(104, 36)
-	player_aura.add_to_group("battle_scene_backdrop")
-	player_aura.position = Vector2(0.24 * _game.VW, ground - (126.0 if _game.runi_hero_texture != null else 102.0))
-	player_aura.scale = Vector2(0.72, 1.18)
-	var player_class_tint: Color = _runi_class_tint(_game.player_race)
-	player_aura.color = Color(player_class_tint.r, player_class_tint.g, player_class_tint.b, 0.20)
-	player_aura.add_to_group("runi_class_aura")
-	_game.add_child(player_aura)
+	# V77: цветной овал за Руни (цвет расы, в бою выглядел синим кругом) убран по просьбе игроков.
+	# Тень под ногами (pshadow) остаётся — Руни по-прежнему стоит на земле.
 	_game.add_child(_game.player_visual)
 	_game.refresh_hero_look()
 	# V51.2: цельная панель Руни — характеристики, здоровье, эффекты и энергия в одном блоке.

@@ -662,8 +662,16 @@ func start_turn() -> void:
 					var remaining: int = maxi(0, int(tgt["hp"]) - int(tgt.get("block", 0)))
 					# Добивание: если одного выстрела недостаточно, но цель почти мертва — выстрел усиливается.
 					if remaining > shot and remaining <= int(float(shot) * 1.6): shot = remaining
-					tgt["hp"] = int(tgt["hp"]) - shot
 					_game.float_text(comp_pos, "%s: стрела −%d" % [npc, shot], Color(1.0, 0.85, 0.4))
+					# V77: выстрел идёт через общий урон — с уязвимостью, смертью, призывами
+					# и воскрешением. Раньше HP просто уменьшалось, и гибель врага не обрабатывалась.
+					var tgt_index: int = -1
+					for ei in range(_game.enemies.size()):
+						if is_same(_game.enemies[ei], tgt):
+							tgt_index = ei
+							break
+					if tgt_index >= 0:
+						deal_damage_to(tgt_index, shot, true) # как и раньше, стрела бьёт мимо блока
 			"energy":
 				var mage_block: int = 3 + comp_biome
 				_game.energy += int(def["val"])
