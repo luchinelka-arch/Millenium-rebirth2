@@ -14,6 +14,7 @@ const MODULE_SCRIPTS := {
 	"rooms": preload("res://scripts/systems/room_action_service.gd"),
 	"deck": preload("res://scripts/systems/deck_system.gd"),
 	"synergy": preload("res://scripts/systems/card_synergy_system.gd"),
+	"card_drag": preload("res://scripts/ui/card_drag_presenter.gd"),
 	"inventory": preload("res://scripts/systems/inventory_system.gd"),
 	"race": preload("res://scripts/systems/race_progression_service.gd"),
 	"quests": preload("res://scripts/systems/quest_system.gd"),

@@ -149,9 +149,8 @@ func _run() -> void:
 			if candidate_button.text == "УЛУЧШЕНА":
 				forge_upgraded_button = candidate_button
 			continue
-		if candidate_button.text == "УЛУЧШИТЬ":
+		if candidate_button.text == "УЛУЧШИТЬ" and forge_upgrade_button == null:
 			forge_upgrade_button = candidate_button
-			break
 	var forge_remove_button: Button = null
 	for candidate_remove in forge_remove_buttons:
 		if candidate_remove is Button:

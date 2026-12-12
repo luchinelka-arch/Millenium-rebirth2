@@ -1658,6 +1658,10 @@ func _enemy_text_pos(e: Dictionary, offset: Vector2) -> Vector2:
 	return Vector2(0.73 * VW, _battle_ground_y()) + offset
 
 func _handle_card_drop(index: int, drop_position: Vector2) -> void:
+	# V81: запоминаем, где отпустили карту (оттуда начнётся полёт), и убираем копию у курсора.
+	var card_drag = _architecture_modules.get("card_drag")
+	if card_drag != null:
+		card_drag.release()
 	if busy or index < 0 or index >= hand.size():
 		return
 	var dropped_info := card_info(str(hand[index]))
@@ -1666,6 +1670,11 @@ func _handle_card_drop(index: int, drop_position: Vector2) -> void:
 	if dropped_cost > energy:
 		_show_dialogue("Недостаточно энергии для этой карты", 1.4, Color("ff9b9b"))
 		return
+	# V81: цель — ближайший к точке отпускания враг из тех, чьи зоны её накрывают
+	# (зоны соседних врагов перекрываются, и «первый попавшийся» бил не того).
+	# Тот же выбор подсвечивает врага во время перетаскивания.
+	var best_enemy: int = -1
+	var best_dist: float = INF
 	# V80: бросок карты в зону сброса больше не сбрасывает её бесплатно.
 	for enemy_index in enemies.size():
 		var foe: Dictionary = enemies[enemy_index]
@@ -1679,8 +1688,13 @@ func _handle_card_drop(index: int, drop_position: Vector2) -> void:
 		if drop_btn is Control and is_instance_valid(drop_btn):
 			target_rect = (drop_btn as Control).get_global_rect().grow(12.0)
 		if target_rect.has_point(drop_position):
-			play_card(index, enemy_index)
-			return
+			var dist: float = target_rect.get_center().distance_to(drop_position)
+			if dist < best_dist:
+				best_dist = dist
+				best_enemy = enemy_index
+	if best_enemy >= 0:
+		play_card(index, best_enemy)
+		return
 	var altar_drop_rect := Rect2(hand_box.global_position, hand_box.size) if hand_box != null and is_instance_valid(hand_box) else Rect2()
 	if altar_drop_rect.has_point(drop_position):
 		var needs_enemy := not bool(dropped_info.get("multi", false)) and (dropped_info.has("dmg") or dropped_info.has("weaken_dmg") or dropped_info.has("vuln"))

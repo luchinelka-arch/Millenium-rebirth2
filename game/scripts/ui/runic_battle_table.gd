@@ -887,7 +887,7 @@ func _rewire_piles() -> void:
 		discard_btn.pressed.connect(func() -> void: _show_pile_panel(discard, "Сброс"))
 	# V80: значки стопок — горящие карты у «Сожжено», карты со стрелкой у «Сброса».
 	for pile_icon in [["PileDiscardV69", "discard_pile"], ["PileExhaustV80", "exhaust_pile"]]:
-		var pile_node := get_node_or_null(str(pile_icon[0])) as Button
+		var pile_node: Button = get_node_or_null(str(pile_icon[0])) as Button
 		if pile_node == null or pile_node.get_node_or_null("PileIconV80") != null:
 			continue
 		var pile_tex = STATUS_EFFECT_ICON_TEXTURES.get(str(pile_icon[1]))

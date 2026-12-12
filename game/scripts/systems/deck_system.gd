@@ -175,10 +175,17 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 		var living_count = 0
 		for enemy in _game.enemies:
 			if int(enemy.get("hp", 0)) > 0: living_count += 1
-		if living_count > 1:
+		# V81: если карту бросили прямо на врага, цель уже выбрана — не спрашиваем повторно.
+		if living_count > 1 and selected_target_index < 0:
 			selected_target_index = await _game._request_enemy_target(card)
 			if selected_target_index < 0: return
 	var card_flight_ghost = _game._make_card_flight_ghost(i)
+	# V81: если карту тащили мышью, полёт начинается с того места, где её отпустили.
+	var drag_presenter = _game._architecture_modules.get("card_drag")
+	if drag_presenter != null:
+		var drop_from: Vector2 = drag_presenter.take_drop_position()
+		if card_flight_ghost != null and is_instance_valid(card_flight_ghost) and drop_from.x >= 0.0:
+			card_flight_ghost.global_position = drop_from
 	_game.energy -= cost
 	if _game.next_card_free: _game.next_card_free = false
 	if _game.player_crown_first_card_free and not _game.race_crown_card_used: _game.race_crown_card_used = true
@@ -220,7 +227,7 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 	if synergy_mod != null and int(info.get("dmg_per_discard", 0)) > 0 and int(info.get("discard_random", 0)) > 0:
 		var pre_drop := mini(int(info["discard_random"]), _game.hand.size())
 		for _pd in pre_drop:
-			var pdi := randi() % _game.hand.size()
+			var pdi: int = randi() % int(_game.hand.size())
 			var pre_card := str(_game.hand[pdi])
 			_game.hand.remove_at(pdi)
 			_game.discard.append(pre_card)
@@ -1468,7 +1475,7 @@ func _v80_find_number(text: String, value: int, key: String, claimed: Array) -> 
 		var rx := RegEx.new()
 		if rx.compile(pat) != OK: continue
 		for m in rx.search_all(text):
-			var span := Vector2i(m.get_start(1), m.get_end(1))
+			var span: Vector2i = Vector2i(int(m.get_start(1)), int(m.get_end(1)))
 			var busy := false
 			for c in claimed:
 				if (c as Vector2i).x == span.x: busy = true

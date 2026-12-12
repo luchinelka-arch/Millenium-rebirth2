@@ -100,6 +100,9 @@ func _keep_enemies(game: Node, count: int, hp: int) -> void:
 		copy["max_hp"] = maxi(hp, int(copy.get("max_hp", hp)))
 		copy["block"] = 0
 		copy["mob_dead"] = false
+		# Тест проверяет правила боя, а не случайного моба: особые способности
+		# (например, «Лопата −3» у Могильщика) делают результат лотереей.
+		copy.erase("abil")
 		kept.append(copy)
 	game._clear_enemy_visuals()
 	game.enemies = kept
