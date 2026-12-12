@@ -1861,7 +1861,7 @@ func make_card_frame(info: Dictionary, title_text: String, show_affordability: b
 	var live_desc := str(info.get("desc_bbcode", ""))
 	if live_desc != "":
 		desc.bbcode_enabled = true
-		var live_text := live_desc.strip_edges().replace("; ", "\n").replace(" · ", "\n")
+		var live_text: String = live_desc.strip_edges().replace("; ", "\n").replace(" · ", "\n")
 		if live_text.contains(" — "):
 			live_text = live_text.replace(" — ", "\nУСЛОВИЕ: ")
 		desc.text = live_text

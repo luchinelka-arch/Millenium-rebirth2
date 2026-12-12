@@ -54,7 +54,7 @@ func curse_count() -> int:
 	var total := 0
 	for pile in [_game.deck, _game.hand, _game.discard, _game.exhaust_pile]:
 		for card_name in pile:
-			var base := str(card_name).trim_suffix("+")
+			var base: String = str(card_name).trim_suffix("+")
 			if _game.CARDS.has(base) and bool(_game.CARDS[base].get("curse", false)):
 				total += 1
 	return total
@@ -97,7 +97,7 @@ func preview_damage(info: Dictionary) -> int:
 	if not info.has("dmg"):
 		return -1
 	var s := scaled_info(info)
-	var dmg := int(s.get("dmg", 0)) + int(_game.attack_bonus())
+	var dmg: int = int(s.get("dmg", 0)) + int(_game.attack_bonus())
 	if not bool(_game.first_attack_done):
 		dmg += int(_game._relic_value("first_hit"))
 	var risk := int(_game._relic_value("risk_dmg"))
@@ -141,7 +141,7 @@ func live_card_info(info: Dictionary) -> Dictionary:
 		if m == null:
 			rx.compile("(?<![0-9])(%d)(?![0-9%%])" % base_dmg)
 			m = rx.search(text)
-		var tag := "[color=#8dff8d]%d[/color]" % live_dmg if live_dmg > base_dmg else "[color=#ff8d8d]%d[/color]" % live_dmg
+		var tag: String = "[color=#8dff8d]%d[/color]" % live_dmg if live_dmg > base_dmg else "[color=#ff8d8d]%d[/color]" % live_dmg
 		if m != null:
 			text = text.substr(0, m.get_start(1)) + tag + text.substr(m.get_end(1))
 		else:
@@ -154,7 +154,7 @@ func live_card_info(info: Dictionary) -> Dictionary:
 		var rxb := RegEx.new()
 		rxb.compile("(?<![0-9])(%d)(?=\\s*блок)" % base_blk)
 		var mb := rxb.search(text)
-		var btag := "[color=#8dd6ff]%d[/color]" % live_blk
+		var btag: String = "[color=#8dd6ff]%d[/color]" % live_blk
 		if mb != null:
 			text = text.substr(0, mb.get_start(1)) + btag + text.substr(mb.get_end(1))
 		else:
@@ -246,7 +246,7 @@ func apply_card_extras(info: Dictionary, targets: Array, played_card: String) ->
 		_game.float_text(pos, "Блок ×%d" % int(info["block_mult"]), Color("8fd0ff"))
 	if _game._card_synergy_class(info) == "Страж" and (info.has("block") or info.has("stone")):
 		_meta_add("v80_guard_cards_this_turn", 1)
-		var echo := int(_game.get_meta("v80_guard_echo", 0)) if _game.has_meta("v80_guard_echo") else 0
+		var echo: int = int(_game.get_meta("v80_guard_echo", 0)) if _game.has_meta("v80_guard_echo") else 0
 		if echo > 0:
 			_game.player_block += echo
 	if int(info.get("guard_echo", 0)) > 0:
@@ -264,14 +264,14 @@ func apply_card_extras(info: Dictionary, targets: Array, played_card: String) ->
 			_game.energy += gain
 			_game.float_text(pos, "+%d энергии (проклятия)" % gain, Color("e6b8ff"))
 	if int(info.get("strength_per_curse", 0)) > 0:
-		var str_gain := curse_count() * int(info["strength_per_curse"])
+		var str_gain: int = curse_count() * int(info["strength_per_curse"])
 		if str_gain > 0:
 			_game.battle_strength += str_gain
 			_game.float_text(pos, "Сила +%d (проклятия)" % str_gain, Color("e6b8ff"))
 	if bool(info.get("consume_curses", false)):
 		var eaten := 0
 		for i in range(_game.hand.size() - 1, -1, -1):
-			var cn := str(_game.hand[i])
+			var cn: String = str(_game.hand[i])
 			if _game.CARDS.has(cn.trim_suffix("+")) and bool(_game.CARDS[cn.trim_suffix("+")].get("curse", false)):
 				_game.hand.remove_at(i)
 				_game.exhaust_pile.append(cn)
@@ -308,7 +308,7 @@ func apply_card_extras(info: Dictionary, targets: Array, played_card: String) ->
 	if int(info.get("discard_random", 0)) > 0:
 		var count := mini(int(info["discard_random"]), _game.hand.size())
 		for _d in count:
-			var di := randi() % _game.hand.size()
+			var di: int = randi() % int(_game.hand.size())
 			var dropped := str(_game.hand[di])
 			_game.hand.remove_at(di)
 			_game.discard.append(dropped)
@@ -317,7 +317,7 @@ func apply_card_extras(info: Dictionary, targets: Array, played_card: String) ->
 		var pulled := 0
 		for _p in int(info["draw_from_discard"]):
 			if _game.discard.is_empty(): break
-			var di2 := randi() % _game.discard.size()
+			var di2: int = randi() % int(_game.discard.size())
 			_game.hand.append(_game.discard[di2])
 			_game.discard.remove_at(di2)
 			pulled += 1
@@ -349,7 +349,7 @@ func _pick_returnable() -> int:
 	var best := -1
 	var best_cost := -1
 	for i in _game.exhaust_pile.size():
-		var cn := str(_game.exhaust_pile[i])
+		var cn: String = str(_game.exhaust_pile[i])
 		var cinfo: Dictionary = _game.card_info(cn)
 		if bool(cinfo.get("curse", false)): continue
 		if bool(cinfo.get("no_return", false)): continue
@@ -366,7 +366,7 @@ func _burn_from_hand(amount: int, random_pick: bool) -> void:
 		if _game.hand.is_empty(): break
 		var pick := -1
 		for i in _game.hand.size():
-			var cn := str(_game.hand[i]).trim_suffix("+")
+			var cn: String = str(_game.hand[i]).trim_suffix("+")
 			if _game.CARDS.has(cn) and bool(_game.CARDS[cn].get("curse", false)):
 				pick = i
 				break
@@ -407,8 +407,8 @@ func on_card_burned(card_name: String) -> void:
 func _on_cards_burned(n: int) -> void:
 	_meta_add("v80_burned_this_battle", n)
 	# Пассивы-«силы» Пепла (действуют до конца боя): блок и урон за каждое сожжение.
-	var per_block := int(_game.get_meta("v80_ash_block", 0)) if _game.has_meta("v80_ash_block") else 0
-	var per_dmg := int(_game.get_meta("v80_ash_dmg", 0)) if _game.has_meta("v80_ash_dmg") else 0
+	var per_block: int = int(_game.get_meta("v80_ash_block", 0)) if _game.has_meta("v80_ash_block") else 0
+	var per_dmg: int = int(_game.get_meta("v80_ash_dmg", 0)) if _game.has_meta("v80_ash_dmg") else 0
 	if per_block > 0:
 		_game.player_block += per_block * n
 	if per_dmg > 0:
@@ -446,8 +446,8 @@ func on_card_discarded(card_name: String) -> void:
 				e["poison"] = int(e.get("poison", 0)) + int(cinfo["on_discard_poison"])
 				_game.enemies[i] = e
 	# Силы «Отголосков», действующие до конца боя.
-	var per_block := int(_game.get_meta("v80_discard_block", 0)) if _game.has_meta("v80_discard_block") else 0
-	var per_dmg := int(_game.get_meta("v80_discard_dmg", 0)) if _game.has_meta("v80_discard_dmg") else 0
+	var per_block: int = int(_game.get_meta("v80_discard_block", 0)) if _game.has_meta("v80_discard_block") else 0
+	var per_dmg: int = int(_game.get_meta("v80_discard_dmg", 0)) if _game.has_meta("v80_discard_dmg") else 0
 	if per_block > 0:
 		_game.player_block += per_block
 	if per_dmg > 0:
@@ -484,7 +484,7 @@ func burn_tick_damage(e: Dictionary) -> int:
 	if burn <= 0:
 		return 0
 	var oil := int(e.get("oil", 0))
-	var aura := int(_game.get_meta("v80_oil_aura", 0)) if _game.has_meta("v80_oil_aura") else 0
+	var aura: int = int(_game.get_meta("v80_oil_aura", 0)) if _game.has_meta("v80_oil_aura") else 0
 	return burn + oil * 2 + aura
 
 func after_burn_tick(e: Dictionary) -> Dictionary:
@@ -497,7 +497,7 @@ func poison_tick_damage(e: Dictionary) -> int:
 	var poison := int(e.get("poison", 0))
 	if poison <= 0:
 		return 0
-	var aura := int(_game.get_meta("v80_venom_aura", 0)) if _game.has_meta("v80_venom_aura") else 0
+	var aura: int = int(_game.get_meta("v80_venom_aura", 0)) if _game.has_meta("v80_venom_aura") else 0
 	return poison + aura
 
 ## Блок между ходами: «Бастион» сохраняет его, демон — нет.

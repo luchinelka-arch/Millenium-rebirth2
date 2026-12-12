@@ -114,7 +114,7 @@ func _roll_card_picks(table: Array, count: int) -> Array:
 		var arch_synergy = _game._architecture_modules.get("synergy")
 		if arch_synergy != null and i < 2:
 			var focus: String = arch_synergy.dominant_archetype()
-			var focus_chance := 0.6 if i == 0 else 0.3
+			var focus_chance: float = 0.6 if i == 0 else 0.3
 			if focus != "" and randf() < focus_chance:
 				var focus_pool: Array = pool.filter(func(card_key): return arch_synergy.card_archetype(_game.CARDS[card_key]) == focus)
 				if not focus_pool.is_empty():

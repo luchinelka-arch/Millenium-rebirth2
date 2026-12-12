@@ -327,6 +327,10 @@ func _process(delta: float) -> void:
 		var talent_dot = _game.talent_btn.get_node_or_null("NavNotificationDot") as ColorRect
 		if talent_dot != null and talent_dot.visible:
 			talent_dot.modulate.a = 0.62 + 0.38 * sin(_game.t * 4.0)
+	# V81: карта в руке следует за курсором, к врагу тянется прицел.
+	var card_drag = _game._architecture_modules.get("card_drag")
+	if card_drag != null:
+		card_drag.update_drag(delta)
 	var dragged_card_unaffordable = false
 	if _game._drag_card_active and _game._drag_card_index >= 0 and _game._drag_card_index < _game.hand.size():
 		var dragged_info = _game.card_info(str(_game.hand[_game._drag_card_index]))
