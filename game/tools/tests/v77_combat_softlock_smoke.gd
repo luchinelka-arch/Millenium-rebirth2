@@ -167,6 +167,7 @@ func _scenario_companion_shot() -> void:
 	await game.start_turn()
 	for _frame in range(10):
 		await process_frame
+	print("V77_INFO после Лиры: hp0=", game.enemies[0].get("hp"), " abil0=", game.enemies[0].get("abil", ""), " name0=", game.enemies[0].get("name", ""), " block0=", game.enemies[0].get("block", 0), " hp1=", game.enemies[1].get("hp"), " companions=", game.companions)
 	_check(int(game.enemies[0].get("hp", 1)) <= 0, "стрела Лиры добила раненого врага")
 	_check(int(game.enemies[1].get("hp", 0)) > 0, "здоровый враг жив — бой продолжается")
 	_check(not bool(game.busy), "после хода спутника игра не «зависла» (busy снят)")

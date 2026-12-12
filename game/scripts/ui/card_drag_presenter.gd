@@ -148,8 +148,11 @@ func _card_unaffordable() -> bool:
 		cost = 0
 	return cost > int(_game.energy)
 
-## Индекс живого врага под курсором — ровно та же зона, что в _handle_card_drop.
-func _enemy_under(mouse: Vector2) -> int:
+## Индекс живого врага под точкой — ровно та же зона, что в _handle_card_drop.
+## Зоны соседних врагов перекрываются, поэтому берём того, чей центр ближе к точке.
+func enemy_at(point: Vector2) -> int:
+	var best_index: int = -1
+	var best_dist: float = INF
 	for enemy_index in _game.enemies.size():
 		var foe: Dictionary = _game.enemies[enemy_index]
 		if int(foe.get("hp", 0)) <= 0 or not foe.has("visual") or not is_instance_valid(foe["visual"]):
@@ -159,9 +162,15 @@ func _enemy_under(mouse: Vector2) -> int:
 		var drop_btn = foe.get("target_button")
 		if drop_btn is Control and is_instance_valid(drop_btn):
 			rect = (drop_btn as Control).get_global_rect().grow(12.0)
-		if rect.has_point(mouse):
-			return enemy_index
-	return -1
+		if rect.has_point(point):
+			var dist: float = rect.get_center().distance_to(point)
+			if dist < best_dist:
+				best_dist = dist
+				best_index = enemy_index
+	return best_index
+
+func _enemy_under(mouse: Vector2) -> int:
+	return enemy_at(mouse)
 
 func _set_enemy_highlight(enemy_index: int, on: bool) -> void:
 	if enemy_index < 0 or enemy_index >= _game.enemies.size():
