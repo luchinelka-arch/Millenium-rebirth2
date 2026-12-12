@@ -103,7 +103,7 @@ func build_ui() -> void:
 	_game.player_stats_panel = Panel.new()
 	_game.player_stats_panel.name = "RuniBattleStatsPanelV512"
 	_game.player_stats_panel.position = Vector2(26.0, 214.0) # V68: ниже списка реликвий
-	_game.player_stats_panel.size = Vector2(450.0, 150.0)
+	_game.player_stats_panel.size = Vector2(352.0, 150.0)
 	_game.player_stats_panel.clip_contents = false
 	var player_hud_style = StyleBoxFlat.new()
 	player_hud_style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
@@ -157,7 +157,7 @@ func build_ui() -> void:
 	hero_hp_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_hp_icon.tooltip_text = "Здоровье Руни"
 	_game.hp_label.position = Vector2(110.0, 63.0)
-	_game.hp_label.size = Vector2(300.0, 22.0)
+	_game.hp_label.size = Vector2(210.0, 22.0)
 	_game.hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_game.hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_game.hp_label.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -173,7 +173,7 @@ func build_ui() -> void:
 	var hp_track = ColorRect.new()
 	hp_track.name = "RuniHealthTrackV524"
 	hp_track.position = Vector2(110.0, 62.0)
-	hp_track.size = Vector2(300.0, 24.0)
+	hp_track.size = Vector2(210.0, 24.0)
 	hp_track.color = Color("171321", 0.98)
 	hp_track.clip_contents = true
 	hp_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -181,7 +181,7 @@ func build_ui() -> void:
 	_game.player_hp_trail = ColorRect.new()
 	_game.player_hp_trail.name = "RuniHealthDamageTrailV521"
 	_game.player_hp_trail.position = Vector2.ZERO
-	_game.player_hp_trail.size = Vector2(300.0, 20.0)
+	_game.player_hp_trail.size = Vector2(210.0, 20.0)
 	_game.player_hp_trail.color = Color("8f2838", 0.96)
 	_game.player_hp_trail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hp_track.add_child(_game.player_hp_trail)
@@ -198,7 +198,7 @@ func build_ui() -> void:
 	_game.player_bar.name = "RuniHealthFillV521"
 	_game.player_bar.texture = hero_hp_gradient_texture
 	_game.player_bar.position = Vector2.ZERO
-	_game.player_bar.size = Vector2(300.0, 20.0)
+	_game.player_bar.size = Vector2(210.0, 20.0)
 	_game.player_bar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_game.player_bar.stretch_mode = TextureRect.STRETCH_SCALE
 	_game.player_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -207,7 +207,7 @@ func build_ui() -> void:
 	_game.player_hp_flash = ColorRect.new()
 	_game.player_hp_flash.name = "RuniHealthInstantFlashV521"
 	_game.player_hp_flash.position = Vector2.ZERO
-	_game.player_hp_flash.size = Vector2(300.0, 20.0)
+	_game.player_hp_flash.size = Vector2(210.0, 20.0)
 	_game.player_hp_flash.color = Color(1.0, 0.93, 0.88, 0.0)
 	_game.player_hp_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hp_track.add_child(_game.player_hp_flash)
@@ -215,7 +215,7 @@ func build_ui() -> void:
 	for hp_tick in range(8, _game.player_max_hp, 8):
 		var tick_mark = ColorRect.new()
 		tick_mark.name = "RuniHealthEightPointTick_%d" % hp_tick
-		tick_mark.position = Vector2(300.0 * float(hp_tick) / maxf(1.0, float(_game.player_max_hp)) - 1.0, 0.0)
+		tick_mark.position = Vector2(210.0 * float(hp_tick) / maxf(1.0, float(_game.player_max_hp)) - 1.0, 0.0)
 		tick_mark.size = Vector2(1.0, 20.0)
 		tick_mark.color = Color("241724", 0.72)
 		tick_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -246,7 +246,7 @@ func build_ui() -> void:
 	_game.armor_label.tooltip_text = "Блок и постоянная броня"
 	var shield_icon = TextureRect.new()
 	shield_icon.name = "RuniBlockShieldIconV55"
-	shield_icon.texture = _game.make_game_icon_art("Щит", "relic", Color("83caff"), "shield")
+	shield_icon.texture = _game.HUD_SHIELD_ART
 	shield_icon.position = Vector2(110.0, 87.0)
 	shield_icon.size = Vector2(18.0, 18.0)
 	shield_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -257,7 +257,7 @@ func build_ui() -> void:
 	_game.player_stats_panel.add_child(shield_icon)
 	_game.player_stats_panel.add_child(_game.armor_label)
 	_game.player_status_strip.position = Vector2(110.0, 112.0)
-	_game.player_status_strip.size = Vector2(300.0, 30.0)
+	_game.player_status_strip.size = Vector2(210.0, 30.0)
 	_game.player_status_strip.add_theme_constant_override("separation", 6)
 	_game.player_status_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_game.player_stats_panel.add_child(_game.player_status_strip)
@@ -278,17 +278,16 @@ func build_ui() -> void:
 	mini_portrait_frame.add_theme_stylebox_override("panel", mini_frame_style)
 	mini_portrait_frame.clip_contents = true
 	mini_portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var mini_portrait_texture: Texture2D = _game._get_runi_hero_texture()
+	# V72: в медальоне — настоящая иконка расы, а не обрезанный угол спрайта героя.
+	var mini_portrait_texture: Texture2D = null
+	if _game.player_race != "":
+		mini_portrait_texture = _game.RaceIconLibrary.get_race_icon(_game.player_race)
+	if mini_portrait_texture == null:
+		mini_portrait_texture = _game.make_game_icon_art("Руни", "race", _runi_class_tint(_game.player_race), "runi")
 	var mini_portrait_scale := 0.5
 	if mini_portrait_texture != null:
-		var mini_portrait_crop := AtlasTexture.new()
-		mini_portrait_crop.atlas = mini_portrait_texture
-		var hero_tex_size := mini_portrait_texture.get_size()
-		mini_portrait_crop.region = Rect2(0.0, 0.0, hero_tex_size.x, minf(hero_tex_size.y, 330.0))
-		mini_portrait_texture = mini_portrait_crop
-		mini_portrait_scale = 0.10
-	else:
-		mini_portrait_texture = _game.make_game_icon_art("Руни", "race", _runi_class_tint(_game.player_race), "runi")
+		var portrait_size := mini_portrait_texture.get_size()
+		mini_portrait_scale = minf(34.0 / maxf(1.0, portrait_size.x), 34.0 / maxf(1.0, portrait_size.y))
 	var mini_portrait := Sprite2D.new()
 	mini_portrait.name = "RuniMiniPortrait"
 	mini_portrait.texture = mini_portrait_texture

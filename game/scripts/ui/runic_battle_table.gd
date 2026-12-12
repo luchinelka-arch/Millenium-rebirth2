@@ -1,17 +1,22 @@
 extends "res://node_2d.gd"
-## V70 «Рунный стол»: боевой экран в духе Slay the Spire.
+## V73 «Рунный стол»: боевой экран в духе Slay the Spire.
 ## Герой слева, враги справа, карты по центру снизу, энергия кристаллами,
 ## «Завершить ход» — надпись титульным шрифтом, справа рейка врагов для выбора цели.
-## Весь бой, цели, магазин и горячие клавиши остаются на фасаде node_2d.
+## Значки намерений берутся из атласа, собранного из готового арта игры.
 const LETTERS = preload("res://assets/fonts/CormorantSC-Bold.ttf")
 const BRASS = Color("bd995d")
 const VELLUM = Color("ffe5ab")
 const RAIL_MAX_ROWS = 5
+## Атлас намерений: шесть плиток 128×128 в один ряд.
+const INTENT_ATLAS = "res://assets/ui/v70/intent_atlas.png"
+const INTENT_TILE = 128
+const INTENT_ORDER = ["attack", "block", "buff", "debuff", "heal", "special"]
 
 var merchant_receipt_armed := false
 var rail: Panel
 var enemy_rail: Panel
 var enemy_rail_rows: Array = []
+var intent_icons := {}
 var _rail_signature := ""
 
 # ---------------------------------------------------------------- стили
@@ -28,6 +33,30 @@ func _ink(colour: Color, bright := false) -> StyleBoxFlat:
 
 func _clear_box() -> StyleBoxEmpty:
 	return StyleBoxEmpty.new()
+
+func _tex(file_name: String) -> Texture2D:
+	var path := "res://assets/ui/v70/" + file_name
+	if ResourceLoader.exists(path):
+		var res = load(path)
+		if res is Texture2D:
+			return res
+	if FileAccess.file_exists(path):
+		var img := Image.new()
+		if img.load(path) == OK:
+			return ImageTexture.create_from_image(img)
+	return null
+
+## Нарезка атласа: каждая плитка — отдельная текстура с областью atlas.
+func _load_icons() -> void:
+	intent_icons.clear()
+	var atlas := _tex("intent_atlas.png")
+	if atlas == null:
+		return
+	for i in range(INTENT_ORDER.size()):
+		var piece := AtlasTexture.new()
+		piece.atlas = atlas
+		piece.region = Rect2(i * INTENT_TILE, 0, INTENT_TILE, INTENT_TILE)
+		intent_icons[INTENT_ORDER[i]] = piece
 
 func _filigree(host: Control, margin: int) -> void:
 	if host == null or not is_instance_valid(host) or host.has_node("RunicFiligree"):
@@ -94,6 +123,7 @@ func _caption(button: Button, caption: String, font_size: int, underline := true
 
 func build_ui() -> void:
 	super.build_ui()
+	_load_icons()
 	# Главное действие боя — свободная надпись, а не плашка.
 	_caption(end_btn, "Завершить ход", 40)
 	_filigree(player_stats_panel, 14)
@@ -112,8 +142,36 @@ func build_ui() -> void:
 		rail.add_theme_stylebox_override("panel", _ink(BRASS))
 		first.add_child(rail)
 		_filigree(rail, 12)
+		_polish_nav_icons()
 	_build_enemy_rail()
 	_layout_table()
+
+## Иконки верхней панели остаются штатные, подписи клавиш — тоже.
+## Белые точки вокруг иконок — это не подписи клавиш, а грубая выборка пикселя:
+## картинка около 200 точек рисуется в 44, и «ближайший пиксель» выхватывает
+## случайные блики — отсюда рваные края и мусор вокруг иконки.
+## Лечится сглаживанием с мип-уровнями: они дают чистый контур при уменьшении.
+func _nav_texture(path: String) -> Texture2D:
+	if path == "":
+		return null
+	var img := Image.new()
+	if img.load(path) != OK:
+		return null
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+func _polish_nav_icons() -> void:
+	for i in range(battle_nav_buttons.size()):
+		var button := battle_nav_buttons[i] as Button
+		if button == null or not is_instance_valid(button):
+			continue
+		var icon := button.get_node_or_null("NavigationIcon") as TextureRect
+		if icon == null or icon.texture == null:
+			continue
+		var sharp := _nav_texture(icon.texture.resource_path)
+		if sharp != null:
+			icon.texture = sharp
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 func _layout_table() -> void:
 	if not is_instance_valid(end_btn) or not is_instance_valid(hand_box):
@@ -181,6 +239,53 @@ func _sync_crystals() -> void:
 		if gem:
 			gem.position = Vector2(plate.x - 7 if i % 2 else 7.0, plate.y - 7 if i >= 2 else 7.0)
 
+# ---------------------------------------------------------------- намерения
+
+func _intent_kind(foe: Dictionary) -> String:
+	var badge = foe.get("intent_badge")
+	if not is_instance_valid(badge):
+		return "special"
+	var icon := badge.get_node_or_null("Icon") as TextureRect
+	if icon == null or icon.texture == null:
+		return "special"
+	var tex: Texture2D = icon.texture
+	if tex == intent_tex_block or tex == intent_icons.get("block", null):
+		return "block"
+	if tex == intent_tex_heal or tex == intent_icons.get("heal", null):
+		return "heal"
+	if tex == intent_tex_ice or tex == intent_icons.get("debuff", null):
+		return "debuff"
+	if tex == intent_tex_attack or tex == HUD_SWORD_ART or tex == intent_icons.get("attack", null):
+		return "attack"
+	if tex == intent_icons.get("buff", null):
+		return "buff"
+	return "special"
+
+func _intent_number(foe: Dictionary) -> String:
+	var badge = foe.get("intent_badge")
+	if not is_instance_valid(badge):
+		return ""
+	var num := badge.get_node_or_null("Num") as Label
+	return num.text if num != null else ""
+
+func _apply_intent_icons() -> void:
+	for foe in enemies:
+		var badge = foe.get("intent_badge")
+		if not is_instance_valid(badge):
+			continue
+		var icon := badge.get_node_or_null("Icon") as TextureRect
+		if icon == null:
+			continue
+		var kind := _intent_kind(foe)
+		var tex: Texture2D = intent_icons.get(kind, null)
+		if tex == null:
+			continue
+		icon.texture = tex
+		icon.modulate = Color.WHITE
+		# Плитка 128 — показываем ровно в 4 раза мельче, чтобы пиксели не «плыли».
+		icon.size = Vector2(INTENT_TILE / 4.0, INTENT_TILE / 4.0)
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
 # ---------------------------------------------------------------- рейка врагов
 
 func _build_enemy_rail() -> void:
@@ -216,27 +321,6 @@ func _alive_enemies() -> Array:
 			alive.append({"index": i, "foe": foe})
 	return alive
 
-func _intent_mark(foe: Dictionary) -> String:
-	var badge = foe.get("intent_badge")
-	if not is_instance_valid(badge):
-		return ""
-	var icon := badge.get_node_or_null("Icon") as TextureRect
-	var num := badge.get_node_or_null("Num") as Label
-	if icon == null or num == null:
-		return ""
-	var mark := "✦"
-	var tex: Texture2D = icon.texture
-	if tex != null:
-		if tex == intent_tex_attack or tex == HUD_SWORD_ART:
-			mark = "⚔"
-		elif tex == intent_tex_block:
-			mark = "⛨"
-		elif tex == intent_tex_heal:
-			mark = "✚"
-		elif tex == intent_tex_ice:
-			mark = "❄"
-	return mark if num.text == "" else "%s %s" % [mark, num.text]
-
 func _refresh_enemy_rail() -> void:
 	if not is_instance_valid(enemy_rail):
 		return
@@ -248,7 +332,7 @@ func _refresh_enemy_rail() -> void:
 	for entry in alive:
 		var foe: Dictionary = entry["foe"]
 		signature += "%d|%s|%d|%d|%s;" % [int(entry["index"]), str(foe.get("name", "")),
-			int(foe.get("hp", 0)), int(foe.get("max_hp", 1)), _intent_mark(foe)]
+			int(foe.get("hp", 0)), int(foe.get("max_hp", 1)), _intent_kind(foe)]
 	if signature != _rail_signature:
 		_rail_signature = signature
 		_rebuild_enemy_rail(alive)
@@ -284,20 +368,33 @@ func _rebuild_enemy_rail(alive: Array) -> void:
 		name_label.add_theme_constant_override("outline_size", 3)
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(name_label)
-		var intent_label := Label.new()
-		intent_label.position = Vector2(4, 25)
-		intent_label.size = Vector2(96, 18)
-		intent_label.text = _intent_mark(foe)
-		intent_label.add_theme_font_override("font", LETTERS)
-		intent_label.add_theme_font_size_override("font_size", 15)
-		intent_label.add_theme_color_override("font_color", Color("f0a35e"))
-		intent_label.add_theme_color_override("font_outline_color", Color("241521"))
-		intent_label.add_theme_constant_override("outline_size", 3)
-		intent_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(intent_label)
+		var mark_tex: Texture2D = intent_icons.get(_intent_kind(foe), null)
+		if mark_tex != null:
+			var mark := TextureRect.new()
+			mark.position = Vector2(4, 24)
+			mark.size = Vector2(INTENT_TILE / 8.0, INTENT_TILE / 8.0)
+			mark.texture = mark_tex
+			mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(mark)
+		var number_text := _intent_number(foe)
+		if number_text != "":
+			var num_label := Label.new()
+			num_label.position = Vector2(24, 23)
+			num_label.size = Vector2(80, 20)
+			num_label.text = number_text
+			num_label.add_theme_font_override("font", LETTERS)
+			num_label.add_theme_font_size_override("font_size", 16)
+			num_label.add_theme_color_override("font_color", Color("f0a35e"))
+			num_label.add_theme_color_override("font_outline_color", Color("241521"))
+			num_label.add_theme_constant_override("outline_size", 3)
+			num_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(num_label)
 		var hp_label := Label.new()
-		hp_label.position = Vector2(150, 25)
-		hp_label.size = Vector2(122, 18)
+		hp_label.position = Vector2(150, 23)
+		hp_label.size = Vector2(122, 20)
 		hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		hp_label.text = "%d / %d" % [maxi(0, int(foe.get("hp", 0))), int(foe.get("max_hp", 1))]
 		hp_label.add_theme_font_size_override("font_size", 13)
@@ -307,14 +404,14 @@ func _rebuild_enemy_rail(alive: Array) -> void:
 		hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(hp_label)
 		var hp_back := ColorRect.new()
-		hp_back.position = Vector2(4, 39)
+		hp_back.position = Vector2(4, 42)
 		hp_back.size = Vector2(268, 4)
 		hp_back.color = Color("100b1a", 0.95)
 		hp_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(hp_back)
 		var hp_fill := ColorRect.new()
 		var frac := clampf(float(foe.get("hp", 0)) / maxf(1.0, float(foe.get("max_hp", 1))), 0.0, 1.0)
-		hp_fill.position = Vector2(4, 39)
+		hp_fill.position = Vector2(4, 42)
 		hp_fill.size = Vector2(268.0 * frac, 4)
 		hp_fill.color = Color("e0555f")
 		hp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -350,26 +447,49 @@ func _build_enemy_visuals() -> void:
 		var icon := badge.get_node_or_null("Icon") as TextureRect
 		var num := badge.get_node_or_null("Num") as Label
 		if icon:
-			icon.position = Vector2(5, 5)
-			icon.size = Vector2(30, 30)
+			icon.position = Vector2(4, 4)
+			icon.size = Vector2(INTENT_TILE / 4.0, INTENT_TILE / 4.0)
+			icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		if num:
-			num.position = Vector2(38, 5)
-			num.size = Vector2(46, 30)
+			num.position = Vector2(40, 4)
+			num.size = Vector2(44, 32)
 			num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			num.add_theme_font_size_override("font_size", 19)
 	_rail_signature = ""
 
+## Всплывающая панель врага больше не нужна: имя, HP и намерение видны всегда.
+func _set_enemy_hud_hover(enemy_index: int, hovered: bool) -> void:
+	if enemy_index < 0 or enemy_index >= enemies.size():
+		return
+	var e: Dictionary = enemies[enemy_index]
+	var alive := int(e.get("hp", 0)) > 0
+	for key in ["hud_frame", "label"]:
+		var node = e.get(key)
+		if node != null and is_instance_valid(node):
+			node.visible = false
+	# Эффекты (яд, броня и прочее) остаются на виду, а не только при наведении.
+	var strip = e.get("status_strip")
+	if strip != null and is_instance_valid(strip):
+		strip.visible = alive
+	var intent_node = e.get("intent")
+	if intent_node != null and is_instance_valid(intent_node):
+		intent_node.visible = false
+
 func update_ui() -> void:
 	super.update_ui()
+	_apply_intent_icons()
 	_sync_crystals()
 	_refresh_enemy_rail()
-	for foe in enemies:
-		var badge = foe.get("intent_badge")
-		if not is_instance_valid(badge):
-			continue
-		var icon := badge.get_node_or_null("Icon") as TextureRect
-		if icon and icon.texture == intent_tex_attack and icon.modulate == Color.WHITE:
-			icon.texture = HUD_SWORD_ART
+	# Блок показываем только когда он есть: пустой значок сбивал с толку.
+	var block_total := maxi(0, player_block + stone_armor + armor_per_turn())
+	var shield_icon := player_stats_panel.get_node_or_null("RuniBlockShieldIconV55") as TextureRect
+	var armor_label_node := player_stats_panel.get_node_or_null("RuniBlockValueV55") as Label
+	if shield_icon != null:
+		shield_icon.visible = block_total > 0
+	if armor_label_node != null:
+		armor_label_node.visible = block_total > 0
 
 # ---------------------------------------------------------------- магазин
 
