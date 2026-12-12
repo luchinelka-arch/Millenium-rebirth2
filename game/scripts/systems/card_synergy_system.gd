@@ -19,6 +19,9 @@ const ARCHETYPES := {
 	"curse": {"title": "Скверна (демон)", "color": Color("b44ad8"), "hint": "Каждое проклятие в колоде усиливает карты Скверны. Демон получает силу и вампиризм за проклятия."},
 	"burn": {"title": "Пепел (сожжение)", "color": Color("ffb347"), "hint": "Сожжённая карта уходит в Пепел до конца боя. Карты Пепла сильнее с каждой сожжённой картой."},
 	"discard": {"title": "Отголоски (сброс)", "color": Color("9fc8e8"), "hint": "Сбрасывай карты эффектами. Отголоски срабатывают, когда их сбрасывают, а карты Сброса бьют за каждую сброшенную карту."},
+	"blood": {"title": "Кровь", "color": Color("d8405e"), "hint": "Кровотечение бьёт врага каждый ход. Карты крови платят здоровьем за мощь и лечат за каждого кровоточащего врага."},
+	"ice": {"title": "Лёд", "color": Color("8fd0ff"), "hint": "Заморозка лишает врага хода. Карты льда сильнее против замороженных и дают блок за холод."},
+	"strength": {"title": "Сила и комбо", "color": Color("ff9a5a"), "hint": "Сила усиливает каждую атаку. Многоударные карты получают бонус силы за каждый удар."},
 }
 
 ## Расы, которые игра считает «демоническими»: на них работает пассив «Сердце Бездны».
@@ -88,7 +91,32 @@ func scaled_info(info: Dictionary) -> Dictionary:
 		out["dmg"] = int(out.get("dmg", 0)) + int(floor(float(block_now) * float(out["dmg_from_block"])))
 	if int(out.get("cost_minus_per_discard", 0)) > 0 and discarded > 0:
 		out["cost"] = maxi(0, int(out.get("cost", 0)) - discarded * int(out["cost_minus_per_discard"]))
+	# V81: Кровь — урон за каждые 5 недостающих HP героя.
+	if int(out.get("dmg_per_missing_hp", 0)) > 0:
+		var missing := maxi(0, int(_game.player_max_hp) - int(_game.player_hp))
+		out["dmg"] = int(out.get("dmg", 0)) + int(out["dmg_per_missing_hp"]) * int(missing / 5)
+	# V81: Сила и комбо — урон за каждую единицу силы боя.
+	if int(out.get("dmg_per_strength", 0)) > 0:
+		out["dmg"] = int(out.get("dmg", 0)) + int(out["dmg_per_strength"]) * maxi(0, int(_game.battle_strength))
+	# V81: Лёд — блок за каждого замороженного врага.
+	if int(out.get("block_per_frozen", 0)) > 0:
+		out["block"] = int(out.get("block", 0)) + int(out["block_per_frozen"]) * frozen_count()
 	return out
+
+## V81: сколько живых врагов заморожено прямо сейчас.
+func frozen_count() -> int:
+	var n := 0
+	if not ("enemies" in _game): return 0
+	for foe in _game.enemies:
+		if foe is Dictionary and int(foe.get("hp", 0)) > 0 and int(foe.get("frozen", 0)) > 0: n += 1
+	return n
+
+func bleeding_count() -> int:
+	var n := 0
+	if not ("enemies" in _game): return 0
+	for foe in _game.enemies:
+		if foe is Dictionary and int(foe.get("hp", 0)) > 0 and int(foe.get("bleed", 0)) > 0: n += 1
+	return n
 
 ## Итоговый урон одного удара карты против текущей (или первой живой) цели — для лица карты.
 ## Повторяет формулу розыгрыша: сила боя + сила героя + снаряжение + реликвии + архетипы,
@@ -110,18 +138,23 @@ func preview_damage(info: Dictionary) -> int:
 		var t: Dictionary = target
 		if int(info.get("scaling", 0)) > 0 and int(t.get("hp", 0)) < int(t.get("max_hp", 1)) / 2:
 			dmg += int(info["scaling"])
+		if int(info.get("dmg_vs_frozen", 0)) > 0 and int(t.get("frozen", 0)) > 0:
+			dmg += int(info["dmg_vs_frozen"])
 		if int(t.get("vuln", 0)) > 0:
 			dmg = int(ceil(float(dmg) * 1.5))
 	return maxi(0, dmg)
 
 ## Итоговый блок карты (с учётом проклятий, сожжённых карт и пассивки «Клятва стража»).
 func preview_block(info: Dictionary) -> int:
-	if not info.has("block") and int(info.get("block_per_curse", 0)) <= 0 and int(info.get("block_per_burned", 0)) <= 0:
+	if not info.has("block") and int(info.get("block_per_curse", 0)) <= 0 and int(info.get("block_per_burned", 0)) <= 0 and int(info.get("block_per_frozen", 0)) <= 0:
 		return -1
 	var s := scaled_info(info)
 	var blk := int(s.get("block", 0))
 	if blk > 0 and _game.has_meta("v80_guard_echo") and _game._card_synergy_class(info) == "Страж":
 		blk += int(_game.get_meta("v80_guard_echo", 0))
+	if blk > 0 and _game._card_synergy_class(info) == "Страж":
+		var relic_fx = _game._architecture_modules.get("relic_fx")
+		if relic_fx != null: blk += int(relic_fx.guard_card_bonus())
 	return maxi(0, blk)
 
 ## Копия info для лица карты в руке: числа в тексте уже актуальные, изменённые выделены.
@@ -184,6 +217,35 @@ func _preview_target() -> Variant:
 ## targets — индексы врагов, по которым прошла карта (может быть пусто).
 func apply_card_extras(info: Dictionary, targets: Array, played_card: String) -> void:
 	var pos: Vector2 = _game.player_visual.position + Vector2(-60, -205)
+	# --- V81: Кровь
+	if int(info.get("bleed_mult", 0)) > 1:
+		for idx in _targets_or_all(info, targets):
+			var be: Dictionary = _game.enemies[idx]
+			be["bleed"] = int(be.get("bleed", 0)) * int(info["bleed_mult"])
+			_game.enemies[idx] = be
+		_game.float_text(pos, "Кровотечение ×%d" % int(info["bleed_mult"]), Color("ff6a7e"))
+	if int(info.get("heal_per_bleeding", 0)) > 0:
+		var bleed_heal := mini(int(info["heal_per_bleeding"]) * bleeding_count(), int(_game.player_max_hp) - int(_game.player_hp))
+		if bleed_heal > 0:
+			_game.player_hp += bleed_heal
+			_game.float_text(pos + Vector2(0, 24), "+%d HP" % bleed_heal, Color("8fe38f"))
+	if int(info.get("bleed_burst", 0)) > 0:
+		for idx in _targets_or_all(info, targets):
+			var bb: Dictionary = _game.enemies[idx]
+			var stacks := int(bb.get("bleed", 0))
+			if stacks > 0 and int(bb.get("hp", 0)) > 0:
+				_game.deal_damage_to(idx, stacks * int(info["bleed_burst"]), true)
+	# --- V81: Лёд
+	if int(info.get("shatter", 0)) > 0:
+		for idx in _targets_or_all(info, targets):
+			var fe: Dictionary = _game.enemies[idx]
+			if int(fe.get("frozen", 0)) > 0 and int(fe.get("hp", 0)) > 0:
+				_game.deal_damage_to(idx, int(info["shatter"]), true)
+				_game.float_text(pos, "Раскол льда!", Color("bfe8ff"))
+	if bool(info.get("freeze_all", false)):
+		for idx in _game.enemies.size():
+			if int(_game.enemies[idx].get("hp", 0)) > 0:
+				_game._apply_freeze_to_enemy(idx)
 	# --- Масло и поджог
 	if int(info.get("oil", 0)) > 0:
 		for idx in _targets_or_all(info, targets):
@@ -249,6 +311,9 @@ func apply_card_extras(info: Dictionary, targets: Array, played_card: String) ->
 		var echo: int = int(_game.get_meta("v80_guard_echo", 0)) if _game.has_meta("v80_guard_echo") else 0
 		if echo > 0:
 			_game.player_block += echo
+		var guard_fx = _game._architecture_modules.get("relic_fx")
+		if guard_fx != null and info.has("block") and int(guard_fx.guard_card_bonus()) > 0:
+			_game.player_block += int(guard_fx.guard_card_bonus())
 	if int(info.get("guard_echo", 0)) > 0:
 		_game.set_meta("v80_guard_echo", int(_game.get_meta("v80_guard_echo", 0)) + int(info["guard_echo"]))
 	# --- Скверна
@@ -393,6 +458,8 @@ func _burn_from_hand(amount: int, random_pick: bool) -> void:
 ## Любая карта, ушедшая в Пепел (сыгранная «Сжигается» или сожжённая эффектом).
 func on_card_burned(card_name: String) -> void:
 	_on_cards_burned(1)
+	var relic_fx = _game._architecture_modules.get("relic_fx")
+	if relic_fx != null: relic_fx.on_card_burned(card_name)
 	var cinfo: Dictionary = _game.card_info(card_name)
 	# Карты «Пепельный след»: срабатывают, когда сгорают.
 	if int(cinfo.get("on_burn_dmg", 0)) > 0:
@@ -423,6 +490,8 @@ func _on_cards_burned(n: int) -> void:
 func on_card_discarded(card_name: String) -> void:
 	_meta_add("v80_discarded_this_battle", 1)
 	_meta_add("v80_discarded_this_turn", 1)
+	var relic_fx = _game._architecture_modules.get("relic_fx")
+	if relic_fx != null: relic_fx.on_card_discarded(card_name)
 	var cinfo: Dictionary = _game.card_info(card_name)
 	var pos: Vector2 = _game.player_visual.position + Vector2(-60, -230)
 	# «Отголосок»: эффект при сбросе (как «Рефлекс»/«Тактик» в других рогаликах).
@@ -485,6 +554,8 @@ func burn_tick_damage(e: Dictionary) -> int:
 		return 0
 	var oil := int(e.get("oil", 0))
 	var aura: int = int(_game.get_meta("v80_oil_aura", 0)) if _game.has_meta("v80_oil_aura") else 0
+	var relic_fx = _game._architecture_modules.get("relic_fx")
+	if relic_fx != null: aura += int(relic_fx.burn_tick_bonus())
 	return burn + oil * 2 + aura
 
 func after_burn_tick(e: Dictionary) -> Dictionary:
@@ -498,12 +569,21 @@ func poison_tick_damage(e: Dictionary) -> int:
 	if poison <= 0:
 		return 0
 	var aura: int = int(_game.get_meta("v80_venom_aura", 0)) if _game.has_meta("v80_venom_aura") else 0
+	var relic_fx = _game._architecture_modules.get("relic_fx")
+	if relic_fx != null: aura += int(relic_fx.poison_tick_bonus())
 	return poison + aura
 
 ## Блок между ходами: «Бастион» сохраняет его, демон — нет.
 func block_to_keep() -> int:
 	if _game.has_meta("v80_block_retain") and int(_game.get_meta("v80_block_retain", 0)) > 0:
 		return int(_game.player_block)
+	# V81: зелье «Броня гиганта» сохраняет блок на один ход.
+	if _game.has_meta("v81_keep_block_once") and bool(_game.get_meta("v81_keep_block_once", false)):
+		_game.set_meta("v81_keep_block_once", false)
+		return int(_game.player_block)
+	var relic_fx = _game._architecture_modules.get("relic_fx")
+	if relic_fx != null:
+		return int(relic_fx.retained_block(int(_game.player_block)))
 	return 0
 
 ## Пассив демона в начале хода: проклятия становятся силой.
@@ -547,6 +627,12 @@ func card_archetype(info: Dictionary) -> String:
 		return "burn"
 	if info.has("discard") or info.has("on_discard_draw") or info.has("dmg_per_discard") or info.has("discard_random"):
 		return "discard"
+	if info.has("bleed") or info.has("bleed_mult") or info.has("heal_per_bleeding") or info.has("dmg_per_missing_hp"):
+		return "blood"
+	if info.has("stun") or info.has("shatter") or info.has("freeze_all") or info.has("freeze") or info.has("freeze_chance") or info.has("dmg_vs_frozen") or info.has("block_per_frozen"):
+		return "ice"
+	if info.has("strength") or info.has("dmg_per_strength"):
+		return "strength"
 	return ""
 
 ## Самый частый архетип в колоде — награды чаще предлагают его карты.

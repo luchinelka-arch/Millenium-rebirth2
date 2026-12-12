@@ -257,14 +257,12 @@ func _grant_quest_reward(q: Dictionary) -> String:
 				pool.append(k)
 		if not pool.is_empty(): _game.deck.append(pool[randi() % pool.size()])
 	if r.has("relic_random"):
-		var pool2: Array = []
-		for rr in _game.RELICS:
-			if not rr in _game.relics: pool2.append(rr)
+		var pool2: Array = _game._architecture_modules["relic_fx"].reward_relic_pool()
 		if not pool2.is_empty():
 			relic_reward_name = str(pool2[randi() % pool2.size()])
 	if r.has("potion_random"):
 		if _game.potions.size() < _game.MAX_POTIONS:
-			var pk: Array = _game.POTION_DEFS.keys()
+			var pk: Array = _game._architecture_modules["relic_fx"].reward_potion_pool()
 			_game.potions.append(str(pk[randi() % pk.size()]))
 	if r.has("talent_points"):
 		_game._grant_race_talent_points(int(r["talent_points"]), "награда за квест")

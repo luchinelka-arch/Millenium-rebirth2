@@ -61,14 +61,16 @@ func show_title_screen() -> void:
 	# вправо, получает рунический маркер и звук. Нажатие даёт вспышку и отдельный звук выбора.
 	var menu_w = 560.0
 	var menu_x = 76.0
-	var item_h = 76.0
-	var menu_y = 490.0
+	var item_h = 64.0
+	var menu_y = 450.0
 	var entries: Array = []
 	if FileAccess.file_exists(_game.RUN_PATH):
 		entries.append({"text": "ПРОДОЛЖИТЬ ПУТЬ", "color": Color("f0cf8e"), "action": _game._leave_title_and_start.bind(false)})
 	entries.append({"text": "НОВАЯ ИГРА", "color": Color("f0cf8e"), "action": _game._leave_title_and_start.bind(true)})
 	entries.append({"text": "ДРЕВО НАСЛЕДИЯ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["heritage_ui"].show_tree()})
 	entries.append({"text": "ЛЕТОПИСЬ ДОСТИЖЕНИЙ", "color": Color("d9c8f0"), "action": _game.show_achievements})
+	entries.append({"text": "АРХИВ КАРТ", "color": Color("d9c8f0"), "action": func() -> void: _game._architecture_modules["compendium"].show_compendium()})
+	entries.append({"text": "СТАТИСТИКА", "color": Color("d9c8f0"), "action": func() -> void: _game._architecture_modules["player_stats"].show_stats()})
 	entries.append({"text": "НАСТРОЙКИ", "color": Color("d9c8f0"), "action": _game.toggle_settings})
 	entries.append({"text": "ВЫХОД", "color": Color("b3a6c6"), "action": func() -> void: _game.get_tree().quit()})
 	var menu_line = ColorRect.new()

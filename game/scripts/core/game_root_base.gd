@@ -270,6 +270,7 @@ const BIOME_OWNERS = GameCatalog.BIOME_OWNERS
 const EVENT_STORY_LINES = GameCatalog.EVENT_STORY_LINES
 
 const RELIC_LORE = GameCatalog.RELIC_LORE
+const RELIC_RENAMES = GameCatalog.RELIC_RENAMES
 
 const COMPANION_ARCS = GameCatalog.COMPANION_ARCS
 
@@ -2033,6 +2034,30 @@ var shop_items: Array:
 	set(value):
 
 		shop_state.shop_items = value
+
+
+
+var shop_potions: Array:
+
+	get:
+
+		return shop_state.shop_potions
+
+	set(value):
+
+		shop_state.shop_potions = value
+
+
+
+var dark_shop_stock: Dictionary:
+
+	get:
+
+		return shop_state.dark_shop_stock
+
+	set(value):
+
+		shop_state.dark_shop_stock = value
 
 
 

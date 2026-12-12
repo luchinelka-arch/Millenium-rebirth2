@@ -23,9 +23,16 @@ func _roll_shop() -> void:
 		else:
 			eq_pool.append(str(item_key))
 	eq_pool.shuffle()
-	for i in 3:
+	for i in 4:
 		if i < eq_pool.size(): _game.shop_items.append(eq_pool[i])
-	if not cursed_pool.is_empty(): _game.shop_items.append(str(cursed_pool[randi() % cursed_pool.size()]))
+	# V81: всё проклятое (снаряжение, карты, реликвии, зелья) продаётся только
+	# в Тёмном Магазинчике. Проклятия игрок получает в событиях и от карт сделок.
+	_game.shop_potions = []
+	var potion_pool: Array = _game._architecture_modules["relic_fx"].reward_potion_pool()
+	potion_pool.shuffle()
+	for i in 3:
+		if i < potion_pool.size(): _game.shop_potions.append(str(potion_pool[i]))
+	_game.dark_shop_stock = {}
 func _refill_shop_card_slot(slot_index: int) -> void:
 	if slot_index < 0 or slot_index >= _game.shop_cards.size(): return
 	var pool: Array = []
@@ -387,8 +394,8 @@ func show_shop_room(is_reroll := false) -> void:
 		_game._animate_modal_entrance(shop_scroll, 0.04)
 	var shop_content = Control.new()
 	shop_content.name = "ShopContent"
-	shop_content.custom_minimum_size = Vector2(shop_w - 22.0, 740.0)
-	shop_content.size = Vector2(shop_w - 22.0, 740.0)
+	shop_content.custom_minimum_size = Vector2(shop_w - 22.0, 1010.0)
+	shop_content.size = Vector2(shop_w - 22.0, 1010.0)
 	shop_content.mouse_filter = Control.MOUSE_FILTER_PASS
 	shop_scroll.add_child(shop_content)
 	if kept_scroll > 0:
@@ -419,6 +426,7 @@ func show_shop_room(is_reroll := false) -> void:
 		wrap.size = Vector2(card_w, card_h + 42.0)
 		wrap.clip_contents = true
 		shop_content.add_child(wrap)
+		_game._architecture_modules["heritage"].mark_card_seen(cname)
 		var card_btn = _game.make_card_frame(_game.card_info(cname), cname, false, Vector2(card_w, card_h))
 		card_btn.name = "ShopMarketCard_%d" % i
 		# A shop card needs a real surface behind transparent pixels in its frame.
@@ -490,6 +498,7 @@ func show_shop_room(is_reroll := false) -> void:
 				_game.deck.append(_game.shop_cards[ci])
 				_game._refill_shop_card_slot(ci)
 				_game.quest_counters["purchases"] = int(_game.quest_counters.get("purchases", 0)) + 1
+				_game._architecture_modules["heritage"].life_add("shop_purchases", 1)
 				_game.check_quests()
 				overlay.queue_free()
 				_game.show_shop_room(true))
@@ -718,6 +727,7 @@ func show_shop_room(is_reroll := false) -> void:
 				_game.put_on(ename)
 				_game._refill_shop_item_slot(ei)
 				_game.quest_counters["purchases"] = int(_game.quest_counters.get("purchases", 0)) + 1
+				_game._architecture_modules["heritage"].life_add("shop_purchases", 1)
 				_game.check_quests()
 				overlay.queue_free()
 				_game.show_shop_room(true)
@@ -814,6 +824,9 @@ func show_shop_room(is_reroll := false) -> void:
 		gear_price_btn.pressed.connect(purchase_equipment)
 		shop_content.add_child(gear_price_btn)
 
+	_build_shop_potion_shelf(overlay, shop_content, content_w)
+	_build_dark_shop_door(overlay)
+
 	var action_y = _game.VH - 160.0
 	var action_w = 156.0
 	var action_gap = 6.0
@@ -852,6 +865,7 @@ func show_shop_room(is_reroll := false) -> void:
 				_game._track_quest(quest_to_buy)
 				_game.shop_quest_bought = true
 				_game.quest_counters["purchases"] = int(_game.quest_counters.get("purchases", 0)) + 1
+				_game._architecture_modules["heritage"].life_add("shop_purchases", 1)
 				_game.check_quests()
 				_game.save_run_file()
 			overlay.queue_free()
@@ -943,6 +957,147 @@ func show_shop_room(is_reroll := false) -> void:
 		_game.save_run_file()
 		_game.show_map())
 	overlay.add_child(close)
+
+# ---------------------------------------------------------------- V81: зелья и вход в Тёмный Магазинчик
+
+func shop_potion_price(potion_name: String) -> int:
+	var base_price := int(_game.POTION_DEFS.get(potion_name, {}).get("price", 40))
+	var heritage_price: int = _game._architecture_modules["heritage"].shop_price(base_price)
+	return int(_game._architecture_modules["relic_fx"].shop_price(heritage_price))
+
+func _potion_texture(potion_name: String) -> Texture2D:
+	var info: Dictionary = _game.POTION_DEFS.get(potion_name, {})
+	var icon_key := str(info.get("icon", ""))
+	if _game.POTION_ICON_TEXTURES.has(icon_key):
+		return _game.POTION_ICON_TEXTURES[icon_key]
+	return _game.make_game_icon_art(potion_name, "potion", info.get("color", Color("8fc8ff")), icon_key)
+
+func _build_shop_potion_shelf(overlay: Control, shop_content: Control, content_w: float) -> void:
+	var potion_lbl = Label.new()
+	potion_lbl.text = "ЗЕЛЬЯ  ·  сумка %d / %d" % [_game.potions.size(), _game.MAX_POTIONS]
+	potion_lbl.position = Vector2(0, 708.0)
+	potion_lbl.size = Vector2(content_w, 24.0)
+	potion_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	potion_lbl.add_theme_font_size_override("font_size", 15)
+	potion_lbl.add_theme_color_override("font_color", Color("dbc7f1"))
+	shop_content.add_child(potion_lbl)
+	var slot_w := 208.0
+	var slot_h := 236.0
+	var gap := 18.0
+	var count: int = _game.shop_potions.size()
+	var total := count * slot_w + maxi(0, count - 1) * gap
+	var start_x := maxf(0.0, (content_w - total) * 0.5)
+	for i in count:
+		var pname := str(_game.shop_potions[i])
+		if pname == "" or not _game.POTION_DEFS.has(pname):
+			continue
+		var info: Dictionary = _game.POTION_DEFS[pname]
+		var price := shop_potion_price(pname)
+		var card = Panel.new()
+		card.name = "ShopPotion_%d" % i
+		card.position = Vector2(start_x + i * (slot_w + gap), 738.0)
+		card.size = Vector2(slot_w, slot_h)
+		var tint: Color = info.get("color", Color("8fc8ff"))
+		var style = StyleBoxFlat.new()
+		style.bg_color = Color("17152d")
+		style.border_color = Color(tint.r, tint.g, tint.b, 0.62)
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(12)
+		style.shadow_color = Color(0.025, 0.016, 0.06, 0.78)
+		style.shadow_size = 7
+		card.add_theme_stylebox_override("panel", style)
+		card.tooltip_text = "%s\n%s\nЦена: %d" % [pname, str(info.get("desc", "")), price]
+		shop_content.add_child(card)
+		var glow = ColorRect.new()
+		glow.position = Vector2(slot_w * 0.5 - 46.0, 14.0)
+		glow.size = Vector2(92.0, 92.0)
+		glow.color = Color(tint.r, tint.g, tint.b, 0.14)
+		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(glow)
+		var icon = TextureRect.new()
+		icon.texture = _potion_texture(pname)
+		icon.position = Vector2(slot_w * 0.5 - 42.0, 18.0)
+		icon.size = Vector2(84.0, 84.0)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(icon)
+		var name_lbl = Label.new()
+		name_lbl.text = pname
+		name_lbl.position = Vector2(8.0, 106.0)
+		name_lbl.size = Vector2(slot_w - 16.0, 24.0)
+		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_lbl.add_theme_font_size_override("font_size", 14)
+		name_lbl.add_theme_color_override("font_color", Color("f1d49a"))
+		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(name_lbl)
+		var desc_lbl = Label.new()
+		desc_lbl.text = str(info.get("desc", ""))
+		desc_lbl.position = Vector2(12.0, 130.0)
+		desc_lbl.size = Vector2(slot_w - 24.0, 58.0)
+		desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		desc_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc_lbl.clip_text = true
+		desc_lbl.add_theme_font_size_override("font_size", 11)
+		desc_lbl.add_theme_color_override("font_color", Color("cfc6e0"))
+		desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(desc_lbl)
+		var buy = Button.new()
+		buy.name = "ShopPotionBuy_%d" % i
+		buy.text = "%d золота" % price
+		buy.position = Vector2(14.0, slot_h - 44.0)
+		buy.size = Vector2(slot_w - 28.0, 34.0)
+		buy.add_theme_font_size_override("font_size", 13)
+		var bag_full: bool = _game.potions.size() >= _game.MAX_POTIONS
+		_game._style_clean_gothic_button(buy, Color("d45a62") if (_game.gold < price or bag_full) else Color("55bd78"))
+		if bag_full: buy.tooltip_text = "Сумка зелий полна"
+		var pi := i
+		buy.pressed.connect(func() -> void:
+			if _game.potions.size() >= _game.MAX_POTIONS:
+				_game._show_dialogue("Сумка зелий полна — выпейте или выбросьте одно.", 2.4, Color("f0c08a"))
+				return
+			if _game.gold < price:
+				_game._shop_need_more_gold()
+				return
+			if pi >= _game.shop_potions.size() or str(_game.shop_potions[pi]) == "": return
+			_game.gold -= price
+			_game._play_shop_purchase_sound()
+			_game.potions.append(str(_game.shop_potions[pi]))
+			_game.shop_potions[pi] = ""
+			_game.quest_counters["purchases"] = int(_game.quest_counters.get("purchases", 0)) + 1
+			var heritage = _game._architecture_modules.get("heritage")
+			if heritage != null:
+				heritage.life_add("shop_purchases", 1)
+				heritage.life_add("gold_spent", price)
+			_game.check_quests()
+			_game.save_run_file()
+			overlay.queue_free()
+			_game.show_shop_room(true))
+		card.add_child(buy)
+
+func _build_dark_shop_door(overlay: Control) -> void:
+	var synergy = _game._architecture_modules.get("synergy")
+	var curses: int = int(synergy.curse_count()) if synergy != null else 0
+	var dark_shop = _game._architecture_modules.get("dark_shop")
+	var need: int = int(dark_shop.REQUIRED_CURSES) if dark_shop != null else 3
+	var open := curses >= need
+	var door = Button.new()
+	door.name = "DarkShopDoorButton"
+	door.text = "ТЁМНЫЙ МАГАЗИНЧИК" if open else "ТЁМНЫЙ МАГАЗИНЧИК  ·  %d/%d" % [curses, need]
+	door.position = Vector2(58.0, _game.VH - 290.0)
+	door.size = Vector2(330.0, 54.0)
+	door.add_theme_font_size_override("font_size", 14)
+	_game._style_clean_gothic_button(door, Color("b04ad8") if open else Color("5c4a6e"))
+	door.tooltip_text = "За чёрной шторой торгуют проклятым товаром" if open else "Дверь запечатана: нужно %d проклятия в колоде (у вас %d)" % [need, curses]
+	if open:
+		var pulse: Tween = door.create_tween().set_loops()
+		pulse.tween_property(door, "modulate", Color(1.15, 0.92, 1.25, 1.0), 0.9)
+		pulse.tween_property(door, "modulate", Color(1, 1, 1, 1), 0.9)
+	door.pressed.connect(func() -> void:
+		if _game._architecture_modules.get("dark_shop") == null: return
+		_game._architecture_modules["dark_shop"].try_open(overlay))
+	overlay.add_child(door)
 
 func _event_scene_texture(event_data: Dictionary) -> Texture2D:
 	var event_title = str(event_data.get("title", "")).to_lower()

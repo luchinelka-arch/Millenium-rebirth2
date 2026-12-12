@@ -41,6 +41,10 @@ func load_meta() -> void:
 			if not (saved_array is Array):
 				_game.meta[key] = []
 		if not (_game.meta.get("enemy_mutations_seen", {}) is Dictionary): _game.meta["enemy_mutations_seen"] = {}
+		# V81: найденные реликвии со старыми названиями переводим на новые.
+		var relic_fx_meta = _game._architecture_modules.get("relic_fx")
+		if relic_fx_meta != null:
+			_game.meta["relics_seen"] = relic_fx_meta.migrate_relic_names(_game.meta.get("relics_seen", []))
 		_game.meta["ending_by_death"] = bool(_game.meta.get("ending_by_death", false))
 		_game.meta["ending_floor"] = maxi(0, int(_game.meta.get("ending_floor", 0)))
 		_game.meta["ending_curses"] = maxi(0, int(_game.meta.get("ending_curses", 0)))
@@ -175,10 +179,13 @@ func load_run_file() -> bool:
 		for n in cv: _game.companions.append(str(n))
 	_game.relics = []; var rv = data.get("relics", [])
 	if rv is Array:
-		for r in rv: _game.relics.append(str(r))
+		# V81: старые реликвии переименованы/объединены — переводим их на новые названия.
+		for r in _game._architecture_modules["relic_fx"].migrate_relic_names(rv): _game.relics.append(str(r))
 	_game.relics_static_done = []
 	var rsv = data.get("relics_static", [])
-	for rk in rsv: _game.relics_static_done.append(str(rk))
+	var migrated_static: Array = _game._architecture_modules["relic_fx"].migrate_relic_names(rsv) if rsv is Array else []
+	for rk in migrated_static:
+		if str(rk) in _game.relics: _game.relics_static_done.append(str(rk))
 	for r in _game.relics: _game._relic_static_apply(str(r))
 	_game.active_quests = {}; var qv = data.get("quests", {})
 	if qv is Dictionary:

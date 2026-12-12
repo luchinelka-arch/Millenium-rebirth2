@@ -27,7 +27,11 @@ const MODULE_SCRIPTS := {
 	"heritage": preload("res://scripts/systems/heritage_service.gd"),
 	"ornate": preload("res://scripts/ui/ornate_ui.gd"),
 	"heritage_ui": preload("res://scripts/ui/heritage_ui.gd"),
+	"compendium": preload("res://scripts/ui/card_compendium_ui.gd"),
+	"player_stats": preload("res://scripts/ui/player_stats_ui.gd"),
 	"run_summary": preload("res://scripts/ui/run_summary_ui.gd"),
+	"relic_fx": preload("res://scripts/systems/relic_effects_service.gd"),
+	"dark_shop": preload("res://scripts/systems/dark_shop_service.gd"),
 }
 
 var _game: Variant = null

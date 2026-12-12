@@ -209,6 +209,8 @@ func new_enemy() -> void:
 	_game.energy = _game._energy_capacity()
 	if _game.relics.has("Ключ вселенной"): _game.all_cards_free = true
 	if _game.enemies.is_empty(): _game.enemies.append(_game._make_enemy_from_name("Могильщик"))
+	var relic_battle_fx = _game._architecture_modules.get("relic_fx")
+	if relic_battle_fx != null: relic_battle_fx.on_battle_start()
 	_game._build_enemy_visuals()
 	_game.locked_enemy_index = _first_living_enemy()
 	var taunt_start: int = _game._architecture_modules["mobs"].taunt_index()
@@ -636,6 +638,8 @@ func start_turn() -> void:
 	_game.hand = kept_hand
 	_game.draw_cards(maxi(0, 5 + _game.player_draw_per_turn + int(_game._equipment_bonus("draw")) - kept_hand.size()))
 	if turn_synergy != null: turn_synergy.demon_turn_bonus()
+	var relic_turn_fx = _game._architecture_modules.get("relic_fx")
+	if relic_turn_fx != null: relic_turn_fx.on_turn_start()
 	_game._architecture_modules["heritage"].stat("turns", 1)
 	_game._apply_curse_upkeep()
 	if _game.player_hp_drain_per_turn > 0:
@@ -831,6 +835,8 @@ func deal_damage_to(e_idx: int, dmg: int, ignore_block := false) -> void:
 		real -= absorbed
 	e["hp"] = int(e["hp"]) - real
 	if was_alive and int(e["hp"]) <= 0:
+		var relic_kill_fx = _game._architecture_modules.get("relic_fx")
+		if relic_kill_fx != null: relic_kill_fx.on_enemy_killed(e)
 		if _game.player_crown_kill_heal > 0:
 			_game.player_hp = mini(_game.player_hp + _game.player_crown_kill_heal, _game.player_max_hp)
 			_game.float_text(_game.player_visual.position + Vector2(-50, -150), "+%d HP за убийство" % _game.player_crown_kill_heal, Color(0.9, 0.35, 0.55))

@@ -17,6 +17,7 @@ func draw_cards(n: int) -> void:
 		if _game.deck.is_empty(): return
 		var cname: String = _game.deck.pop_back()
 		_game.hand.append(cname)
+		_game._architecture_modules["heritage"].mark_card_seen(cname)
 		var info = _game.card_info(cname)
 		var demon_draw = _game._architecture_modules.get("synergy")
 		if demon_draw != null and demon_draw.is_demon() and bool(info.get("curse", false)):
@@ -273,6 +274,8 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 					if _game.player_attack_poison + int(_game._equipment_bonus("poison")) > 0: hit_enemy["poison"] = int(hit_enemy.get("poison", 0)) + _game.player_attack_poison + int(_game._equipment_bonus("poison"))
 					if _game.player_attack_burn + int(_game._equipment_bonus("burn")) > 0: hit_enemy["burn"] = int(hit_enemy.get("burn", 0)) + _game.player_attack_burn + int(_game._equipment_bonus("burn"))
 					_game.enemies[idx] = hit_enemy
+					var relic_hit_fx = _game._architecture_modules.get("relic_fx")
+					if relic_hit_fx != null: relic_hit_fx.on_attack_hit(idx)
 					var freeze_chance_multi = clampf(_game.player_freeze_chance + _game._equipment_bonus("freeze"), 0.0, 1.0)
 					if freeze_chance_multi > 0.0 and randf() < freeze_chance_multi:
 						_game._apply_freeze_to_enemy(idx)
@@ -300,6 +303,7 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 					dmg = int(float(dmg) * (1.0 + float(sacrifice_bonus2) / 100.0))
 					_game.player_hp = maxi(1, _game.player_hp - 2)
 				if int(info.get("scaling", 0)) > 0 and int(tgt["hp"]) < int(tgt["max_hp"]) / 2: dmg += int(info["scaling"])
+				if int(info.get("dmg_vs_frozen", 0)) > 0 and int(tgt.get("frozen", 0)) > 0: dmg += int(info["dmg_vs_frozen"])
 				if _game._equipment_bonus("execute") > 0.0 and float(tgt["hp"]) <= float(tgt["max_hp"]) * 0.25: dmg += int(_game._equipment_bonus("execute"))
 				if float(info.get("execute", 0.0)) > 0.0 and int(tgt["hp"]) < int(tgt["max_hp"]) * float(info["execute"]): dmg = int(tgt["max_hp"]) + 999
 				var crit_ch = 0.12 + _game.player_crit_chance + _game._equipment_bonus("crit")
@@ -320,6 +324,8 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 					var ee2: Dictionary = _game.enemies[idx_target]
 					ee2["burn"] = int(ee2.get("burn", 0)) + _game.player_attack_burn + int(_game._equipment_bonus("burn"))
 					_game.enemies[idx_target] = ee2
+				var relic_hit_fx2 = _game._architecture_modules.get("relic_fx")
+				if relic_hit_fx2 != null: relic_hit_fx2.on_attack_hit(idx_target)
 				var freeze_chance_single = clampf(_game.player_freeze_chance + _game._equipment_bonus("freeze"), 0.0, 1.0)
 				if freeze_chance_single > 0.0 and randf() < freeze_chance_single:
 					_game._apply_freeze_to_enemy(idx_target)

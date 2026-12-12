@@ -330,6 +330,20 @@ func reset_run() -> void:
 		"revive_used": false, "finished": false,
 	}
 
+## V81: карта встречена (в руке, в награде, в магазине) — открывается в «Архиве карт».
+func mark_card_seen(card_name: String) -> void:
+	var cname := str(card_name).trim_suffix("+")
+	if cname == "" or not _game.CARDS.has(cname): return
+	if not (_game.meta.get("cards_seen", null) is Array): _game.meta["cards_seen"] = []
+	if cname in _game.meta["cards_seen"]: return
+	_game.meta["cards_seen"].append(cname)
+
+## V81: пожизненный счётчик (покупки, траты) — сразу в мета-сохранение.
+func life_add(key: String, amount: int = 1) -> void:
+	var life: Dictionary = state()["life"]
+	life[key] = int(life.get(key, 0)) + amount
+	_game.save_meta()
+
 func stat(key: String, amount: int = 1) -> void:
 	var rs: Dictionary = _game.run_stats
 	rs[key] = int(rs.get(key, 0)) + amount
@@ -422,6 +436,47 @@ func finish_run(outcome: String, ending: String) -> void:
 		life["deaths"] = int(life.get("deaths", 0)) + 1
 	life["best_floor"] = maxi(int(life.get("best_floor", 0)), cleared)
 	var race: String = str(_game.player_race)
+	# V81: расширенная пожизненная статистика для экрана «Статистика» в главном меню.
+	life["play_sec"] = int(life.get("play_sec", 0)) + int(rs.get("play_sec", 0.0))
+	life["elites"] = int(life.get("elites", 0)) + elites
+	life["cards_played"] = int(life.get("cards_played", 0)) + int(rs.get("cards", 0))
+	life["potions_used"] = int(life.get("potions_used", 0)) + int(rs.get("potions", 0))
+	life["turns"] = int(life.get("turns", 0)) + int(rs.get("turns", 0))
+	life["battles"] = int(life.get("battles", 0)) + int(rs.get("battles", 0))
+	life["dmg_dealt"] = int(life.get("dmg_dealt", 0)) + int(qc.get("dmg_dealt", 0))
+	life["dmg_taken"] = int(life.get("dmg_taken", 0)) + int(rs.get("dmg_taken", 0))
+	life["gold_total"] = int(life.get("gold_total", 0)) + int(qc.get("gold", 0))
+	life["best_hit"] = maxi(int(life.get("best_hit", 0)), int(rs.get("best_hit", 0)))
+	life["best_kills"] = maxi(int(life.get("best_kills", 0)), kills)
+	life["best_gold"] = maxi(int(life.get("best_gold", 0)), int(qc.get("gold", 0)))
+	life["best_deck"] = maxi(int(life.get("best_deck", 0)), _game.deck.size())
+	life["best_relics"] = maxi(int(life.get("best_relics", 0)), _game.relics.size())
+	if int(rs.get("play_sec", 0.0)) > 0:
+		life["longest_run_sec"] = maxi(int(life.get("longest_run_sec", 0)), int(rs.get("play_sec", 0.0)))
+		if outcome == "win":
+			var prev_fast := int(life.get("fastest_win_sec", 0))
+			if prev_fast <= 0 or int(rs.get("play_sec", 0.0)) < prev_fast:
+				life["fastest_win_sec"] = int(rs.get("play_sec", 0.0))
+	if outcome == "win" and ending != "":
+		var ends: Dictionary = life.get("endings", {}) if life.get("endings", {}) is Dictionary else {}
+		ends[ending] = int(ends.get(ending, 0)) + 1
+		life["endings"] = ends
+	if race != "":
+		var races: Dictionary = life.get("races", {}) if life.get("races", {}) is Dictionary else {}
+		var rrow: Dictionary = races.get(race, {}) if races.get(race, {}) is Dictionary else {}
+		rrow["runs"] = int(rrow.get("runs", 0)) + 1
+		if outcome == "win": rrow["wins"] = int(rrow.get("wins", 0)) + 1
+		races[race] = rrow
+		life["races"] = races
+	var diffs: Dictionary = life.get("difficulty_wins", {}) if life.get("difficulty_wins", {}) is Dictionary else {}
+	if outcome == "win":
+		diffs[difficulty_name()] = int(diffs.get(difficulty_name(), 0)) + 1
+		life["difficulty_wins"] = diffs
+	if outcome != "win":
+		life["win_streak"] = 0
+	else:
+		life["win_streak"] = int(life.get("win_streak", 0)) + 1
+		life["best_win_streak"] = maxi(int(life.get("best_win_streak", 0)), int(life["win_streak"]))
 	var relics_count: int = _game.relics.size()
 	var companions_count: int = _game.companions.size()
 	st["last_run"] = {

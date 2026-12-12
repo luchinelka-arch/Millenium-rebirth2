@@ -198,7 +198,7 @@ func _apply_race_talent_effect(eff: Dictionary) -> void:
 	if eff.has("potion"):
 		for potion_i in maxi(1, int(eff["potion"])):
 			if _game.potions.size() >= _game.MAX_POTIONS: break
-			var potion_names: Array = _game.POTION_DEFS.keys()
+			var potion_names: Array = _game._architecture_modules["relic_fx"].reward_potion_pool()
 			if not potion_names.is_empty(): _game.potions.append(str(potion_names[randi() % potion_names.size()]))
 	for key in eff.keys():
 		if not str(key) in known_keys:
@@ -1665,7 +1665,7 @@ func _apply_race(rname: String) -> void:
 	if e.has("max_energy"): _game.max_energy += int(e["max_energy"])
 	if e.has("double_dmg"): _game.player_double_dmg = true
 	if e.has("potion") and _game.potions.size() < _game.MAX_POTIONS:
-		var pk: Array = _game.POTION_DEFS.keys()
+		var pk: Array = _game._architecture_modules["relic_fx"].reward_potion_pool()
 		_game.potions.append(pk[randi() % pk.size()])
 	if e.has("curse_card"):
 		_game.deck.append("Проклятие")

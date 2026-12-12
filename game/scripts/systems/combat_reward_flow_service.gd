@@ -40,15 +40,19 @@ func win_floor() -> void:
 		if not _game.RELICS.has(relic_name): continue
 		var relic_def: Dictionary = _game.RELICS[relic_name]
 		match str(relic_def.get("eff", "")):
-			"gold": _game.gold += int(relic_def.get("val", 0))
+			"gold", "cursed_coin": _game.gold += int(relic_def.get("val", 0))
 			"end_heal": _game.player_hp = mini(_game.player_hp + int(relic_def.get("val", 0)), _game.player_max_hp)
-			"floor_heal": _game.player_hp = mini(_game.player_max_hp, _game.player_hp + maxi(1, int(ceil(float(_game.player_max_hp) * 0.35))))
+			"floor_heal":
+				if is_boss: _game.player_hp = mini(_game.player_max_hp, _game.player_hp + maxi(1, int(ceil(float(_game.player_max_hp) * float(relic_def.get("val", 35)) / 100.0))))
+	if is_boss:
+		var relic_boss_fx = _game._architecture_modules.get("relic_fx")
+		if relic_boss_fx != null: relic_boss_fx.on_boss_defeated()
 	# Частый, но не гарантированный расходник: элиты дают его заметно чаще.
 	var potion_chance = 0.68 if was_elite else 0.38
 	potion_chance += _game._architecture_modules["heritage"].bonus("potion_pct") / 100.0
 	if randf() < potion_chance:
 		if _game.potions.size() < _game.MAX_POTIONS:
-			var potion_pool: Array = _game.POTION_DEFS.keys()
+			var potion_pool: Array = _game._architecture_modules["relic_fx"].reward_potion_pool()
 			_game.potions.append(str(potion_pool[randi() % potion_pool.size()]))
 		else:
 			_game.gold += 4
@@ -324,6 +328,7 @@ func _show_battle_reward(picks: Array, is_boss: bool, was_elite: bool) -> void:
 	var reward_start_x = (_game.VW - reward_total_w) / 2.0
 	for i in picks.size():
 		var cname: String = picks[i]
+		_game._architecture_modules["heritage"].mark_card_seen(cname)
 		var btn = _game.make_card_frame(_game.card_info(cname), cname)
 		btn.position = Vector2(reward_start_x + i * (reward_card_w + reward_gap), _game.VH * 0.24)
 		btn.pressed.connect(func() -> void:
@@ -481,9 +486,7 @@ func _show_relic_choice(is_elite_reward: bool = false) -> void:
 	sub.add_theme_color_override("font_color", Color("cfc8df"))
 	overlay.add_child(sub)
 
-	var pool: Array = []
-	for r in _game.RELICS:
-		if not r in _game.relics: pool.append(r)
+	var pool: Array = _game._architecture_modules["relic_fx"].reward_relic_pool()
 	pool.shuffle()
 	var offered = mini(3, pool.size())
 	var card_w = 280.0

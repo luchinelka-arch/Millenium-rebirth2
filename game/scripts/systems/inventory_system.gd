@@ -85,6 +85,69 @@ func use_potion(i: int) -> void:
 			_game.player_hp += fortify_heal
 			_game.quest_counters["heal_total"] = int(_game.quest_counters.get("heal_total", 0)) + fortify_heal
 			_game.player_block += value
+		# V81: зелья архетипов.
+		"oil_burn":
+			for enemy in _game.enemies:
+				if int(enemy.get("hp", 0)) > 0:
+					enemy["oil"] = int(enemy.get("oil", 0)) + int(def.get("oil", 1))
+					enemy["burn"] = int(enemy.get("burn", 0)) + value
+		"ash_burst":
+			var burn_count = mini(int(def.get("count", 2)), _game.deck.size())
+			var potion_synergy = _game._architecture_modules.get("synergy")
+			for _ash_i in burn_count:
+				var burned_card = str(_game.deck.pop_back())
+				_game.exhaust_pile.append(burned_card)
+				if potion_synergy != null: potion_synergy.on_card_burned(burned_card)
+				var ash_alive = _game._alive_enemies()
+				if not ash_alive.is_empty():
+					var ash_target = _game.enemies.find(ash_alive[randi() % ash_alive.size()])
+					if ash_target >= 0: _game.deal_damage_to(ash_target, value, true)
+		"echo_return":
+			for _echo_i in value:
+				if _game.discard.is_empty(): break
+				var echo_index = randi() % _game.discard.size()
+				_game.hand.append(_game.discard[echo_index])
+				_game.discard.remove_at(echo_index)
+			_game.refresh_hand()
+		"poison_double":
+			for enemy in _game.enemies:
+				if int(enemy.get("hp", 0)) > 0 and int(enemy.get("poison", 0)) > 0:
+					enemy["poison"] = int(enemy["poison"]) * maxi(2, value)
+		"keep_block":
+			_game.player_block += value
+			_game.set_meta("v81_keep_block_once", true)
+		"bleed_heal":
+			var bleeding = 0
+			for enemy in _game.enemies:
+				if int(enemy.get("hp", 0)) > 0:
+					enemy["bleed"] = int(enemy.get("bleed", 0)) + value
+					bleeding += 1
+			var bleed_heal_value = mini(bleeding * value, _game.player_max_hp - _game.player_hp)
+			_game.player_hp += bleed_heal_value
+			_game.quest_counters["heal_total"] = int(_game.quest_counters.get("heal_total", 0)) + bleed_heal_value
+		"curse_rage":
+			var rage_curses = 0
+			for held in _game.hand:
+				var held_base = str(held).trim_suffix("+")
+				if _game.CARDS.has(held_base) and bool(_game.CARDS[held_base].get("curse", false)): rage_curses += 1
+			_game.battle_strength += rage_curses * value
+		"curse_purge":
+			var purged = 0
+			var purge_synergy = _game._architecture_modules.get("synergy")
+			for purge_i in range(_game.hand.size() - 1, -1, -1):
+				var purge_name = str(_game.hand[purge_i])
+				var purge_base = purge_name.trim_suffix("+")
+				if _game.CARDS.has(purge_base) and bool(_game.CARDS[purge_base].get("curse", false)):
+					_game.hand.remove_at(purge_i)
+					_game.exhaust_pile.append(purge_name)
+					purged += 1
+					if purge_synergy != null: purge_synergy.on_card_burned(purge_name)
+			_game.player_block += purged * value
+			_game.refresh_hand()
+		"abyss_energy":
+			_game.energy = mini(_game.energy + value, 12)
+			var abyss_pool: Array = _game._curse_card_pool()
+			if not abyss_pool.is_empty(): _game.deck.append(str(abyss_pool[randi() % abyss_pool.size()]))
 	if _game._resolve_battle_player_death(): return
 	_game.play_sfx(_game.sfx_heal)
 	_game._show_dialogue("Зелье использовано: %s · одноразовый предмет" % potion_name, 1.8, Color("bce9c7"))
@@ -1568,8 +1631,9 @@ func _relic_static_apply(rname: String) -> void:
 		"atk_poison": _game.player_attack_poison += value
 		"atk_burn": _game.player_attack_burn += value
 		"damage_cap": _game.player_damage_cap = value if _game.player_damage_cap <= 0 else mini(_game.player_damage_cap, value)
+		"freeze_chance": _game.player_freeze_chance += float(value) / 100.0
 		"dark_crown":
-			_game.player_strength += 5
+			_game.player_strength += value if value > 0 else 4
 			_game.player_max_hp = maxi(10, _game.player_max_hp - 10)
 			_game.player_hp = mini(_game.player_hp, _game.player_max_hp)
 		# Остальные реликвии срабатывают через боевые/победные хуки ниже.
