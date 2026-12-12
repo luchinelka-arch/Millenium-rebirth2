@@ -1,0 +1,238 @@
+--- a/game/node_2d.gd
++++ b/game/node_2d.gd
+@@ -1658,6 +1658,10 @@
+ 	return Vector2(0.73 * VW, _battle_ground_y()) + offset
+ 
+ func _handle_card_drop(index: int, drop_position: Vector2) -> void:
++	# V81: запоминаем, где отпустили карту (оттуда начнётся полёт), и убираем копию у курсора.
++	var card_drag = _architecture_modules.get("card_drag")
++	if card_drag != null:
++		card_drag.release()
+ 	if busy or index < 0 or index >= hand.size():
+ 		return
+ 	var dropped_info := card_info(str(hand[index]))
+--- a/game/scripts/flow/game_flow.gd
++++ b/game/scripts/flow/game_flow.gd
+@@ -327,6 +327,10 @@
+ 		var talent_dot = _game.talent_btn.get_node_or_null("NavNotificationDot") as ColorRect
+ 		if talent_dot != null and talent_dot.visible:
+ 			talent_dot.modulate.a = 0.62 + 0.38 * sin(_game.t * 4.0)
++	# V81: карта в руке следует за курсором, к врагу тянется прицел.
++	var card_drag = _game._architecture_modules.get("card_drag")
++	if card_drag != null:
++		card_drag.update_drag(delta)
+ 	var dragged_card_unaffordable = false
+ 	if _game._drag_card_active and _game._drag_card_index >= 0 and _game._drag_card_index < _game.hand.size():
+ 		var dragged_info = _game.card_info(str(_game.hand[_game._drag_card_index]))
+--- a/game/scripts/systems/card_synergy_system.gd
++++ b/game/scripts/systems/card_synergy_system.gd
+@@ -54,7 +54,7 @@
+ 	var total := 0
+ 	for pile in [_game.deck, _game.hand, _game.discard, _game.exhaust_pile]:
+ 		for card_name in pile:
+-			var base := str(card_name).trim_suffix("+")
++			var base: String = str(card_name).trim_suffix("+")
+ 			if _game.CARDS.has(base) and bool(_game.CARDS[base].get("curse", false)):
+ 				total += 1
+ 	return total
+@@ -97,7 +97,7 @@
+ 	if not info.has("dmg"):
+ 		return -1
+ 	var s := scaled_info(info)
+-	var dmg := int(s.get("dmg", 0)) + int(_game.attack_bonus())
++	var dmg: int = int(s.get("dmg", 0)) + int(_game.attack_bonus())
+ 	if not bool(_game.first_attack_done):
+ 		dmg += int(_game._relic_value("first_hit"))
+ 	var risk := int(_game._relic_value("risk_dmg"))
+@@ -141,7 +141,7 @@
+ 		if m == null:
+ 			rx.compile("(?<![0-9])(%d)(?![0-9%%])" % base_dmg)
+ 			m = rx.search(text)
+-		var tag := "[color=#8dff8d]%d[/color]" % live_dmg if live_dmg > base_dmg else "[color=#ff8d8d]%d[/color]" % live_dmg
++		var tag: String = "[color=#8dff8d]%d[/color]" % live_dmg if live_dmg > base_dmg else "[color=#ff8d8d]%d[/color]" % live_dmg
+ 		if m != null:
+ 			text = text.substr(0, m.get_start(1)) + tag + text.substr(m.get_end(1))
+ 		else:
+@@ -154,7 +154,7 @@
+ 		var rxb := RegEx.new()
+ 		rxb.compile("(?<![0-9])(%d)(?=\\s*блок)" % base_blk)
+ 		var mb := rxb.search(text)
+-		var btag := "[color=#8dd6ff]%d[/color]" % live_blk
++		var btag: String = "[color=#8dd6ff]%d[/color]" % live_blk
+ 		if mb != null:
+ 			text = text.substr(0, mb.get_start(1)) + btag + text.substr(mb.get_end(1))
+ 		else:
+@@ -246,7 +246,7 @@
+ 		_game.float_text(pos, "Блок ×%d" % int(info["block_mult"]), Color("8fd0ff"))
+ 	if _game._card_synergy_class(info) == "Страж" and (info.has("block") or info.has("stone")):
+ 		_meta_add("v80_guard_cards_this_turn", 1)
+-		var echo := int(_game.get_meta("v80_guard_echo", 0)) if _game.has_meta("v80_guard_echo") else 0
++		var echo: int = int(_game.get_meta("v80_guard_echo", 0)) if _game.has_meta("v80_guard_echo") else 0
+ 		if echo > 0:
+ 			_game.player_block += echo
+ 	if int(info.get("guard_echo", 0)) > 0:
+@@ -264,14 +264,14 @@
+ 			_game.energy += gain
+ 			_game.float_text(pos, "+%d энергии (проклятия)" % gain, Color("e6b8ff"))
+ 	if int(info.get("strength_per_curse", 0)) > 0:
+-		var str_gain := curse_count() * int(info["strength_per_curse"])
++		var str_gain: int = curse_count() * int(info["strength_per_curse"])
+ 		if str_gain > 0:
+ 			_game.battle_strength += str_gain
+ 			_game.float_text(pos, "Сила +%d (проклятия)" % str_gain, Color("e6b8ff"))
+ 	if bool(info.get("consume_curses", false)):
+ 		var eaten := 0
+ 		for i in range(_game.hand.size() - 1, -1, -1):
+-			var cn := str(_game.hand[i])
++			var cn: String = str(_game.hand[i])
+ 			if _game.CARDS.has(cn.trim_suffix("+")) and bool(_game.CARDS[cn.trim_suffix("+")].get("curse", false)):
+ 				_game.hand.remove_at(i)
+ 				_game.exhaust_pile.append(cn)
+@@ -308,7 +308,7 @@
+ 	if int(info.get("discard_random", 0)) > 0:
+ 		var count := mini(int(info["discard_random"]), _game.hand.size())
+ 		for _d in count:
+-			var di := randi() % _game.hand.size()
++			var di: int = randi() % int(_game.hand.size())
+ 			var dropped := str(_game.hand[di])
+ 			_game.hand.remove_at(di)
+ 			_game.discard.append(dropped)
+@@ -317,7 +317,7 @@
+ 		var pulled := 0
+ 		for _p in int(info["draw_from_discard"]):
+ 			if _game.discard.is_empty(): break
+-			var di2 := randi() % _game.discard.size()
++			var di2: int = randi() % int(_game.discard.size())
+ 			_game.hand.append(_game.discard[di2])
+ 			_game.discard.remove_at(di2)
+ 			pulled += 1
+@@ -349,7 +349,7 @@
+ 	var best := -1
+ 	var best_cost := -1
+ 	for i in _game.exhaust_pile.size():
+-		var cn := str(_game.exhaust_pile[i])
++		var cn: String = str(_game.exhaust_pile[i])
+ 		var cinfo: Dictionary = _game.card_info(cn)
+ 		if bool(cinfo.get("curse", false)): continue
+ 		if bool(cinfo.get("no_return", false)): continue
+@@ -366,7 +366,7 @@
+ 		if _game.hand.is_empty(): break
+ 		var pick := -1
+ 		for i in _game.hand.size():
+-			var cn := str(_game.hand[i]).trim_suffix("+")
++			var cn: String = str(_game.hand[i]).trim_suffix("+")
+ 			if _game.CARDS.has(cn) and bool(_game.CARDS[cn].get("curse", false)):
+ 				pick = i
+ 				break
+@@ -407,8 +407,8 @@
+ func _on_cards_burned(n: int) -> void:
+ 	_meta_add("v80_burned_this_battle", n)
+ 	# Пассивы-«силы» Пепла (действуют до конца боя): блок и урон за каждое сожжение.
+-	var per_block := int(_game.get_meta("v80_ash_block", 0)) if _game.has_meta("v80_ash_block") else 0
+-	var per_dmg := int(_game.get_meta("v80_ash_dmg", 0)) if _game.has_meta("v80_ash_dmg") else 0
++	var per_block: int = int(_game.get_meta("v80_ash_block", 0)) if _game.has_meta("v80_ash_block") else 0
++	var per_dmg: int = int(_game.get_meta("v80_ash_dmg", 0)) if _game.has_meta("v80_ash_dmg") else 0
+ 	if per_block > 0:
+ 		_game.player_block += per_block * n
+ 	if per_dmg > 0:
+@@ -446,8 +446,8 @@
+ 				e["poison"] = int(e.get("poison", 0)) + int(cinfo["on_discard_poison"])
+ 				_game.enemies[i] = e
+ 	# Силы «Отголосков», действующие до конца боя.
+-	var per_block := int(_game.get_meta("v80_discard_block", 0)) if _game.has_meta("v80_discard_block") else 0
+-	var per_dmg := int(_game.get_meta("v80_discard_dmg", 0)) if _game.has_meta("v80_discard_dmg") else 0
++	var per_block: int = int(_game.get_meta("v80_discard_block", 0)) if _game.has_meta("v80_discard_block") else 0
++	var per_dmg: int = int(_game.get_meta("v80_discard_dmg", 0)) if _game.has_meta("v80_discard_dmg") else 0
+ 	if per_block > 0:
+ 		_game.player_block += per_block
+ 	if per_dmg > 0:
+@@ -484,7 +484,7 @@
+ 	if burn <= 0:
+ 		return 0
+ 	var oil := int(e.get("oil", 0))
+-	var aura := int(_game.get_meta("v80_oil_aura", 0)) if _game.has_meta("v80_oil_aura") else 0
++	var aura: int = int(_game.get_meta("v80_oil_aura", 0)) if _game.has_meta("v80_oil_aura") else 0
+ 	return burn + oil * 2 + aura
+ 
+ func after_burn_tick(e: Dictionary) -> Dictionary:
+@@ -497,7 +497,7 @@
+ 	var poison := int(e.get("poison", 0))
+ 	if poison <= 0:
+ 		return 0
+-	var aura := int(_game.get_meta("v80_venom_aura", 0)) if _game.has_meta("v80_venom_aura") else 0
++	var aura: int = int(_game.get_meta("v80_venom_aura", 0)) if _game.has_meta("v80_venom_aura") else 0
+ 	return poison + aura
+ 
+ ## Блок между ходами: «Бастион» сохраняет его, демон — нет.
+--- a/game/scripts/systems/combat_reward_flow_service.gd
++++ b/game/scripts/systems/combat_reward_flow_service.gd
+@@ -114,7 +114,7 @@
+ 		var arch_synergy = _game._architecture_modules.get("synergy")
+ 		if arch_synergy != null and i < 2:
+ 			var focus: String = arch_synergy.dominant_archetype()
+-			var focus_chance := 0.6 if i == 0 else 0.3
++			var focus_chance: float = 0.6 if i == 0 else 0.3
+ 			if focus != "" and randf() < focus_chance:
+ 				var focus_pool: Array = pool.filter(func(card_key): return arch_synergy.card_archetype(_game.CARDS[card_key]) == focus)
+ 				if not focus_pool.is_empty():
+--- a/game/scripts/systems/deck_system.gd
++++ b/game/scripts/systems/deck_system.gd
+@@ -175,10 +175,17 @@
+ 		var living_count = 0
+ 		for enemy in _game.enemies:
+ 			if int(enemy.get("hp", 0)) > 0: living_count += 1
+-		if living_count > 1:
++		# V81: если карту бросили прямо на врага, цель уже выбрана — не спрашиваем повторно.
++		if living_count > 1 and selected_target_index < 0:
+ 			selected_target_index = await _game._request_enemy_target(card)
+ 			if selected_target_index < 0: return
+ 	var card_flight_ghost = _game._make_card_flight_ghost(i)
++	# V81: если карту тащили мышью, полёт начинается с того места, где её отпустили.
++	var drag_presenter = _game._architecture_modules.get("card_drag")
++	if drag_presenter != null:
++		var drop_from: Vector2 = drag_presenter.take_drop_position()
++		if card_flight_ghost != null and is_instance_valid(card_flight_ghost) and drop_from.x >= 0.0:
++			card_flight_ghost.global_position = drop_from
+ 	_game.energy -= cost
+ 	if _game.next_card_free: _game.next_card_free = false
+ 	if _game.player_crown_first_card_free and not _game.race_crown_card_used: _game.race_crown_card_used = true
+@@ -220,7 +227,7 @@
+ 	if synergy_mod != null and int(info.get("dmg_per_discard", 0)) > 0 and int(info.get("discard_random", 0)) > 0:
+ 		var pre_drop := mini(int(info["discard_random"]), _game.hand.size())
+ 		for _pd in pre_drop:
+-			var pdi := randi() % _game.hand.size()
++			var pdi: int = randi() % int(_game.hand.size())
+ 			var pre_card := str(_game.hand[pdi])
+ 			_game.hand.remove_at(pdi)
+ 			_game.discard.append(pre_card)
+@@ -1468,7 +1475,7 @@
+ 		var rx := RegEx.new()
+ 		if rx.compile(pat) != OK: continue
+ 		for m in rx.search_all(text):
+-			var span := Vector2i(m.get_start(1), m.get_end(1))
++			var span: Vector2i = Vector2i(int(m.get_start(1)), int(m.get_end(1)))
+ 			var busy := false
+ 			for c in claimed:
+ 				if (c as Vector2i).x == span.x: busy = true
+--- a/game/scripts/ui/game_icon_art_factory.gd
++++ b/game/scripts/ui/game_icon_art_factory.gd
+@@ -1861,7 +1861,7 @@
+ 	var live_desc := str(info.get("desc_bbcode", ""))
+ 	if live_desc != "":
+ 		desc.bbcode_enabled = true
+-		var live_text := live_desc.strip_edges().replace("; ", "\n").replace(" · ", "\n")
++		var live_text: String = live_desc.strip_edges().replace("; ", "\n").replace(" · ", "\n")
+ 		if live_text.contains(" — "):
+ 			live_text = live_text.replace(" — ", "\nУСЛОВИЕ: ")
+ 		desc.text = live_text
+--- a/game/scripts/ui/runic_battle_table.gd
++++ b/game/scripts/ui/runic_battle_table.gd
+@@ -887,7 +887,7 @@
+ 		discard_btn.pressed.connect(func() -> void: _show_pile_panel(discard, "Сброс"))
+ 	# V80: значки стопок — горящие карты у «Сожжено», карты со стрелкой у «Сброса».
+ 	for pile_icon in [["PileDiscardV69", "discard_pile"], ["PileExhaustV80", "exhaust_pile"]]:
+-		var pile_node := get_node_or_null(str(pile_icon[0])) as Button
++		var pile_node: Button = get_node_or_null(str(pile_icon[0])) as Button
+ 		if pile_node == null or pile_node.get_node_or_null("PileIconV80") != null:
+ 			continue
+ 		var pile_tex = STATUS_EFFECT_ICON_TEXTURES.get(str(pile_icon[1]))
