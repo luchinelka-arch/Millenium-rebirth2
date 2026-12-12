@@ -258,6 +258,45 @@ func _scenario_layout_and_effects() -> void:
 		if strip != null and strip.visible:
 			icons = strip.get_child_count()
 	_check(icons >= 2, "яд и горение видны значками над врагом (значков: %d)" % icons)
+	# V78: значок не раздувается до размера картинки (было 128 px поверх врага).
+	var biggest_icon := 0.0
+	if head0 != null:
+		var strip0 = head0.get_node_or_null("EnemyStatusV77")
+		if strip0 != null:
+			for cell in strip0.get_children():
+				for part in cell.get_children():
+					if part is TextureRect:
+						biggest_icon = maxf(biggest_icon, maxf((part as Control).size.x, (part as Control).size.y))
+	_check(biggest_icon > 0.0 and biggest_icon <= 40.0, "значок эффекта аккуратного размера (%.0f px)" % biggest_icon)
+	# V78: старая пустая полоска HP под ногами не возвращается после обновления экрана.
+	game.update_ui()
+	var base_bar_visible := false
+	for e in game.enemies:
+		var old_bar = e.get("bar_bg")
+		if old_bar is CanvasItem and is_instance_valid(old_bar) and (old_bar as CanvasItem).visible:
+			base_bar_visible = true
+	_check(not base_bar_visible, "под ногами врагов нет пустой полоски")
+	# V78: окно «Сброс» — карты внутри окна, а не на весь экран.
+	game.discard = ["Удар", "Защита", "Удар"] if game.CARDS.has("Защита") else ["Удар", "Удар"]
+	game._show_pile_panel(game.discard, "Сброс")
+	await process_frame
+	await process_frame
+	var pile = game.get_node_or_null("PilePanelV75")
+	var pile_ok := pile != null
+	if pile != null:
+		var pile_panel: Control = pile.get_child(0)
+		var panel_rect: Rect2 = pile_panel.get_global_rect()
+		var shown := 0
+		for node in pile_panel.find_children("*", "Button", true, false):
+			var card_btn := node as Button
+			var r := card_btn.get_global_rect()
+			shown += 1
+			if r.size.x > 130.0 or r.size.y > 180.0 or r.position.x < panel_rect.position.x or r.end.x > panel_rect.end.x or r.position.y < panel_rect.position.y:
+				pile_ok = false
+		if shown == 0:
+			pile_ok = false
+		pile.queue_free()
+	_check(pile_ok, "карты в окне «Сброс» не вылезают за его рамку")
 	_check(game.get_tree().get_nodes_in_group("runi_class_aura").is_empty(), "у Руни в бою нет цветного круга")
 	var leftover_glow := false
 	for node in game.get_tree().root.find_children("*", "Polygon2D", true, false):

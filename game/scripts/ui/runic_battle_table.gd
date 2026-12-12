@@ -20,11 +20,11 @@ var intent_icons := {}
 var _rail_signature := ""
 ## Полоски здоровья в духе Slay the Spire: под ногами, с цифрами внутри и щитом слева.
 const BAR_W := 220.0
-const BAR_H := 16.0
+const BAR_H := 20.0
 ## V77: столбик над головой — отступ от макушки, высота имени и значка эффекта.
 const HEAD_GAP := 8.0
 const NAME_H := 20.0
-const STATUS_ICON := 26.0
+const STATUS_ICON := 34.0
 var hero_bar: Control
 var hero_fill: Panel
 var hero_text: Label
@@ -395,9 +395,9 @@ func _rebuild_enemy_rail(alive: Array) -> void:
 		if mark_tex != null:
 			var mark := TextureRect.new()
 			mark.position = Vector2(4, 24)
-			mark.size = Vector2(INTENT_TILE / 8.0, INTENT_TILE / 8.0)
 			mark.texture = mark_tex
 			mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			mark.size = Vector2(INTENT_TILE / 8.0, INTENT_TILE / 8.0)
 			mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -455,21 +455,21 @@ func _bar_style(fill_colour: Color, radius: int, border_colour: Color) -> StyleB
 
 func _bar_shield_badge() -> Dictionary:
 	var badge := Panel.new()
-	badge.size = Vector2(30, BAR_H)
+	badge.size = Vector2(34, BAR_H)
 	badge.visible = false
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.add_theme_stylebox_override("panel", _bar_style(Color("0f1b2e"), 6, Color("63b9ff")))
 	var crest := TextureRect.new()
 	crest.texture = HUD_SHIELD_ART
-	crest.position = Vector2(2, 2)
-	crest.size = Vector2(12, 12)
 	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crest.position = Vector2(3, 3)
+	crest.size = Vector2(14, 14)
 	crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.add_child(crest)
 	var value := Label.new()
-	value.position = Vector2(14, 0)
-	value.size = Vector2(15, BAR_H)
+	value.position = Vector2(16, 0)
+	value.size = Vector2(17, BAR_H)
 	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	value.add_theme_font_size_override("font_size", 12)
 	value.add_theme_color_override("font_color", Color("d3ebff"))
@@ -513,8 +513,8 @@ func _build_hero_bar() -> void:
 	hero_text.size = Vector2(BAR_W, BAR_H)
 	hero_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hero_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hero_text.add_theme_font_override("font", LETTERS)
-	hero_text.add_theme_font_size_override("font_size", 14)
+	hero_text.add_theme_font_size_override("font_size", 13)
+	hero_text.add_theme_constant_override("line_spacing", -6)
 	hero_text.add_theme_color_override("font_color", Color("fff6e8"))
 	hero_text.add_theme_color_override("font_outline_color", Color("090711"))
 	hero_text.add_theme_constant_override("outline_size", 4)
@@ -587,7 +587,7 @@ func _update_hero_bar() -> void:
 ## Штатные полоски врагов убираем: вместо них — аккуратные, в стиле Slay the Spire.
 func _hide_base_bars() -> void:
 	for foe in enemies:
-		for key in ["bar_bg", "bar", "block_bar", "hp_text"]:
+		for key in ["bar_bg", "bar_frame", "bar", "block_bar", "hp_text"]:
 			var node = foe.get(key)
 			if node != null and is_instance_valid(node):
 				node.visible = false
@@ -637,7 +637,16 @@ func _make_status_strip(strip_name: String) -> HBoxContainer:
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return strip
 
-## Значок эффекта: картинка, число в углу и подсказка при наведении.
+## V78: значок эффекта — круглый медальон в цвет эффекта, иконка строго внутри,
+## число на тёмной «таблетке» снизу справа, подсказка при наведении.
+## Размеры задаются ПОСЛЕ режима растяжения: раньше иконка оставалась 128 px и закрывала врага.
+const STATUS_TINTS := {
+	"poison": Color("6fcf4a"), "burn": Color("ff8a3d"), "bleed": Color("e0445a"),
+	"frozen": Color("7fd4ff"), "freeze_resistance": Color("9fc8e8"), "boss_frost_weakening": Color("7fb6ff"),
+	"vulnerability": Color("ffb347"), "weakness": Color("b08cff"), "battle_strength": Color("ff6a5e"),
+	"regeneration": Color("63e0a0"), "thorns": Color("c9a26b"), "next_turn_block": Color("63b9ff"),
+}
+
 func _fill_status_strip(strip: HBoxContainer, entries: Array) -> void:
 	if not is_instance_valid(strip):
 		return
@@ -649,40 +658,65 @@ func _fill_status_strip(strip: HBoxContainer, entries: Array) -> void:
 		return
 	strip.set_meta("sig", signature)
 	for old in strip.get_children():
+		strip.remove_child(old)
 		old.queue_free()
 	for entry in entries:
 		var key := str(entry.get("key", ""))
 		var tex = STATUS_EFFECT_ICON_TEXTURES.get(key)
 		if not tex is Texture2D:
 			continue
+		var tint: Color = STATUS_TINTS.get(key, BRASS)
 		var cell := Panel.new()
 		cell.custom_minimum_size = Vector2(STATUS_ICON, STATUS_ICON)
+		cell.size = Vector2(STATUS_ICON, STATUS_ICON)
+		cell.clip_contents = false
 		cell.mouse_filter = Control.MOUSE_FILTER_PASS
 		cell.tooltip_text = str(entry.get("hint", key))
-		cell.add_theme_stylebox_override("panel", _bar_style(Color("120c1c", 0.86), 6, Color(BRASS.r, BRASS.g, BRASS.b, 0.55)))
+		var disc := StyleBoxFlat.new()
+		disc.bg_color = Color("150f20", 0.92)
+		disc.border_color = tint
+		disc.set_border_width_all(2)
+		disc.set_corner_radius_all(int(STATUS_ICON * 0.5))
+		disc.shadow_color = Color(0, 0, 0, 0.45)
+		disc.shadow_size = 3
+		cell.add_theme_stylebox_override("panel", disc)
 		var icon := TextureRect.new()
 		icon.texture = tex
-		icon.position = Vector2(2, 2)
-		icon.size = Vector2(STATUS_ICON - 4.0, STATUS_ICON - 4.0)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+		icon.offset_left = 5.0
+		icon.offset_top = 5.0
+		icon.offset_right = -5.0
+		icon.offset_bottom = -5.0
+		icon.custom_minimum_size = Vector2.ZERO
 		cell.add_child(icon)
 		var value := int(entry.get("value", 0))
 		if value > 0:
+			var pill := Panel.new()
+			pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var pill_w := 16.0 if value < 10 else 22.0
+			pill.position = Vector2(STATUS_ICON - pill_w + 4.0, STATUS_ICON - 12.0)
+			pill.size = Vector2(pill_w, 16.0)
+			var pill_box := StyleBoxFlat.new()
+			pill_box.bg_color = Color("0b0712", 0.96)
+			pill_box.border_color = tint
+			pill_box.set_border_width_all(1)
+			pill_box.set_corner_radius_all(7)
+			pill.add_theme_stylebox_override("panel", pill_box)
+			cell.add_child(pill)
 			var num := Label.new()
 			num.text = str(value)
-			num.position = Vector2(STATUS_ICON - 15.0, STATUS_ICON - 15.0)
-			num.size = Vector2(16, 16)
+			num.set_anchors_preset(Control.PRESET_FULL_RECT)
 			num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			num.add_theme_font_size_override("font_size", 12)
+			num.add_theme_constant_override("line_spacing", -4)
 			num.add_theme_color_override("font_color", Color("fff6e8"))
-			num.add_theme_color_override("font_outline_color", Color("090711"))
-			num.add_theme_constant_override("outline_size", 4)
 			num.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			cell.add_child(num)
+			pill.add_child(num)
 		strip.add_child(cell)
 
 func _build_enemy_bars() -> void:
@@ -694,11 +728,12 @@ func _build_enemy_bars() -> void:
 			continue
 		var width := clampf(float(foe.get("bar_fill_max_width", BAR_W - 2.0)) + 2.0, 120.0, BAR_W)
 		var art_h := _enemy_art_height(foe)
-		# Снизу вверх от макушки: эффекты, полоска HP, имя, намерение.
+		# V78: снизу вверх от макушки — эффекты (медальоны), полоска HP, имя, намерение.
+		# Эффекты стоят у самой головы, но не на ней: отступ HEAD_GAP от верхней точки арта.
 		var status_y := -art_h - HEAD_GAP - STATUS_ICON
-		var bar_y := status_y - 6.0 - BAR_H
-		var name_y := bar_y - 2.0 - NAME_H
-		var intent_y := name_y - 4.0 - 40.0
+		var bar_y := status_y - 5.0 - BAR_H
+		var name_y := bar_y - 1.0 - NAME_H
+		var intent_y := name_y - 2.0 - 40.0
 		# Очень высокий моб не должен уводить подписи за верх экрана.
 		var base: Vector2 = foe.get("base_pos", visual.position)
 		var lift := maxf(0.0, 46.0 - (base.y + intent_y))
@@ -745,8 +780,9 @@ func _build_enemy_bars() -> void:
 		text.size = Vector2(width, BAR_H)
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		text.add_theme_font_override("font", LETTERS)
-		text.add_theme_font_size_override("font_size", 14)
+		# V78: цифры строго внутри полоски — без завитушечного шрифта и межстрочного запаса.
+		text.add_theme_font_size_override("font_size", 13)
+		text.add_theme_constant_override("line_spacing", -6)
 		text.add_theme_color_override("font_color", Color("fff6e8"))
 		text.add_theme_color_override("font_outline_color", Color("090711"))
 		text.add_theme_constant_override("outline_size", 4)
@@ -754,7 +790,7 @@ func _build_enemy_bars() -> void:
 		bar.add_child(text)
 		var shield_parts := _bar_shield_badge()
 		var shield: Panel = shield_parts["badge"]
-		shield.position = Vector2(-34, 0)
+		shield.position = Vector2(-38, 0)
 		bar.add_child(shield)
 		var strip := _make_status_strip("EnemyStatusV77")
 		strip.position = Vector2(-130.0, status_y)
@@ -850,47 +886,23 @@ func _rewire_piles() -> void:
 		discard_btn.pressed.connect(func() -> void: _show_pile_panel(discard, "Сброс"))
 
 ## Миниатюра карты для панелей добора и сброса: настоящая карта, а не строка названия.
+## V78: миниатюра — настоящая карта игры в уменьшенном виде (как в руке), только для просмотра.
+const PILE_CARD_SIZE := Vector2(116, 162)
+
 func _card_thumb(card_name: String, spot: Vector2) -> Control:
 	var deck_mod = _architecture_modules.get("deck")
 	var info: Dictionary = deck_mod.card_info(card_name) if deck_mod != null else {}
-	var holder := Panel.new()
+	var holder := Control.new()
+	holder.custom_minimum_size = PILE_CARD_SIZE
+	holder.size = PILE_CARD_SIZE
 	holder.position = spot
-	holder.size = Vector2(92, 118)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_theme_stylebox_override("panel", _bar_style(Color("1a1327", 0.96), 7, Color("bd995d")))
-	var art := TextureRect.new()
-	var art_tex: Texture2D = _card_art_texture(info, card_name)
-	if art_tex != null:
-		art.texture = art_tex
-	art.position = Vector2(4, 4)
-	art.size = Vector2(84, 78)
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(art)
-	var cost := Label.new()
-	cost.text = str(int(info.get("cost", 0)))
-	cost.position = Vector2(5, 2)
-	cost.size = Vector2(20, 20)
-	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	cost.add_theme_font_size_override("font_size", 14)
-	cost.add_theme_color_override("font_color", Color("ffe9b8"))
-	cost.add_theme_color_override("font_outline_color", Color("0b0713"))
-	cost.add_theme_constant_override("outline_size", 4)
-	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(cost)
-	var title := Label.new()
-	title.text = card_name
-	title.position = Vector2(3, 84)
-	title.size = Vector2(86, 32)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_font_size_override("font_size", 11)
-	title.add_theme_color_override("font_color", Color("efe4f7"))
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(title)
+	var card: Button = make_card_frame(info, card_name, false, PILE_CARD_SIZE)
+	card.disabled = false
+	card.focus_mode = Control.FOCUS_NONE
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.position = Vector2.ZERO
+	holder.add_child(card)
 	return holder
 
 func _show_pile_panel(cards: Array, title_text: String) -> void:
@@ -904,13 +916,17 @@ func _show_pile_panel(cards: Array, title_text: String) -> void:
 	dim.z_index = 400
 	dim.z_as_relative = false
 	dim.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed:
+		# Колесо мыши прокручивает список карт, закрывает окно только щелчок.
+		if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 			dim.queue_free())
 	add_child(dim)
 	var panel := Panel.new()
 	panel.position = Vector2(VW * 0.5 - 350.0, VH * 0.5 - 310.0)
 	panel.size = Vector2(700, 620)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			dim.queue_free())
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color("141020", 0.98)
 	box.border_color = BRASS
@@ -938,21 +954,24 @@ func _show_pile_panel(cards: Array, title_text: String) -> void:
 		empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_child(empty)
 	else:
-		var gap := 10.0
-		var per_row := 6
-		for i in range(mini(cards.size(), 24)):
-			var thumb := _card_thumb(str(cards[i]), Vector2(28.0 + (i % per_row) * 102.0,
-				62.0 + (i / per_row) * 128.0))
-			panel.add_child(thumb)
-		if cards.size() > 24:
-			var more := Label.new()
-			more.text = "и ещё %d" % (cards.size() - 24)
-			more.position = Vector2(28, 578)
-			more.size = Vector2(300, 24)
-			more.add_theme_font_size_override("font_size", 13)
-			more.add_theme_color_override("font_color", Color("b9a8c8"))
-			more.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			panel.add_child(more)
+		# V78: в окне — те же карты, что и в руке (рамка, арт, стоимость, описание),
+		# сеткой по 5 в ряд с прокруткой. Самодельные миниатюры вылезали за рамку окна.
+		var scroll := ScrollContainer.new()
+		scroll.position = Vector2(22, 58)
+		scroll.size = Vector2(656, 512)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+		panel.add_child(scroll)
+		var grid := GridContainer.new()
+		grid.columns = 5
+		grid.add_theme_constant_override("h_separation", 14)
+		grid.add_theme_constant_override("v_separation", 14)
+		grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		scroll.add_child(grid)
+		var sorted_cards: Array = cards.duplicate()
+		sorted_cards.sort()
+		for card_name in sorted_cards:
+			grid.add_child(_card_thumb(str(card_name), Vector2.ZERO))
 	var hint := Label.new()
 	hint.text = "Нажми в любом месте, чтобы закрыть"
 	hint.position = Vector2(0, 584)
@@ -1035,6 +1054,9 @@ func update_ui() -> void:
 	_sync_crystals()
 	_refresh_enemy_rail()
 	_update_hero_bar()
+	# V78: базовый код на каждом обновлении снова включает старую полоску HP под ногами
+	# (пустую рамку) — гасим её тут же, а не один раз при постройке.
+	_hide_base_bars()
 	_update_enemy_bars()
 
 # ---------------------------------------------------------------- магазин
