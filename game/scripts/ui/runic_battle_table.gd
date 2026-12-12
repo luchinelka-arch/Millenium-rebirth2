@@ -18,6 +18,15 @@ var enemy_rail: Panel
 var enemy_rail_rows: Array = []
 var intent_icons := {}
 var _rail_signature := ""
+## Полоски здоровья в духе Slay the Spire: под ногами, с цифрами внутри и щитом слева.
+const BAR_W := 220.0
+const BAR_H := 16.0
+var hero_bar: Control
+var hero_fill: Panel
+var hero_text: Label
+var hero_shield: Panel
+var hero_shield_text: Label
+var enemy_bars := {}
 
 # ---------------------------------------------------------------- стили
 
@@ -144,6 +153,9 @@ func build_ui() -> void:
 		_filigree(rail, 12)
 		_polish_nav_icons()
 	_build_enemy_rail()
+	_build_hero_bar()
+	_tune_hand()
+	_rewire_piles()
 	_layout_table()
 
 ## Иконки верхней панели остаются штатные, подписи клавиш — тоже.
@@ -420,6 +432,265 @@ func _rebuild_enemy_rail(alive: Array) -> void:
 		enemy_rail_rows.append(row)
 		y += 52.0
 
+# ---------------------------------------------------------------- полоски здоровья
+
+func _bar_style(fill_colour: Color, radius: int, border_colour: Color) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill_colour
+	box.border_color = border_colour
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(radius)
+	return box
+
+func _bar_shield_badge() -> Dictionary:
+	var badge := Panel.new()
+	badge.size = Vector2(30, BAR_H)
+	badge.visible = false
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_theme_stylebox_override("panel", _bar_style(Color("0f1b2e"), 6, Color("63b9ff")))
+	var crest := TextureRect.new()
+	crest.texture = HUD_SHIELD_ART
+	crest.position = Vector2(2, 2)
+	crest.size = Vector2(12, 12)
+	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_child(crest)
+	var value := Label.new()
+	value.position = Vector2(14, 0)
+	value.size = Vector2(15, BAR_H)
+	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	value.add_theme_font_size_override("font_size", 12)
+	value.add_theme_color_override("font_color", Color("d3ebff"))
+	value.add_theme_color_override("font_outline_color", Color("090711"))
+	value.add_theme_constant_override("outline_size", 2)
+	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_child(value)
+	return {"badge": badge, "value": value}
+
+## Герой: тонкая полоска под ногами, как в Slay the Spire.
+## Большая прямоугольная плашка со статами и иконкой расы убрана совсем.
+func _build_hero_bar() -> void:
+	if is_instance_valid(player_stats_panel):
+		player_stats_panel.visible = false
+	hero_bar = Control.new()
+	hero_bar.name = "HeroBarV75"
+	hero_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero_bar.z_index = 126
+	hero_bar.z_as_relative = false
+	add_child(hero_bar)
+	var frame := Panel.new()
+	frame.name = "Frame"
+	frame.size = Vector2(BAR_W, BAR_H)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", _bar_style(Color("171021"), 8, Color("0a0713")))
+	hero_bar.add_child(frame)
+	hero_fill = Panel.new()
+	hero_fill.name = "Fill"
+	hero_fill.position = Vector2(2, 2)
+	hero_fill.size = Vector2(BAR_W - 4.0, BAR_H - 4.0)
+	hero_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero_fill.add_theme_stylebox_override("panel", _bar_style(Color("3f7fae"), 6, Color("7cc4e6")))
+	frame.add_child(hero_fill)
+	hero_text = Label.new()
+	hero_text.name = "Value"
+	hero_text.size = Vector2(BAR_W, BAR_H)
+	hero_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hero_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hero_text.add_theme_font_override("font", LETTERS)
+	hero_text.add_theme_font_size_override("font_size", 14)
+	hero_text.add_theme_color_override("font_color", Color("fff6e8"))
+	hero_text.add_theme_color_override("font_outline_color", Color("090711"))
+	hero_text.add_theme_constant_override("outline_size", 4)
+	hero_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(hero_text)
+	var shield_parts := _bar_shield_badge()
+	hero_shield = shield_parts["badge"]
+	hero_shield_text = shield_parts["value"]
+	hero_shield.position = Vector2(-34, 0)
+	frame.add_child(hero_shield)
+
+func _update_hero_bar() -> void:
+	if not is_instance_valid(hero_bar) or not is_instance_valid(player_visual):
+		return
+	hero_bar.position = player_visual.position + Vector2(-BAR_W * 0.5, 18.0)
+	var frac := clampf(float(player_hp) / maxf(1.0, float(player_max_hp)), 0.0, 1.0)
+	hero_fill.size.x = maxf(0.0, (BAR_W - 4.0) * frac)
+	hero_text.text = "%d/%d" % [maxi(0, player_hp), player_max_hp]
+	var block_total := maxi(0, player_block + stone_armor + armor_per_turn())
+	hero_shield.visible = block_total > 0
+	hero_shield_text.text = str(block_total)
+
+## Штатные полоски врагов убираем: вместо них — аккуратные, в стиле Slay the Spire.
+func _hide_base_bars() -> void:
+	for foe in enemies:
+		for key in ["bar_bg", "bar", "block_bar", "hp_text"]:
+			var node = foe.get(key)
+			if node != null and is_instance_valid(node):
+				node.visible = false
+
+func _build_enemy_bars() -> void:
+	enemy_bars.clear()
+	for i in range(enemies.size()):
+		var foe: Dictionary = enemies[i]
+		var visual = foe.get("visual")
+		if not is_instance_valid(visual):
+			continue
+		var width := float(foe.get("bar_fill_max_width", BAR_W - 2.0)) + 2.0
+		var bar := Panel.new()
+		bar.name = "EnemyBarV75"
+		bar.position = Vector2(-width * 0.5, 14.0)
+		bar.size = Vector2(width, BAR_H)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.z_index = 124
+		bar.z_as_relative = false
+		bar.add_theme_stylebox_override("panel", _bar_style(Color("171021"), 8, Color("0a0713")))
+		visual.add_child(bar)
+		var fill := Panel.new()
+		fill.position = Vector2(2, 2)
+		fill.size = Vector2(width - 4.0, BAR_H - 4.0)
+		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fill.add_theme_stylebox_override("panel", _bar_style(Color("cf4048"), 6, Color("ff9a9a")))
+		bar.add_child(fill)
+		var text := Label.new()
+		text.size = Vector2(width, BAR_H)
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		text.add_theme_font_override("font", LETTERS)
+		text.add_theme_font_size_override("font_size", 14)
+		text.add_theme_color_override("font_color", Color("fff6e8"))
+		text.add_theme_color_override("font_outline_color", Color("090711"))
+		text.add_theme_constant_override("outline_size", 4)
+		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.add_child(text)
+		var shield_parts := _bar_shield_badge()
+		var shield: Panel = shield_parts["badge"]
+		shield.position = Vector2(-34, 0)
+		bar.add_child(shield)
+		enemy_bars[i] = {"bar": bar, "fill": fill, "text": text, "width": width,
+			"shield": shield, "shield_text": shield_parts["value"]}
+
+func _update_enemy_bars() -> void:
+	for i in range(enemies.size()):
+		var foe: Dictionary = enemies[i]
+		if not enemy_bars.has(i):
+			continue
+		var parts: Dictionary = enemy_bars[i]
+		var bar: Panel = parts["bar"]
+		if not is_instance_valid(bar):
+			continue
+		var hp := maxi(0, int(foe.get("hp", 0)))
+		var max_hp := maxi(1, int(foe.get("max_hp", 1)))
+		bar.visible = hp > 0
+		if hp <= 0:
+			continue
+		var frac := clampf(float(hp) / float(max_hp), 0.0, 1.0)
+		var fill: Panel = parts["fill"]
+		fill.size.x = maxf(0.0, (float(parts["width"]) - 4.0) * frac)
+		(parts["text"] as Label).text = "%d/%d" % [hp, max_hp]
+		var guard := maxi(0, int(foe.get("block", 0)))
+		var shield: Panel = parts["shield"]
+		shield.visible = guard > 0
+		if guard > 0:
+			(parts["shield_text"] as Label).text = str(guard)
+
+# ---------------------------------------------------------------- стол и кучи
+
+## Карты больше не залезают на полоски врагов: рука опущена, а полоски рисуются поверх.
+func _tune_hand() -> void:
+	if not is_instance_valid(hand_panel):
+		return
+	hand_panel.position.y = VH - 274.0
+	hand_panel.z_index = 60
+	hand_panel.z_as_relative = false
+
+## Счётчики стопок: «Колода» открывает добор, «Сброс» — сброс. Раньше обе кнопки
+## открывали одну и ту же летопись карт, из-за чего сброс показывал не себя.
+func _rewire_piles() -> void:
+	var draw_btn := get_node_or_null("PileDrawV69") as Button
+	if draw_btn != null:
+		for conn in draw_btn.pressed.get_connections():
+			draw_btn.pressed.disconnect(conn["callable"])
+		draw_btn.pressed.connect(func() -> void: _show_pile_panel(deck, "Колода добора"))
+	var discard_btn := get_node_or_null("PileDiscardV69") as Button
+	if discard_btn != null:
+		for conn in discard_btn.pressed.get_connections():
+			discard_btn.pressed.disconnect(conn["callable"])
+		discard_btn.pressed.connect(func() -> void: _show_pile_panel(discard, "Сброс"))
+
+func _show_pile_panel(cards: Array, title_text: String) -> void:
+	if get_node_or_null("PilePanelV75") != null:
+		return
+	var dim := ColorRect.new()
+	dim.name = "PilePanelV75"
+	dim.color = Color(0.02, 0.015, 0.035, 0.78)
+	dim.size = Vector2(VW, VH)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.z_index = 400
+	dim.z_as_relative = false
+	dim.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed:
+			dim.queue_free())
+	add_child(dim)
+	var panel := Panel.new()
+	panel.position = Vector2(VW * 0.5 - 330.0, VH * 0.5 - 230.0)
+	panel.size = Vector2(660.0, 460.0)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("141020", 0.98)
+	box.border_color = BRASS
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(10)
+	panel.add_theme_stylebox_override("panel", box)
+	dim.add_child(panel)
+	var title := Label.new()
+	title.text = "%s  ·  %d" % [title_text, cards.size()]
+	title.position = Vector2(0, 14)
+	title.size = Vector2(660, 32)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", LETTERS)
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", VELLUM)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(title)
+	if cards.is_empty():
+		var empty := Label.new()
+		empty.text = "Пусто"
+		empty.position = Vector2(0, 200)
+		empty.size = Vector2(660, 30)
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.add_theme_color_override("font_color", Color("9c8fa8"))
+		empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(empty)
+	else:
+		var counts := {}
+		for card_name in cards:
+			var key := str(card_name)
+			counts[key] = int(counts.get(key, 0)) + 1
+		var names: Array = counts.keys()
+		names.sort()
+		var per_col := 12
+		for i in range(mini(names.size(), 48)):
+			var row := Label.new()
+			var name_text := str(names[i])
+			var amount := int(counts[names[i]])
+			row.text = "• %s%s" % [name_text, ("  ×%d" % amount) if amount > 1 else ""]
+			row.position = Vector2(36 + (i / per_col) * 300, 62 + (i % per_col) * 30)
+			row.size = Vector2(290, 26)
+			row.add_theme_font_size_override("font_size", 14)
+			row.add_theme_color_override("font_color", Color("e8dcf2"))
+			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			panel.add_child(row)
+	var hint := Label.new()
+	hint.text = "Нажми в любом месте, чтобы закрыть"
+	hint.position = Vector2(0, 424)
+	hint.size = Vector2(660, 24)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", Color("8d7f9a"))
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(hint)
+
 # ---------------------------------------------------------------- враги
 
 func _build_enemy_visuals() -> void:
@@ -457,6 +728,8 @@ func _build_enemy_visuals() -> void:
 			num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			num.add_theme_font_size_override("font_size", 19)
+	_hide_base_bars()
+	_build_enemy_bars()
 	_rail_signature = ""
 
 ## Всплывающая панель врага больше не нужна: имя, HP и намерение видны всегда.
@@ -482,14 +755,8 @@ func update_ui() -> void:
 	_apply_intent_icons()
 	_sync_crystals()
 	_refresh_enemy_rail()
-	# Блок показываем только когда он есть: пустой значок сбивал с толку.
-	var block_total := maxi(0, player_block + stone_armor + armor_per_turn())
-	var shield_icon := player_stats_panel.get_node_or_null("RuniBlockShieldIconV55") as TextureRect
-	var armor_label_node := player_stats_panel.get_node_or_null("RuniBlockValueV55") as Label
-	if shield_icon != null:
-		shield_icon.visible = block_total > 0
-	if armor_label_node != null:
-		armor_label_node.visible = block_total > 0
+	_update_hero_bar()
+	_update_enemy_bars()
 
 # ---------------------------------------------------------------- магазин
 
