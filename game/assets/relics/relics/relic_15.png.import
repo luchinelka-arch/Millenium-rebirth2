@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bvafsrfrbf3vm"
-path="res://.godot/imported/relic_15.png-75971677b4198598fb313fee3bfa29b7.ctex"
+uid="uid://j2i2ms9qpbikc"
+path="res://.godot/imported/relic_15.png-093e71cabb35227932b04e96f74335e2.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/relics/relics/relic_15.png"
-dest_files=["res://.godot/imported/relic_15.png-75971677b4198598fb313fee3bfa29b7.ctex"]
+dest_files=["res://.godot/imported/relic_15.png-093e71cabb35227932b04e96f74335e2.ctex"]
 
 [params]
 
