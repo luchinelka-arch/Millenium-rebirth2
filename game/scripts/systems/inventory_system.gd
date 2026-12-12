@@ -268,6 +268,59 @@ func _close_battle_potion_bag() -> void:
 		_game.potion_bag_popup.queue_free()
 	_game.potion_bag_popup = null
 
+## V79: «Сумка алхимика» — пять ячеек-флаконов в ряд, как пояс зелий в роглайках.
+## Каждая ячейка: флакон на светящейся подставке цвета зелья, имя, эффект и «Выпить» при наведении.
+## Пустые ячейки видны, чтобы было понятно, сколько ещё влезет.
+const BAG_GOLD := Color("e0b25a")
+const BAG_VELLUM := Color("ffe5ab")
+const BAG_INK := Color("090713")
+const BAG_FONT_PATH := "res://assets/fonts/CormorantSC-Bold.ttf"
+
+func _bag_font() -> Font:
+	if ResourceLoader.exists(BAG_FONT_PATH):
+		return load(BAG_FONT_PATH) as Font
+	return null
+
+func _bag_tex(path: String) -> Texture2D:
+	if ResourceLoader.exists(path):
+		var res = load(path)
+		if res is Texture2D:
+			return res
+	if FileAccess.file_exists(path):
+		var img := Image.new()
+		if img.load(path) == OK:
+			return ImageTexture.create_from_image(img)
+	return null
+
+func _bag_label(text_value: String, font_size: int, colour: Color, rect: Rect2, align := HORIZONTAL_ALIGNMENT_CENTER, title_font := false) -> Label:
+	var label := Label.new()
+	label.text = text_value
+	label.position = rect.position
+	label.size = rect.size
+	label.horizontal_alignment = align
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if title_font:
+		var f := _bag_font()
+		if f != null:
+			label.add_theme_font_override("font", f)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", colour)
+	label.add_theme_color_override("font_outline_color", BAG_INK)
+	label.add_theme_constant_override("outline_size", 4 if title_font else 3)
+	return label
+
+func _bag_box(fill: Color, edge: Color, radius := 10, width := 1) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = edge
+	box.set_border_width_all(width)
+	box.set_corner_radius_all(radius)
+	box.shadow_color = Color(0, 0, 0, 0.5)
+	box.shadow_size = 8
+	return box
+
 func _show_battle_potion_bag() -> void:
 	_game._close_battle_potion_bag()
 	if _game.potions.is_empty() or _game.run_finished or _game.busy or _game._all_enemies_dead():
@@ -284,147 +337,216 @@ func _show_battle_potion_bag() -> void:
 	var shade = ColorRect.new()
 	shade.name = "BattlePotionBagOutsideDismiss"
 	shade.size = Vector2(_game.VW, _game.VH)
-	shade.color = Color(0.0, 0.0, 0.0, 0.14)
+	shade.color = Color(0.01, 0.005, 0.03, 0.55)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	shade.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			_game._close_battle_potion_bag())
 	popup.add_child(shade)
-	var panel = Panel.new()
+
+	var slots: int = _game.MAX_POTIONS
+	var slot_w := 158.0
+	var slot_h := 252.0
+	var slot_gap := 14.0
+	var pad := 30.0
+	var panel := Panel.new()
 	panel.name = "BattlePotionBagPanel"
-	panel.size = Vector2(850.0, 450.0)
-	# Modal content stays at a readable physical size on 1280×720 and 1600×900,
-	# while retaining its native layout at Full HD.
-	var bag_ui_scale = _game._battle_display_ui_scale()
+	panel.size = Vector2(pad * 2.0 + float(slots) * slot_w + float(slots - 1) * slot_gap, 392.0)
+	var bag_ui_scale: float = _game._battle_display_ui_scale()
 	panel.scale = Vector2(bag_ui_scale, bag_ui_scale)
 	panel.position = Vector2(maxf(18.0, (_game.VW - panel.size.x * bag_ui_scale) * 0.5), maxf(18.0, (_game.VH - panel.size.y * bag_ui_scale) * 0.5 - 12.0 * bag_ui_scale))
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var panel_style = StyleBoxFlat.new()
-	panel_style.bg_color = Color("110d20", 0.98)
-	panel_style.border_color = Color("9874ca", 0.95)
-	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(13)
-	panel_style.shadow_color = Color("06040f", 0.76)
-	panel_style.shadow_size = 14
+	var panel_style := _bag_box(Color("0d0915", 0.97), Color(BAG_GOLD, 0.60), 12, 1)
+	panel_style.shadow_size = 18
+	panel_style.shadow_color = Color(0, 0, 0, 0.7)
 	panel.add_theme_stylebox_override("panel", panel_style)
 	popup.add_child(panel)
-	var title = Label.new()
-	title.name = "BattlePotionBagTitle"
-	title.text = "СУМКА АЛХИМИКА  ·  %d / %d" % [_game.potions.size(), _game.MAX_POTIONS]
-	title.position = Vector2(18.0, 8.0)
-	title.size = Vector2(680.0, 28.0)
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 17)
-	title.add_theme_color_override("font_color", Color("f0d7ff"))
-	title.add_theme_color_override("font_outline_color", Color("080610"))
-	title.add_theme_constant_override("outline_size", 3)
+	# Золотые уголки из набора интерфейса.
+	var tl := _bag_tex("res://assets/ui/v60/decor_v60/corner_gold_tl.png")
+	var tr := _bag_tex("res://assets/ui/v60/decor_v60/corner_gold_tr.png")
+	if tl != null and tr != null:
+		var cs := Vector2(44, 44)
+		for spec in [[tl, Vector2(-6, -6), false], [tr, Vector2(panel.size.x - cs.x + 6, -6), false], [tr, Vector2(-6, panel.size.y - cs.y + 6), true], [tl, Vector2(panel.size.x - cs.x + 6, panel.size.y - cs.y + 6), true]]:
+			var corner := TextureRect.new()
+			corner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			corner.stretch_mode = TextureRect.STRETCH_SCALE
+			corner.texture = spec[0]
+			corner.position = spec[1]
+			corner.size = cs
+			corner.flip_h = bool(spec[2])
+			corner.flip_v = bool(spec[2])
+			corner.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			panel.add_child(corner)
+
+	var title := _bag_label("СУМКА АЛХИМИКА", 28, BAG_VELLUM, Rect2(0, 12, panel.size.x, 36), HORIZONTAL_ALIGNMENT_CENTER, true)
+	title.name = "BattlePotionBagWindowTitle"
 	panel.add_child(title)
-	var hint = Label.new()
-	hint.text = "Выбери флакон — он сразу применится к текущему бою."
-	hint.position = Vector2(19.0, 34.0)
-	hint.size = Vector2(680.0, 20.0)
-	hint.add_theme_font_size_override("font_size", 11)
-	hint.add_theme_color_override("font_color", Color("bdb0d3"))
-	panel.add_child(hint)
+	var divider := _bag_tex("res://assets/ui/v60/decor_v60/divider_gold_short.png")
+	if divider != null:
+		var d := TextureRect.new()
+		d.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		d.stretch_mode = TextureRect.STRETCH_SCALE
+		d.texture = divider
+		d.size = Vector2(300, 36)
+		d.position = Vector2((panel.size.x - 300.0) * 0.5, 44)
+		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(d)
+	var count_label := _bag_label("%d / %d" % [_game.potions.size(), slots], 15, Color("cdbfe0"), Rect2(pad, 20, 120, 24), HORIZONTAL_ALIGNMENT_LEFT, true)
+	count_label.name = "BattlePotionBagCountLabel"
+	panel.add_child(count_label)
+
 	var close = Button.new()
 	close.name = "BattlePotionBagClose"
-	close.text = "ЗАКРЫТЬ"
-	close.position = Vector2(738.0, 10.0)
-	close.size = Vector2(94.0, 28.0)
+	close.text = "✕"
+	close.tooltip_text = "Закрыть"
+	close.position = Vector2(panel.size.x - pad - 34.0, 16.0)
+	close.size = Vector2(34.0, 34.0)
 	close.focus_mode = Control.FOCUS_NONE
+	close.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	close.set_meta("runi_keep_legacy_skin", true)
+	var close_box := _bag_box(Color("150f1f", 0.9), Color("8f74b8", 0.7), 17, 1)
+	close_box.shadow_size = 0
+	var close_hover := close_box.duplicate() as StyleBoxFlat
+	close_hover.border_color = BAG_GOLD
+	close_hover.bg_color = Color("2a1d38", 1.0)
+	close.add_theme_stylebox_override("normal", close_box)
+	close.add_theme_stylebox_override("hover", close_hover)
+	close.add_theme_stylebox_override("pressed", close_hover)
+	close.add_theme_stylebox_override("focus", close_box)
+	close.add_theme_font_size_override("font_size", 16)
+	close.add_theme_color_override("font_color", Color("d9cdea"))
+	close.add_theme_color_override("font_hover_color", Color.WHITE)
 	close.pressed.connect(_game._close_battle_potion_bag)
-	_game.style_button(close, Color("8060a5"))
 	panel.add_child(close)
-	var slot_gap_x = 12.0
-	var slot_gap_y = 10.0
-	var slot_width = 398.0
-	var slot_height = 100.0
-	var visible_potion_count = mini(_game.potions.size(), _game.MAX_POTIONS)
-	var grid_width = slot_width * 2.0 + slot_gap_x
-	var grid_start_x = (panel.size.x - grid_width) * 0.5
-	var row_count = int(ceil(float(visible_potion_count) / 2.0))
-	var grid_start_y = maxf(70.0, (panel.size.y - (float(row_count) * slot_height + float(maxi(0, row_count - 1)) * slot_gap_y)) * 0.5 + 28.0)
-	for i in range(visible_potion_count):
-		var pname = str(_game.potions[i])
+
+	var row_y := 92.0
+	var visible_potion_count = mini(_game.potions.size(), slots)
+	for i in range(slots):
+		var slot_x := pad + float(i) * (slot_w + slot_gap)
+		if i >= visible_potion_count:
+			var empty := Panel.new()
+			empty.name = "BattlePotionBagEmpty_%d" % i
+			empty.position = Vector2(slot_x, row_y)
+			empty.size = Vector2(slot_w, slot_h)
+			empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var eb := _bag_box(Color("0f0b17", 0.6), Color("3e3350", 0.7), 10, 1)
+			eb.shadow_size = 0
+			empty.add_theme_stylebox_override("panel", eb)
+			panel.add_child(empty)
+			var socket := Panel.new()
+			socket.position = Vector2((slot_w - 76.0) * 0.5, 44)
+			socket.size = Vector2(76, 76)
+			socket.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var sk := _bag_box(Color(0, 0, 0, 0.25), Color("3e3350", 0.8), 38, 1)
+			sk.shadow_size = 0
+			socket.add_theme_stylebox_override("panel", sk)
+			empty.add_child(socket)
+			empty.add_child(_bag_label("Пустая ячейка", 14, Color("6f6683"), Rect2(0, 140, slot_w, 24), HORIZONTAL_ALIGNMENT_CENTER, true))
+			continue
+		var pname: String = str(_game.potions[i])
 		if not _game.POTION_DEFS.has(pname):
 			continue
 		var pdef: Dictionary = _game.POTION_DEFS[pname]
-		var accent = Color(pdef.get("color", Color("b48ada")))
-		var item_button = Button.new()
+		var accent: Color = Color(pdef.get("color", Color("b48ada")))
+		var item_button := Button.new()
 		item_button.name = "BattlePotionBagItem_%d" % i
 		item_button.text = ""
-		var row_index = int(i / 2)
-		var column_index = i % 2
-		var center_last_card = visible_potion_count % 2 == 1 and i == visible_potion_count - 1 and row_index == row_count - 1
-		var card_x = (panel.size.x - slot_width) * 0.5 if center_last_card else grid_start_x + float(column_index) * (slot_width + slot_gap_x)
-		item_button.position = Vector2(card_x, grid_start_y + float(row_index) * (slot_height + slot_gap_y))
-		item_button.size = Vector2(slot_width, slot_height)
+		item_button.position = Vector2(slot_x, row_y)
+		item_button.size = Vector2(slot_w, slot_h)
 		item_button.focus_mode = Control.FOCUS_NONE
-		item_button.clip_contents = true
+		item_button.clip_contents = false
 		item_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		item_button.tooltip_text = "%s\n%s\nОдноразовое зелье: нажми, чтобы использовать." % [pname, str(pdef.get("desc", ""))]
-		var item_style = StyleBoxFlat.new()
-		item_style.bg_color = Color("1b142b", 0.98)
-		item_style.border_color = Color(accent.r, accent.g, accent.b, 0.72)
-		item_style.set_border_width_all(1)
-		item_style.set_corner_radius_all(8)
-		item_button.add_theme_stylebox_override("normal", item_style)
-		var item_hover = item_style.duplicate() as StyleBoxFlat
-		item_hover.bg_color = Color("302044", 0.99)
-		item_hover.border_color = accent.lightened(0.24)
+		item_button.set_meta("runi_keep_legacy_skin", true)
+		var effect_display: String = str(pdef.get("desc", ""))
+		if pname == "Дымовая бомба":
+			effect_display = "Обычные враги пропускают 1 ход. Боссы ослабляются."
+		item_button.tooltip_text = "%s\n%s\nОдноразовое зелье: нажми, чтобы выпить." % [pname, effect_display]
+		var item_style := _bag_box(Color("160f22", 0.97), Color(accent, 0.55), 10, 1)
+		item_style.shadow_size = 4
+		var item_hover := item_style.duplicate() as StyleBoxFlat
+		item_hover.bg_color = Color("22172f", 1.0)
+		item_hover.border_color = accent.lightened(0.25)
 		item_hover.set_border_width_all(2)
+		item_hover.shadow_color = Color(accent, 0.45)
+		item_hover.shadow_size = 16
+		item_button.add_theme_stylebox_override("normal", item_style)
 		item_button.add_theme_stylebox_override("hover", item_hover)
-		item_button.add_theme_stylebox_override("focus", item_hover)
+		item_button.add_theme_stylebox_override("focus", item_style)
 		item_button.add_theme_stylebox_override("pressed", item_hover)
-		var bottle = TextureRect.new()
+		# Номер ячейки в уголке.
+		item_button.add_child(_bag_label(str(i + 1), 13, Color("8f84a3"), Rect2(8, 4, 20, 20), HORIZONTAL_ALIGNMENT_LEFT, true))
+		# Светящаяся подставка цвета зелья.
+		var socket_glow := Panel.new()
+		socket_glow.name = "PotionSocketGlow"
+		socket_glow.position = Vector2((slot_w - 96.0) * 0.5, 22)
+		socket_glow.size = Vector2(96, 96)
+		socket_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var gb := StyleBoxFlat.new()
+		gb.bg_color = Color(accent.r, accent.g, accent.b, 0.16)
+		gb.border_color = Color(accent.r, accent.g, accent.b, 0.55)
+		gb.set_border_width_all(1)
+		gb.set_corner_radius_all(48)
+		gb.shadow_color = Color(accent.r, accent.g, accent.b, 0.35)
+		gb.shadow_size = 14
+		socket_glow.add_theme_stylebox_override("panel", gb)
+		item_button.add_child(socket_glow)
+		var bottle := TextureRect.new()
 		bottle.name = "PotionBottleArt"
 		bottle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		bottle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		bottle.custom_minimum_size = Vector2.ZERO
-		bottle.position = Vector2(12.0, 16.0)
-		bottle.size = Vector2(64.0, 68.0)
-		bottle.clip_contents = true
 		bottle.texture = _game._potion_art_texture(pdef)
 		if bottle.texture == null:
 			bottle.texture = _game._potion_pixel_icon_texture(pdef)
+		bottle.position = Vector2((slot_w - 80.0) * 0.5, 30)
+		bottle.size = Vector2(80, 80)
+		bottle.pivot_offset = Vector2(40, 40)
 		bottle.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		bottle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		item_button.add_child(bottle)
-		bottle.size = Vector2(64.0, 68.0)
-		var item_name = Label.new()
+		var item_name := _bag_label(pname, 17, Color("f4ead9"), Rect2(8, 124, slot_w - 16, 44), HORIZONTAL_ALIGNMENT_CENTER, true)
 		item_name.name = "PotionName"
-		item_name.text = pname
-		item_name.position = Vector2(88.0, 10.0)
-		item_name.size = Vector2(296.0, 36.0)
-		item_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		item_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		item_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		item_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		item_name.add_theme_font_size_override("font_size", 16)
-		item_name.add_theme_color_override("font_color", Color("f0e5f8"))
-		item_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		item_button.add_child(item_name)
-		var item_effect = Label.new()
+		var line := ColorRect.new()
+		line.color = Color(accent.r, accent.g, accent.b, 0.45)
+		line.position = Vector2(30, 170)
+		line.size = Vector2(slot_w - 60, 1)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		item_button.add_child(line)
+		var item_effect := _bag_label(effect_display, 13, Color("cbbfdc"), Rect2(10, 176, slot_w - 20, 46), HORIZONTAL_ALIGNMENT_CENTER)
 		item_effect.name = "PotionEffect"
-		var effect_display = str(pdef.get("desc", ""))
-		if pname == "Дымовая бомба":
-			effect_display = "Обычные враги пропускают 1 ход.\nБоссы ослабляются."
-		item_effect.text = effect_display
-		item_effect.position = Vector2(88.0, 48.0)
-		item_effect.size = Vector2(296.0, 43.0)
-		item_effect.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		item_effect.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		item_effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		item_effect.clip_text = false
+		item_effect.clip_text = true
+		item_effect.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		item_effect.max_lines_visible = 3
 		item_effect.add_theme_font_size_override("font_size", 12)
-		item_effect.add_theme_color_override("font_color", Color("c9bddc"))
-		item_effect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		item_button.add_child(item_effect)
+		var drink := _bag_label("ВЫПИТЬ", 15, BAG_GOLD, Rect2(0, slot_h - 28, slot_w, 22), HORIZONTAL_ALIGNMENT_CENTER, true)
+		drink.name = "PotionDrinkHint"
+		drink.modulate.a = 0.35
+		item_button.add_child(drink)
+		item_button.mouse_entered.connect(func() -> void:
+			var tw: Tween = item_button.create_tween().set_parallel(true)
+			tw.tween_property(bottle, "scale", Vector2(1.12, 1.12), 0.12)
+			tw.tween_property(bottle, "position:y", 24.0, 0.12)
+			tw.tween_property(drink, "modulate:a", 1.0, 0.12))
+		item_button.mouse_exited.connect(func() -> void:
+			var tw: Tween = item_button.create_tween().set_parallel(true)
+			tw.tween_property(bottle, "scale", Vector2.ONE, 0.12)
+			tw.tween_property(bottle, "position:y", 30.0, 0.12)
+			tw.tween_property(drink, "modulate:a", 0.35, 0.12))
 		var index = i
 		item_button.pressed.connect(func() -> void:
 			_game._close_battle_potion_bag()
 			_game.use_potion(index))
 		panel.add_child(item_button)
+	panel.add_child(_bag_label("Нажми на флакон, чтобы выпить его сразу в этом бою  ·  клик мимо окна — закрыть", 13, Color("9d91b3"), Rect2(0, panel.size.y - 40, panel.size.x, 24)))
+	# Появление: лёгкий подъём и проявление.
+	panel.modulate.a = 0.0
+	var appear_y: float = panel.position.y
+	panel.position.y = appear_y + 14.0
+	var appear: Tween = panel.create_tween().set_parallel(true)
+	appear.tween_property(panel, "modulate:a", 1.0, 0.16)
+	appear.tween_property(panel, "position:y", appear_y, 0.18).set_ease(Tween.EASE_OUT)
 
 func show_relics_panel() -> void:
 	if _game.settings_panel and is_instance_valid(_game.settings_panel): return

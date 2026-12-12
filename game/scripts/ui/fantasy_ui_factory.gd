@@ -1160,7 +1160,7 @@ func _mk_top_btn(txt: String, bx: float, tooltip: String, cb: Callable, icon_key
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var hotkeys = {"ЖУРНАЛ":"Q", "ТАЛАНТЫ":"T", "ИНВЕНТАРЬ":"I", "РЕЛИКВИИ":"L", "КОЛОДА":"C", "ЗЕЛЬЯ":"P", "СПУТНИКИ":"K", "БЕСТИАРИЙ":"B", "ДОСТИЖЕНИЯ":"O"}
-	var short_names = {"ЖУРНАЛ":"Журнал", "ТАЛАНТЫ":"Таланты", "ИНВЕНТАРЬ":"Рюкзак", "РЕЛИКВИИ":"Реликвии", "КОЛОДА":"Колода", "ЗЕЛЬЯ":"Зелья", "СПУТНИКИ":"Спутники", "БЕСТИАРИЙ":"Бестиарий", "ДОСТИЖЕНИЯ":"Награды"}
+	var short_names = {"ЖУРНАЛ":"Журнал", "ТАЛАНТЫ":"Таланты", "ИНВЕНТАРЬ":"Рюкзак", "РЕЛИКВИИ":"Реликвии", "КОЛОДА":"Колода", "ЗЕЛЬЯ":"Зелья", "СПУТНИКИ":"Спутники", "БЕСТИАРИЙ":"Бестиарий", "ДОСТИЖЕНИЯ":"Достижения"}
 	b.tooltip_text = "%s\nГорячая клавиша: %s" % [tooltip, str(hotkeys.get(txt, "—"))]
 	var normal = StyleBoxFlat.new()
 	normal.bg_color = Color("151020", 0.94)
@@ -1198,7 +1198,9 @@ func _mk_top_btn(txt: String, bx: float, tooltip: String, cb: Callable, icon_key
 	caption.size = Vector2(88.0, 22.0)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption.add_theme_font_size_override("font_size", 13)
+	# «Достижения» — самое длинное слово панели: шрифт чуть меньше, чтобы подпись не вылезала за кнопку 88 px.
+	caption.add_theme_font_size_override("font_size", 12 if caption.text.length() > 9 else 13)
+	caption.clip_text = true
 	caption.add_theme_color_override("font_color", Color("efe3ff"))
 	caption.add_theme_color_override("font_outline_color", Color("090713"))
 	caption.add_theme_constant_override("outline_size", 3)
