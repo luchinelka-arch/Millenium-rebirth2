@@ -21,6 +21,10 @@ var _rail_signature := ""
 ## Полоски здоровья в духе Slay the Spire: под ногами, с цифрами внутри и щитом слева.
 const BAR_W := 220.0
 const BAR_H := 16.0
+## V77: столбик над головой — отступ от макушки, высота имени и значка эффекта.
+const HEAD_GAP := 8.0
+const NAME_H := 20.0
+const STATUS_ICON := 26.0
 var hero_bar: Control
 var hero_fill: Panel
 var hero_text: Label
@@ -29,6 +33,7 @@ var hero_shield_text: Label
 var hero_guard: Panel
 var hero_guard_text: Label
 var enemy_bars := {}
+var hero_status_strip: HBoxContainer
 
 # ---------------------------------------------------------------- стили
 
@@ -327,7 +332,11 @@ func _layout_enemy_rail() -> void:
 	enemy_rail.size = Vector2(292, 16 + count * 52)
 	enemy_rail.position = Vector2(VW - 316, 132)
 
-func _alive_enemies() -> Array:
+## V77: раньше эта функция называлась _alive_enemies() и ПОДМЕНЯЛА общую функцию игры.
+## Общая отдаёт самих врагов, а эта — обёртки {index, foe}. Карты, выстрел Лиры и «Добивание»
+## брали у обёртки поле hp, получали ошибку посреди хода — враг не умирал, а игра оставалась
+## «занятой» и больше не реагировала. Теперь у рейки своё имя, общая функция не тронута.
+func _alive_enemy_entries() -> Array:
 	var alive: Array = []
 	for i in range(enemies.size()):
 		var foe: Dictionary = enemies[i]
@@ -338,7 +347,7 @@ func _alive_enemies() -> Array:
 func _refresh_enemy_rail() -> void:
 	if not is_instance_valid(enemy_rail):
 		return
-	var alive := _alive_enemies()
+	var alive := _alive_enemy_entries()
 	enemy_rail.visible = not alive.is_empty()
 	if not enemy_rail.visible:
 		return
@@ -480,7 +489,12 @@ func _build_hero_bar() -> void:
 	hero_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_bar.z_index = 126
 	hero_bar.z_as_relative = false
-	add_child(hero_bar)
+	# V77: полоска — часть фигуры Руни: прячется на карте и в меню вместе с ним.
+	if is_instance_valid(player_visual):
+		player_visual.add_child(hero_bar)
+	else:
+		hero_bar.add_to_group("battle_overlay_hide")
+		add_child(hero_bar)
 	var frame := Panel.new()
 	frame.name = "Frame"
 	frame.size = Vector2(BAR_W, BAR_H)
@@ -532,11 +546,30 @@ func _build_hero_bar() -> void:
 	hero_guard_text.visible = false
 	hero_guard_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_bar.add_child(hero_guard_text)
+	# V77: эффекты Руни (яд, слабость, сила…) — строкой значков над полоской HP.
+	# Раньше они жили в панели характеристик, которую экран боя прячет, и не были видны вовсе.
+	hero_status_strip = _make_status_strip("HeroStatusV77")
+	hero_status_strip.position = Vector2(0.0, -STATUS_ICON - 6.0)
+	hero_status_strip.size = Vector2(BAR_W, STATUS_ICON)
+	hero_bar.add_child(hero_status_strip)
+
+## Высота Руни над линией ног: в кадрах v68 макушка на y≈7, ноги на y=313 (≈306 px),
+## на экране — с масштабом спрайта (0.74 → ≈226 px). Полоска встаёт сразу над головой.
+func _hero_art_height() -> float:
+	if is_instance_valid(runi_battle_sprite):
+		return 306.0 * absf(runi_battle_sprite.scale.y)
+	return 226.0
 
 func _update_hero_bar() -> void:
 	if not is_instance_valid(hero_bar) or not is_instance_valid(player_visual):
 		return
-	hero_bar.position = player_visual.position + Vector2(-BAR_W * 0.5, 18.0)
+	# V77: над головой Руни, как у врагов. Под ногами полоска заходила на руку карт.
+	var head_offset := Vector2(-BAR_W * 0.5, -_hero_art_height() - HEAD_GAP - BAR_H)
+	if hero_bar.get_parent() == player_visual:
+		# Фигура покачивается при ударе — полоску держим над исходной точкой.
+		hero_bar.position = (base_player_pos - player_visual.position) + head_offset
+	else:
+		hero_bar.position = player_visual.position + head_offset
 	var frac := clampf(float(player_hp) / maxf(1.0, float(player_max_hp)), 0.0, 1.0)
 	hero_fill.size.x = maxf(0.0, (BAR_W - 4.0) * frac)
 	hero_text.text = "%d/%d" % [maxi(0, player_hp), player_max_hp]
@@ -547,6 +580,9 @@ func _update_hero_bar() -> void:
 	hero_guard_text.visible = block_total > 0
 	hero_guard.size.x = minf(BAR_W, float(block_total) * 8.0)
 	hero_guard_text.text = "БЛОК %d" % block_total
+	if is_instance_valid(hero_status_strip):
+		var hero_effects: Array = _player_status_badges().filter(func(entry): return str(entry.get("key", "")) != "block")
+		_fill_status_strip(hero_status_strip, hero_effects)
 
 ## Штатные полоски врагов убираем: вместо них — аккуратные, в стиле Slay the Spire.
 func _hide_base_bars() -> void:
@@ -581,6 +617,74 @@ func _ensure_live_target() -> void:
 			combat._set_locked_target(i)
 			return
 
+## V77: всё о враге — в одном столбике НАД головой: намерение, имя, полоска HP с блоком
+## и строка эффектов (яд, горение, уязвимость…). Под ногами больше ничего нет, поэтому
+## рука карт ничего не закрывает. Полоска висит на фигуре врага и двигается вместе с ним.
+func _enemy_art_height(foe: Dictionary) -> float:
+	var visual = foe.get("visual")
+	if not is_instance_valid(visual):
+		return 180.0
+	var spr: Sprite2D = visual.get_node_or_null("EnemyBodySprite") as Sprite2D
+	if spr == null or spr.texture == null:
+		return 180.0
+	return float(spr.texture.get_height()) * absf(spr.scale.y)
+
+func _make_status_strip(strip_name: String) -> HBoxContainer:
+	var strip := HBoxContainer.new()
+	strip.name = strip_name
+	strip.alignment = BoxContainer.ALIGNMENT_CENTER
+	strip.add_theme_constant_override("separation", 4)
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return strip
+
+## Значок эффекта: картинка, число в углу и подсказка при наведении.
+func _fill_status_strip(strip: HBoxContainer, entries: Array) -> void:
+	if not is_instance_valid(strip):
+		return
+	var signature := ""
+	for entry in entries:
+		signature += "%s:%s;" % [str(entry.get("key", "")), str(entry.get("value", 0))]
+	strip.visible = not entries.is_empty()
+	if str(strip.get_meta("sig", "-")) == signature:
+		return
+	strip.set_meta("sig", signature)
+	for old in strip.get_children():
+		old.queue_free()
+	for entry in entries:
+		var key := str(entry.get("key", ""))
+		var tex = STATUS_EFFECT_ICON_TEXTURES.get(key)
+		if not tex is Texture2D:
+			continue
+		var cell := Panel.new()
+		cell.custom_minimum_size = Vector2(STATUS_ICON, STATUS_ICON)
+		cell.mouse_filter = Control.MOUSE_FILTER_PASS
+		cell.tooltip_text = str(entry.get("hint", key))
+		cell.add_theme_stylebox_override("panel", _bar_style(Color("120c1c", 0.86), 6, Color(BRASS.r, BRASS.g, BRASS.b, 0.55)))
+		var icon := TextureRect.new()
+		icon.texture = tex
+		icon.position = Vector2(2, 2)
+		icon.size = Vector2(STATUS_ICON - 4.0, STATUS_ICON - 4.0)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(icon)
+		var value := int(entry.get("value", 0))
+		if value > 0:
+			var num := Label.new()
+			num.text = str(value)
+			num.position = Vector2(STATUS_ICON - 15.0, STATUS_ICON - 15.0)
+			num.size = Vector2(16, 16)
+			num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			num.add_theme_font_size_override("font_size", 12)
+			num.add_theme_color_override("font_color", Color("fff6e8"))
+			num.add_theme_color_override("font_outline_color", Color("090711"))
+			num.add_theme_constant_override("outline_size", 4)
+			num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cell.add_child(num)
+		strip.add_child(cell)
+
 func _build_enemy_bars() -> void:
 	enemy_bars.clear()
 	for i in range(enemies.size()):
@@ -588,16 +692,49 @@ func _build_enemy_bars() -> void:
 		var visual = foe.get("visual")
 		if not is_instance_valid(visual):
 			continue
-		var width := float(foe.get("bar_fill_max_width", BAR_W - 2.0)) + 2.0
+		var width := clampf(float(foe.get("bar_fill_max_width", BAR_W - 2.0)) + 2.0, 120.0, BAR_W)
+		var art_h := _enemy_art_height(foe)
+		# Снизу вверх от макушки: эффекты, полоска HP, имя, намерение.
+		var status_y := -art_h - HEAD_GAP - STATUS_ICON
+		var bar_y := status_y - 6.0 - BAR_H
+		var name_y := bar_y - 2.0 - NAME_H
+		var intent_y := name_y - 4.0 - 40.0
+		# Очень высокий моб не должен уводить подписи за верх экрана.
+		var base: Vector2 = foe.get("base_pos", visual.position)
+		var lift := maxf(0.0, 46.0 - (base.y + intent_y))
+		status_y += lift
+		bar_y += lift
+		name_y += lift
+		intent_y += lift
+		var holder := Control.new()
+		holder.name = "EnemyHeadV77"
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.z_index = 124
+		holder.z_as_relative = false
+		visual.add_child(holder)
+		var title := Label.new()
+		title.name = "Name"
+		title.text = str(foe.get("name", "Враг"))
+		title.position = Vector2(-130.0, name_y)
+		title.size = Vector2(260.0, NAME_H)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		title.clip_text = true
+		title.add_theme_font_override("font", LETTERS)
+		title.add_theme_font_size_override("font_size", 17)
+		var is_big := bool(foe.get("is_boss", false)) or bool(foe.get("is_elite", false))
+		title.add_theme_color_override("font_color", Color("ffd98a") if is_big else VELLUM)
+		title.add_theme_color_override("font_outline_color", Color("120a18"))
+		title.add_theme_constant_override("outline_size", 5)
+		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(title)
 		var bar := Panel.new()
 		bar.name = "EnemyBarV75"
-		bar.position = Vector2(-width * 0.5, 14.0)
+		bar.position = Vector2(-width * 0.5, bar_y)
 		bar.size = Vector2(width, BAR_H)
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bar.z_index = 124
-		bar.z_as_relative = false
-		bar.add_theme_stylebox_override("panel", _bar_style(Color("171021"), 8, Color("0a0713")))
-		visual.add_child(bar)
+		bar.add_theme_stylebox_override("panel", _bar_style(Color("171021"), 8, Color("d9ad57") if is_big else Color("0a0713")))
+		holder.add_child(bar)
 		var fill := Panel.new()
 		fill.position = Vector2(2, 2)
 		fill.size = Vector2(width - 4.0, BAR_H - 4.0)
@@ -619,8 +756,38 @@ func _build_enemy_bars() -> void:
 		var shield: Panel = shield_parts["badge"]
 		shield.position = Vector2(-34, 0)
 		bar.add_child(shield)
+		var strip := _make_status_strip("EnemyStatusV77")
+		strip.position = Vector2(-130.0, status_y)
+		strip.size = Vector2(260.0, STATUS_ICON)
+		holder.add_child(strip)
+		# Значок намерения — над именем, по центру.
+		var badge = foe.get("intent_badge")
+		if is_instance_valid(badge):
+			badge.position = Vector2(-44.0, intent_y)
+		# Старая полоска эффектов (пряталась под значком намерения) больше не нужна.
+		var old_strip = foe.get("status_strip")
+		if old_strip != null and is_instance_valid(old_strip):
+			old_strip.visible = false
+		_fit_enemy_hit_zone(foe, base, intent_y, width)
 		enemy_bars[i] = {"bar": bar, "fill": fill, "text": text, "width": width,
-			"shield": shield, "shield_text": shield_parts["value"]}
+			"shield": shield, "shield_text": shield_parts["value"], "strip": strip, "holder": holder}
+
+## Кнопка выбора цели — ровно по фигуре врага и его подписям, от значка намерения до ног.
+## Раньше она тянулась на 132 px ниже ног и прозрачным слоем ловила клики по картам руки.
+func _fit_enemy_hit_zone(foe: Dictionary, base: Vector2, intent_y: float, width: float) -> void:
+	var zone_w := maxf(width, 150.0) + 20.0
+	var zone_top := maxf(40.0, base.y + intent_y)
+	var zone_bottom := base.y - 2.0 # по ногам: ниже начинается рука карт
+	var target_btn = foe.get("target_button")
+	if target_btn is Control and is_instance_valid(target_btn):
+		target_btn.position = Vector2(base.x - zone_w * 0.5, zone_top)
+		target_btn.size = Vector2(zone_w, zone_bottom - zone_top)
+	var hover = foe.get("hover_area")
+	if hover is Area2D and is_instance_valid(hover):
+		hover.position = Vector2(base.x, (zone_top + zone_bottom) * 0.5)
+		for child in hover.get_children():
+			if child is CollisionShape2D and child.shape is RectangleShape2D:
+				(child.shape as RectangleShape2D).size = Vector2(zone_w, zone_bottom - zone_top)
 
 func _update_enemy_bars() -> void:
 	for i in range(enemies.size()):
@@ -628,12 +795,17 @@ func _update_enemy_bars() -> void:
 		if not enemy_bars.has(i):
 			continue
 		var parts: Dictionary = enemy_bars[i]
-		var bar: Panel = parts["bar"]
-		if not is_instance_valid(bar):
+		var holder = parts.get("holder")
+		if not is_instance_valid(holder):
 			continue
+		var visual = foe.get("visual")
+		if is_instance_valid(visual):
+			# Враг покачивается — столбик держим ровно, чтобы цифры не «плавали».
+			var base: Vector2 = foe.get("base_pos", visual.position)
+			holder.position = base - visual.position
 		var hp := maxi(0, int(foe.get("hp", 0)))
 		var max_hp := maxi(1, int(foe.get("max_hp", 1)))
-		bar.visible = hp > 0
+		holder.visible = hp > 0
 		if hp <= 0:
 			continue
 		var frac := clampf(float(hp) / float(max_hp), 0.0, 1.0)
@@ -645,6 +817,9 @@ func _update_enemy_bars() -> void:
 		shield.visible = guard > 0
 		if guard > 0:
 			(parts["shield_text"] as Label).text = str(guard)
+		# Блок уже показан щитком у полоски — в строке эффектов его не дублируем.
+		var effects: Array = _enemy_status_badges(foe).filter(func(entry): return str(entry.get("key", "")) != "block")
+		_fill_status_strip(parts["strip"], effects)
 
 # ---------------------------------------------------------------- стол и кучи
 
@@ -654,6 +829,11 @@ func _tune_hand() -> void:
 	if not is_instance_valid(hand_panel):
 		return
 	hand_panel.position.y = VH - 274.0
+	# V77: пустое поле над картами больше не «съедает» клики по врагам — мышь ловят только сами карты.
+	if is_instance_valid(hand_strip):
+		hand_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if is_instance_valid(hand_box):
+		hand_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 ## Счётчики стопок: «Колода» открывает добор, «Сброс» — сброс. Раньше обе кнопки
 ## открывали одну и ту же летопись карт, из-за чего сброс показывал не себя.
@@ -823,21 +1003,26 @@ func _build_enemy_visuals() -> void:
 	_hide_base_bars()
 	_build_enemy_bars()
 	_rail_signature = ""
+	# V77: подсказка «Выберите врага» и «Отмена» — у верхнего края, над подписями врагов.
+	if is_instance_valid(target_prompt_label):
+		target_prompt_label.position.y = 150.0
+	if is_instance_valid(target_cancel_button):
+		target_cancel_button.position.y = 194.0
 
 ## Всплывающая панель врага больше не нужна: имя, HP и намерение видны всегда.
 func _set_enemy_hud_hover(enemy_index: int, hovered: bool) -> void:
 	if enemy_index < 0 or enemy_index >= enemies.size():
 		return
 	var e: Dictionary = enemies[enemy_index]
-	var alive := int(e.get("hp", 0)) > 0
 	for key in ["hud_frame", "label"]:
 		var node = e.get(key)
 		if node != null and is_instance_valid(node):
 			node.visible = false
-	# Эффекты (яд, броня и прочее) остаются на виду, а не только при наведении.
+	# V77: эффекты теперь в столбике над головой (EnemyStatusV77) и видны всегда.
+	# Старая полоска лежала под значком намерения, поэтому держим её скрытой.
 	var strip = e.get("status_strip")
 	if strip != null and is_instance_valid(strip):
-		strip.visible = alive
+		strip.visible = false
 	var intent_node = e.get("intent")
 	if intent_node != null and is_instance_valid(intent_node):
 		intent_node.visible = false

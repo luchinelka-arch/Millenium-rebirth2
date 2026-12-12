@@ -1677,6 +1677,11 @@ func _handle_card_drop(index: int, drop_position: Vector2) -> void:
 			continue
 		var foe_pos: Vector2 = foe["visual"].global_position
 		var target_rect := Rect2(foe_pos + Vector2(-115.0, -250.0), Vector2(230.0, 280.0))
+		# V77: зона броска совпадает с кнопкой цели (фигура + подписи над головой) и не уходит
+		# ниже ног — иначе карта, отпущенная над рукой, улетала во врага.
+		var drop_btn = foe.get("target_button")
+		if drop_btn is Control and is_instance_valid(drop_btn):
+			target_rect = (drop_btn as Control).get_global_rect().grow(12.0)
 		if target_rect.has_point(drop_position):
 			play_card(index, enemy_index)
 			return

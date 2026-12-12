@@ -129,6 +129,19 @@ jobs:
             exit 1
           fi
 
+      - name: Test V77 combat softlocks and battle layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/v77_combat_softlock_smoke.gd 2>&1 | tee "$RUNNER_TEMP/v77-combat.log"
+          grep -E "V77_COMBAT_SUMMARY passed=[0-9]+ failed=0" "$RUNNER_TEMP/v77-combat.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property|Invalid access to property" "$RUNNER_TEMP/v77-combat.log"; then
+            echo "V77 combat test encountered a Godot script/type error."
+            exit 1
+          fi
+
       - name: Test Escape navigation across screens
         shell: bash
         run: |
