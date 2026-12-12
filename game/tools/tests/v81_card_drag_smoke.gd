@@ -92,6 +92,9 @@ func _keep_enemies(game: Node, count: int, hp: int) -> void:
 		copy["max_hp"] = maxi(hp, int(copy.get("max_hp", hp)))
 		copy["block"] = 0
 		copy["mob_dead"] = false
+		# Тест проверяет правила боя, а не случайного моба: особые способности
+		# (например, «Лопата −3» у Могильщика) делают результат лотереей.
+		copy.erase("abil")
 		kept.append(copy)
 	game._clear_enemy_visuals()
 	game.enemies = kept
@@ -155,7 +158,6 @@ func _scenario_drag_to_second_enemy() -> void:
 	var hp_first := int(game.enemies[0].get("hp", 0))
 	var hp_second := int(game.enemies[1].get("hp", 0))
 	var drop_at := _enemy_drop_point(game, 1)
-	print("V81_INFO точка броска=", drop_at, " враг0=", _enemy_drop_point(game, 0), " враг1=", drop_at)
 	game._drag_card_active = false
 	game._drag_card_index = -1
 	game._handle_card_drop(0, drop_at)
