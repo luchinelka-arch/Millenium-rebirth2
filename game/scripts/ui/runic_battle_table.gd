@@ -1062,46 +1062,5 @@ func update_ui() -> void:
 # ---------------------------------------------------------------- магазин
 
 func show_shop_room(is_reroll := false) -> void:
-	var bought_now := is_reroll and merchant_receipt_armed and shop_heal_bought
+	# V79: кнопка лечения больше не перерисовывается отдельной плашкой — она в общем стиле ряда кнопок магазина.
 	super.show_shop_room(is_reroll)
-	merchant_receipt_armed = not shop_heal_bought
-	if not is_instance_valid(settings_panel):
-		return
-	for child in settings_panel.get_children():
-		if not child is Button:
-			continue
-		var amount: Label
-		var price: Label
-		var coin: TextureRect
-		for part in child.get_children():
-			if part is Label and part.text == "+20": amount = part
-			if part is Label and part.text == "35": price = part
-			if part is TextureRect and part.texture == CUSTOM_COIN_ART: coin = part
-		if not amount or not price or not coin:
-			continue
-		var shop_button := child as Button
-		for part in shop_button.get_children():
-			if part is TextureRect and part != coin:
-				part.hide()
-		_inscription(shop_button, "", 18)
-		amount.text = "Восстановить 20 HP"
-		amount.position = Vector2(6, 3)
-		amount.size = Vector2(shop_button.size.x - 12, 27)
-		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		amount.add_theme_font_override("font", LETTERS)
-		amount.add_theme_font_size_override("font_size", 17)
-		amount.add_theme_color_override("font_color", VELLUM)
-		coin.position = Vector2(54, 30)
-		coin.custom_minimum_size = Vector2(17, 17)
-		coin.size = Vector2(17, 17)
-		price.position = Vector2(77, 27)
-		price.size = Vector2(35, 23)
-		price.add_theme_font_size_override("font_size", 14)
-		shop_button.tooltip_text = "Лечение куплено" if shop_heal_bought else ("Здоровье полное" if player_hp >= player_max_hp else "Восстановить до 20 HP за 35 золота")
-		if shop_button.disabled:
-			shop_button.modulate = Color("a69c99")
-		if bought_now:
-			var flash := shop_button.create_tween()
-			shop_button.modulate = Color("e4ffcd")
-			flash.tween_property(shop_button, "modulate", Color("a69c99"), 0.6)
-		break

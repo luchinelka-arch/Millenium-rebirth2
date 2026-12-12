@@ -539,37 +539,243 @@ func _style_upgrade_action_button(button: Button, accent: Color, pulse: bool = t
 		glow_tw.tween_property(button, "modulate", Color(1.12, 1.08, 1.18, 1.0), 0.68)
 		glow_tw.tween_property(button, "modulate", Color.WHITE, 0.68)
 
+## V79: «Кузня памяти» — экран улучшения карт в духе роглайков.
+## Слева — колода сеткой с фильтром, справа — сравнение «было → станет» и кнопка «Выковать».
+## За один привал куётся ОДНА карта; после ковки — вспышка, звук и возврат на карту.
+## Имена узлов UpgradeActionButton / RemoveCardIcon / RemoveConfirmation / CardForgeOverlay сохранены для тестов.
+const FORGE_GOLD := Color("e0b25a")
+const FORGE_VELLUM := Color("ffe5ab")
+const FORGE_INK := Color("090713")
+const FORGE_FONT_PATH := "res://assets/fonts/CormorantSC-Bold.ttf"
+const FORGE_DECOR := "res://assets/ui/v60/decor_v60/"
+
+func _forge_font() -> Font:
+	if ResourceLoader.exists(FORGE_FONT_PATH):
+		return load(FORGE_FONT_PATH) as Font
+	return null
+
+func _forge_tex(file_name: String) -> Texture2D:
+	var path := FORGE_DECOR + file_name
+	if ResourceLoader.exists(path):
+		var res = load(path)
+		if res is Texture2D:
+			return res
+	if FileAccess.file_exists(path):
+		var img := Image.new()
+		if img.load(path) == OK:
+			return ImageTexture.create_from_image(img)
+	return null
+
+func _forge_label(text_value: String, font_size: int, colour: Color, rect: Rect2, align := HORIZONTAL_ALIGNMENT_CENTER, title_font := false) -> Label:
+	var label := Label.new()
+	label.text = text_value
+	label.position = rect.position
+	label.size = rect.size
+	label.horizontal_alignment = align
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if title_font:
+		var f := _forge_font()
+		if f != null:
+			label.add_theme_font_override("font", f)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", colour)
+	label.add_theme_color_override("font_outline_color", FORGE_INK)
+	label.add_theme_constant_override("outline_size", 4 if title_font else 3)
+	return label
+
+func _forge_panel_box(fill: Color, edge: Color, radius := 10, width := 1) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = edge
+	box.set_border_width_all(width)
+	box.set_corner_radius_all(radius)
+	box.shadow_color = Color(0, 0, 0, 0.55)
+	box.shadow_size = 10
+	return box
+
+## Золотые уголки на рамке панели — те же, что в окнах инвентаря.
+func _forge_corners(host: Control) -> void:
+	var tl := _forge_tex("corner_gold_tl.png")
+	var tr := _forge_tex("corner_gold_tr.png")
+	if tl == null or tr == null:
+		return
+	var corner_size := Vector2(46, 46)
+	var places := [
+		[tl, Vector2(-6, -6), false],
+		[tr, Vector2(host.size.x - corner_size.x + 6, -6), false],
+		[tr, Vector2(-6, host.size.y - corner_size.y + 6), true],
+		[tl, Vector2(host.size.x - corner_size.x + 6, host.size.y - corner_size.y + 6), true],
+	]
+	for p in places:
+		var c := TextureRect.new()
+		c.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		c.stretch_mode = TextureRect.STRETCH_SCALE
+		c.texture = p[0]
+		c.position = p[1]
+		c.size = corner_size
+		c.flip_v = bool(p[2])
+		c.flip_h = bool(p[2])
+		c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		host.add_child(c)
+
+func _forge_divider(host: Control, center: Vector2, width: float) -> void:
+	var tex := _forge_tex("divider_gold_short.png")
+	if tex == null:
+		return
+	var d := TextureRect.new()
+	d.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	d.stretch_mode = TextureRect.STRETCH_SCALE
+	d.texture = tex
+	d.size = Vector2(width, width * 45.0 / 377.0)
+	d.position = center - d.size * 0.5
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.add_child(d)
+
+## Кнопка в общем стиле игры: тёмная плашка, тонкая латунная рамка, титульный шрифт.
+func _forge_button(text_value: String, rect: Rect2, accent: Color, font_size := 18) -> Button:
+	var b := Button.new()
+	b.text = text_value
+	b.position = rect.position
+	b.size = rect.size
+	b.custom_minimum_size = rect.size
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.set_meta("runi_keep_legacy_skin", true)
+	var normal := _forge_panel_box(Color("150f1f", 0.96), Color(accent, 0.85), 6, 1)
+	normal.shadow_size = 4
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("261a33", 0.99)
+	hover.border_color = accent.lightened(0.25)
+	hover.set_border_width_all(2)
+	hover.shadow_color = Color(accent, 0.35)
+	hover.shadow_size = 10
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = accent.darkened(0.70)
+	var disabled := normal.duplicate() as StyleBoxFlat
+	disabled.bg_color = Color("110d18", 0.85)
+	disabled.border_color = Color("4d4558", 0.8)
+	disabled.shadow_size = 0
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("focus", hover)
+	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("hover_pressed", pressed)
+	b.add_theme_stylebox_override("disabled", disabled)
+	var f := _forge_font()
+	if f != null:
+		b.add_theme_font_override("font", f)
+	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_color_override("font_color", FORGE_VELLUM)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", FORGE_VELLUM)
+	b.add_theme_color_override("font_disabled_color", Color("7d7489"))
+	b.add_theme_color_override("font_outline_color", FORGE_INK)
+	b.add_theme_constant_override("outline_size", 3)
+	return b
+
+## Строки сравнения «поле: было → станет» для правой панели.
+func _card_upgrade_rows(card_name: String) -> Array:
+	var rows: Array = []
+	if card_name.ends_with("+"):
+		return rows
+	var current: Dictionary = _game.card_info(card_name)
+	var changes: Dictionary = _game.CARD_UPGRADES[card_name].duplicate(true) if _game.CARD_UPGRADES.has(card_name) else _game._generated_card_upgrade_values(current)
+	var titles = {"dmg":"Урон", "hits":"Удары", "block":"Блок", "heal":"Лечение", "strength":"Сила", "stone":"Блок/ход", "draw":"Добор", "energy_gain":"Энергия", "energy_per_turn":"Энергия/ход", "poison":"Яд", "burn":"Поджог", "bleed":"Кровотечение", "vuln":"Уязвимость", "regen":"Лечение/ход", "lifesteal":"Вампиризм", "thorns":"Шипы", "crit":"Крит", "dodge":"Уклонение", "max_hp":"Макс. HP", "attack_poison":"Яд на атаках", "attack_burn":"Поджог на атаках", "flat_dmg":"Урон атак", "battle_max_hp":"Макс. HP в бою", "max_energy":"Макс. энергия", "freeze_chance":"Шанс заморозки", "cost":"Стоимость"}
+	for key in changes.keys():
+		var before = current.get(key, false if changes[key] is bool else 0)
+		var after = changes[key]
+		if before == after:
+			continue
+		var title_text = str(titles.get(key, key))
+		if after is bool:
+			rows.append([title_text, "нет" if bool(after) else "есть", "есть" if bool(after) else "нет"])
+			continue
+		var as_pct := (before is float or after is float) and float(after) <= 1.0
+		var bt = "%d%%" % int(round(float(before) * 100.0)) if as_pct else str(before)
+		var at = "%d%%" % int(round(float(after) * 100.0)) if as_pct else str(after)
+		rows.append([title_text, bt, at])
+	return rows
+
+## Карта «как станет» — та же функция, что у игры, но без записи в auto_upgrades.
+func _upgraded_preview_info(card_name: String) -> Dictionary:
+	var target := card_name + "+"
+	var had_auto: bool = _game.auto_upgrades.has(target)
+	var saved = _game.auto_upgrades.get(target, null)
+	var preview := {}
+	if not _game.CARD_UPGRADES.has(card_name):
+		var info: Dictionary = _game.card_info(card_name)
+		var up: Dictionary = _game._generated_card_upgrade_values(info)
+		up["cost"] = int(info.get("cost", 1))
+		_game.auto_upgrades[target] = up
+	preview = _game.card_info(target)
+	if had_auto:
+		_game.auto_upgrades[target] = saved
+	else:
+		_game.auto_upgrades.erase(target)
+	return preview
+
+func _forge_card_kind(info: Dictionary) -> String:
+	for key in ["dmg", "hits", "execute"]:
+		if info.has(key): return "attack"
+	for key in ["block", "stone", "thorns", "block_next"]:
+		if info.has(key): return "skill"
+	return "power"
+
+## Одна карта во всех стопках забега: колода, рука, сброс, изгнанные.
+func _forge_replace_everywhere(old_name: String, new_name: String) -> void:
+	for pile in [_game.deck, _game.hand, _game.discard, _game.exhaust_pile]:
+		for i in pile.size():
+			if str(pile[i]) == old_name:
+				pile[i] = new_name
+				return
+
+func _forge_remove_everywhere(card_name: String) -> void:
+	for pile in [_game.deck, _game.hand, _game.discard, _game.exhaust_pile]:
+		for i in pile.size():
+			if str(pile[i]) == card_name:
+				pile.remove_at(i)
+				return
+
 func show_upgrade_chooser() -> void:
 	if _game.settings_panel and is_instance_valid(_game.settings_panel): return
+	var VW: float = _game.VW
+	var VH: float = _game.VH
 	var dim = ColorRect.new()
 	dim.name = "CardForgeOverlay"
-	dim.size = Vector2(_game.VW, _game.VH)
-	dim.color = Color(0.012, 0.008, 0.025, 0.88)
+	dim.size = Vector2(VW, VH)
+	dim.color = Color(0.012, 0.008, 0.025, 0.0)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(dim)
 	_game.settings_panel = dim
 	dim.set_meta("escape_action", Callable(_game, "_finish_encounter_to_map").bind(dim))
 	dim.tree_exiting.connect(func() -> void:
 		if _game.settings_panel == dim: _game.settings_panel = null)
-	_game._add_scene_backdrop(dim, _game.CAMPFIRE_REFUGE_ART, 0.76)
-	var title = Label.new()
-	title.text = "КУЗНЯ ПАМЯТИ"
-	title.position = Vector2(0, 28)
-	title.size = Vector2(_game.VW, 42)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 25)
-	title.add_theme_color_override("font_color", Color("f0d7a4"))
-	title.add_theme_color_override("font_outline_color", Color("080914"))
-	title.add_theme_constant_override("outline_size", 5)
-	dim.add_child(title)
-	var subtitle = Label.new()
-	subtitle.text = "Выбери карту, чтобы раскрыть её усиленную форму. Наведи курсор, чтобы сравнить эффект."
-	subtitle.position = Vector2(0, 70)
-	subtitle.size = Vector2(_game.VW, 26)
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 12)
-	subtitle.add_theme_color_override("font_color", Color("c9bddc"))
-	dim.add_child(subtitle)
+	_game._add_scene_backdrop(dim, _game.CAMPFIRE_REFUGE_ART, 0.72)
+	# Тёплый отсвет горна снизу.
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.0, 0.0, 0.0, 0.0))
+	grad.set_color(1, Color(0.55, 0.25, 0.08, 0.22))
+	var gtex := GradientTexture2D.new()
+	gtex.gradient = grad
+	gtex.fill_from = Vector2(0.5, 0.35)
+	gtex.fill_to = Vector2(0.5, 1.0)
+	var glow_rect := TextureRect.new()
+	glow_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glow_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	glow_rect.texture = gtex
+	glow_rect.size = Vector2(VW, VH)
+	glow_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.add_child(glow_rect)
+
+	# ---------- заголовок
+	var margin := 48.0
+	dim.add_child(_forge_label("КУЗНЯ ПАМЯТИ", 40, FORGE_VELLUM, Rect2(0, 22, VW, 50), HORIZONTAL_ALIGNMENT_CENTER, true))
+	_forge_divider(dim, Vector2(VW * 0.5, 80), 360.0)
+	dim.add_child(_forge_label("Выбери одну карту и перекуй её в усиленную форму. Огонь горна разгорается лишь раз за привал.", 14, Color("cdbfe0"), Rect2(0, 90, VW, 24)))
+
 	var all_cards: Array = _game.deck + _game.hand + _game.discard + _game.exhaust_pile
 	var seen = {}
 	var cards_to_show: Array[String] = []
@@ -579,199 +785,382 @@ func show_upgrade_chooser() -> void:
 		seen[card_name] = true
 		if bool(_game.card_info(card_name).get("curse", false)): continue
 		cards_to_show.append(card_name)
-	var cols = 5 if _game.VW >= 1500.0 else (4 if _game.VW >= 1100.0 else 3)
-	var cell_w = minf(236.0, (_game.VW - 100.0 - float(cols - 1) * 18.0) / float(cols))
-	var cell_h = 350.0
-	var grid_w = cols * cell_w + (cols - 1) * 18.0
-	var rows = maxi(1, int(ceil(float(cards_to_show.size()) / float(cols))))
-	var grid_h = rows * cell_h + maxi(0, rows - 1) * 16.0
-	var scroll = ScrollContainer.new()
+	# Сначала те, что можно улучшить; внутри — по стоимости и имени.
+	cards_to_show.sort_custom(func(x: String, y: String) -> bool:
+		var xu := x.ends_with("+")
+		var yu := y.ends_with("+")
+		if xu != yu: return not xu
+		var xc := int(_game.card_info(x).get("cost", 0))
+		var yc := int(_game.card_info(y).get("cost", 0))
+		if xc != yc: return xc < yc
+		return x < y)
+
+	# ---------- правая панель «Наковальня»
+	var side_w := clampf(VW * 0.27, 380.0, 500.0)
+	var top := 130.0
+	var bottom := VH - 92.0
+	var side := Panel.new()
+	side.name = "ForgeAnvilPanel"
+	side.position = Vector2(VW - margin - side_w, top)
+	side.size = Vector2(side_w, bottom - top)
+	side.add_theme_stylebox_override("panel", _forge_panel_box(Color("0e0a16", 0.93), Color(FORGE_GOLD, 0.55), 10, 1))
+	dim.add_child(side)
+	_forge_corners(side)
+
+	# ---------- левая панель «Колода»
+	var list_w := VW - margin * 2.0 - side_w - 24.0
+	var list := Panel.new()
+	list.name = "ForgeDeckPanel"
+	list.position = Vector2(margin, top)
+	list.size = Vector2(list_w, bottom - top)
+	list.add_theme_stylebox_override("panel", _forge_panel_box(Color("0e0a16", 0.86), Color("6f5890", 0.55), 10, 1))
+	dim.add_child(list)
+
+	var upgradable := 0
+	for c in cards_to_show:
+		if not c.ends_with("+"): upgradable += 1
+	list.add_child(_forge_label("КОЛОДА  ·  можно улучшить: %d" % upgradable, 18, FORGE_VELLUM, Rect2(20, 10, 420, 30), HORIZONTAL_ALIGNMENT_LEFT, true))
+
+	# Фильтры: Все / Атаки / Навыки / Особые.
+	var filter_state := {"kind": "all"}
+	var filter_buttons: Array = []
+	var filters := [["all", "Все"], ["attack", "Атаки"], ["skill", "Защита"], ["power", "Особые"]]
+	var fx := list_w - 20.0
+	for k in range(filters.size() - 1, -1, -1):
+		var fb := _forge_button(str(filters[k][1]), Rect2(fx - 92.0, 10, 92, 30), Color("8f74b8"), 15)
+		fb.name = "ForgeFilter_" + str(filters[k][0])
+		fb.toggle_mode = true
+		fb.button_pressed = filters[k][0] == "all"
+		fb.set_meta("kind", filters[k][0])
+		list.add_child(fb)
+		filter_buttons.append(fb)
+		fx -= 100.0
+
+	var scroll := ScrollContainer.new()
 	scroll.name = "UpgradeCardsScroll"
-	var scroll_y = maxf(112.0, (_game.VH - grid_h - 78.0) * 0.5) if rows == 1 else 112.0
-	scroll.position = Vector2((_game.VW - grid_w - 24.0) * 0.5, scroll_y)
-	scroll.size = Vector2(grid_w + 24.0, _game.VH - scroll_y - 132.0)
+	scroll.position = Vector2(12, 50)
+	scroll.size = Vector2(list_w - 24.0, list.size.y - 62.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.clip_contents = true
-	dim.add_child(scroll)
-	var forge_scrollbar := scroll.get_v_scroll_bar()
-	if forge_scrollbar != null:
-		var forge_scroll_track := StyleBoxFlat.new()
-		forge_scroll_track.bg_color = Color("100b1b", 0.84)
-		forge_scroll_track.border_color = Color("6b5488", 0.50)
-		forge_scroll_track.set_border_width_all(1)
-		forge_scroll_track.set_corner_radius_all(4)
-		var forge_scroll_grabber := StyleBoxFlat.new()
-		forge_scroll_grabber.bg_color = Color("8c70b7", 0.92)
-		forge_scroll_grabber.border_color = Color("d0b1ed", 0.82)
-		forge_scroll_grabber.set_border_width_all(1)
-		forge_scroll_grabber.set_corner_radius_all(4)
-		var forge_scroll_hover := forge_scroll_grabber.duplicate() as StyleBoxFlat
-		forge_scroll_hover.bg_color = Color("b18be5", 0.98)
-		forge_scrollbar.add_theme_stylebox_override("scroll", forge_scroll_track)
-		forge_scrollbar.add_theme_stylebox_override("grabber", forge_scroll_grabber)
-		forge_scrollbar.add_theme_stylebox_override("grabber_highlight", forge_scroll_hover)
-		forge_scrollbar.add_theme_stylebox_override("grabber_pressed", forge_scroll_hover)
-		forge_scrollbar.custom_minimum_size.x = 12.0
-	var grid = GridContainer.new()
+	list.add_child(scroll)
+	var bar := scroll.get_v_scroll_bar()
+	if bar != null:
+		var track := _forge_panel_box(Color("100b1b", 0.8), Color("4f3f66", 0.6), 4, 1)
+		track.shadow_size = 0
+		var grab := _forge_panel_box(Color("8c70b7", 0.9), Color("d0b1ed", 0.8), 4, 1)
+		grab.shadow_size = 0
+		bar.add_theme_stylebox_override("scroll", track)
+		bar.add_theme_stylebox_override("grabber", grab)
+		bar.add_theme_stylebox_override("grabber_highlight", grab)
+		bar.add_theme_stylebox_override("grabber_pressed", grab)
+		bar.custom_minimum_size.x = 10.0
+
+	var gap := 14.0
+	var usable_w := scroll.size.x - 16.0
+	var cols := clampi(int((usable_w + gap) / (182.0 + gap)), 3, 6)
+	var cell_w := floorf((usable_w - gap * float(cols - 1)) / float(cols))
+	var card_w := minf(180.0, cell_w - 12.0)
+	var card_h := card_w * 260.0 / 186.0
+	var cell_h := card_h + 52.0
+	var grid := GridContainer.new()
 	grid.name = "UpgradeCardActionGrid"
 	grid.columns = cols
-	grid.custom_minimum_size = Vector2(grid_w, grid_h)
-	grid.add_theme_constant_override("h_separation", 18)
-	grid.add_theme_constant_override("v_separation", 16)
+	grid.add_theme_constant_override("h_separation", int(gap))
+	grid.add_theme_constant_override("v_separation", int(gap))
 	scroll.add_child(grid)
+
+	var state := {"selected": "", "done": false}
+	var cells := {}
+
+	# ---------- содержимое правой панели (перестраивается при выборе)
+	var side_body := Control.new()
+	side_body.name = "ForgeAnvilBody"
+	side_body.size = side.size
+	side_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	side.add_child(side_body)
+
+	var forge_btn := _forge_button("ВЫКОВАТЬ", Rect2(28, side.size.y - 74, side_w - 56, 50), FORGE_GOLD, 22)
+	forge_btn.name = "ForgeConfirmButton"
+	forge_btn.disabled = true
+	side.add_child(forge_btn)
+
+	var render_side := func() -> void:
+		for ch in side_body.get_children():
+			side_body.remove_child(ch)
+			ch.queue_free()
+		var cname: String = str(state["selected"])
+		side_body.add_child(_forge_label("НАКОВАЛЬНЯ", 22, FORGE_VELLUM, Rect2(0, 14, side_w, 30), HORIZONTAL_ALIGNMENT_CENTER, true))
+		_forge_divider(side_body, Vector2(side_w * 0.5, 50), 220.0)
+		if cname == "":
+			var anvil := TextureRect.new()
+			anvil.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			anvil.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			anvil.texture = _game.CAMP_ACTION_ICONS.get("forge", null)
+			anvil.size = Vector2(150, 150)
+			anvil.position = Vector2((side_w - 150.0) * 0.5, side.size.y * 0.30)
+			anvil.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			anvil.modulate = Color(1, 1, 1, 0.85)
+			anvil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			side_body.add_child(anvil)
+			var pulse := anvil.create_tween().set_loops()
+			pulse.tween_property(anvil, "modulate:a", 0.55, 1.1)
+			pulse.tween_property(anvil, "modulate:a", 0.9, 1.1)
+			side_body.add_child(_forge_label("Выбери карту слева —\nздесь появится её усиленная форма.", 16, Color("cdbfe0"), Rect2(30, side.size.y * 0.30 + 170.0, side_w - 60, 60)))
+			forge_btn.disabled = true
+			forge_btn.text = "ВЫКОВАТЬ"
+			return
+		var before_info: Dictionary = _game.card_info(cname)
+		var after_info: Dictionary = _upgraded_preview_info(cname)
+		var pw := minf(190.0, (side_w - 80.0) * 0.5)
+		var ph := pw * 260.0 / 186.0
+		var py := 66.0
+		var left_x := (side_w * 0.5 - pw) * 0.5 + 6.0
+		var right_x := side_w * 0.5 + (side_w * 0.5 - pw) * 0.5 - 6.0
+		var before := _game.make_card_frame(before_info, cname, false, Vector2(pw, ph)) as Button
+		before.name = "ForgeBeforeCard"
+		before.position = Vector2(left_x, py)
+		before.disabled = true
+		before.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		before.modulate = Color(0.78, 0.76, 0.84, 1.0)
+		side_body.add_child(before)
+		var after := _game.make_card_frame(after_info, cname + "+", false, Vector2(pw, ph)) as Button
+		after.name = "ForgeAfterCard"
+		after.position = Vector2(right_x, py)
+		after.disabled = true
+		after.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		side_body.add_child(after)
+		# Золотое сияние вокруг усиленной карты.
+		var halo := Panel.new()
+		halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		halo.position = after.position - Vector2(5, 5)
+		halo.size = Vector2(pw + 10, ph + 10)
+		var hb := StyleBoxFlat.new()
+		hb.bg_color = Color(0, 0, 0, 0)
+		hb.border_color = Color(FORGE_GOLD, 0.9)
+		hb.set_border_width_all(2)
+		hb.set_corner_radius_all(10)
+		hb.shadow_color = Color(1.0, 0.72, 0.3, 0.45)
+		hb.shadow_size = 16
+		halo.add_theme_stylebox_override("panel", hb)
+		side_body.add_child(halo)
+		side_body.move_child(halo, side_body.get_child_count() - 2)
+		var hp := halo.create_tween().set_loops()
+		hp.tween_property(halo, "modulate:a", 0.45, 0.9)
+		hp.tween_property(halo, "modulate:a", 1.0, 0.9)
+		var arrow := _forge_label("➜", 30, FORGE_GOLD, Rect2(side_w * 0.5 - 20, py + ph * 0.5 - 20, 40, 40), HORIZONTAL_ALIGNMENT_CENTER)
+		side_body.add_child(arrow)
+		side_body.add_child(_forge_label("СЕЙЧАС", 13, Color("a99cc0"), Rect2(left_x, py + ph + 6, pw, 20), HORIZONTAL_ALIGNMENT_CENTER, true))
+		side_body.add_child(_forge_label("ПОСЛЕ КОВКИ", 13, FORGE_GOLD, Rect2(right_x, py + ph + 6, pw, 20), HORIZONTAL_ALIGNMENT_CENTER, true))
+		# Таблица изменений.
+		var rows := _card_upgrade_rows(cname)
+		var ty := py + ph + 40.0
+		var table := Panel.new()
+		table.name = "ForgeDiffTable"
+		table.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var row_h := 30.0
+		var shown := mini(rows.size(), 6)
+		table.position = Vector2(24, ty)
+		table.size = Vector2(side_w - 48, maxf(1.0, float(shown)) * row_h + 16.0)
+		table.add_theme_stylebox_override("panel", _forge_panel_box(Color("160f22", 0.92), Color("5c4a78", 0.6), 6, 1))
+		side_body.add_child(table)
+		if rows.is_empty():
+			table.add_child(_forge_label("Карта станет сильнее.", 15, Color("e6dcf2"), Rect2(0, 8, table.size.x, row_h)))
+		for r in range(shown):
+			var row: Array = rows[r]
+			var ry := 8.0 + float(r) * row_h
+			table.add_child(_forge_label(str(row[0]), 15, Color("d9cdea"), Rect2(14, ry, table.size.x * 0.48, row_h), HORIZONTAL_ALIGNMENT_LEFT))
+			table.add_child(_forge_label(str(row[1]), 16, Color("9a8fae"), Rect2(table.size.x * 0.50, ry, 56, row_h), HORIZONTAL_ALIGNMENT_RIGHT))
+			table.add_child(_forge_label("→", 16, Color("8f74b8"), Rect2(table.size.x * 0.50 + 58, ry, 26, row_h)))
+			table.add_child(_forge_label(str(row[2]), 17, Color("8fe0a0"), Rect2(table.size.x * 0.50 + 84, ry, 64, row_h), HORIZONTAL_ALIGNMENT_LEFT))
+		var copies_total := all_cards.count(cname)
+		var note_y := table.position.y + table.size.y + 18.0
+		var note := "Улучшится одна копия из %d." % copies_total if copies_total > 1 else "Карта в колоде одна — она и станет сильнее."
+		side_body.add_child(_forge_label(note + "\nПосле ковки привал завершится.", 14, Color("b9acd0"), Rect2(28, note_y, side_w - 56, 44)))
+		forge_btn.disabled = bool(state["done"])
+		forge_btn.text = "ВЫКОВАТЬ"
+
+	var select_card := func(cname: String) -> void:
+		if bool(state["done"]) or cname.ends_with("+"):
+			return
+		state["selected"] = cname
+		for key in cells.keys():
+			var hl := (cells[key] as Control).get_node_or_null("ForgeSelectFrame") as Panel
+			if hl != null:
+				hl.visible = key == cname
+		_game.play_sfx(_game.sfx_card)
+		render_side.call()
+
 	for card_name in cards_to_show:
-		var cc = card_name
-		var info = _game.card_info(cc)
-		var copies = all_cards.count(cc)
-		var wrap = Control.new()
-		wrap.name = "UpgradePair_%s" % cc.validate_filename()
-		wrap.custom_minimum_size = Vector2(cell_w, cell_h)
-		wrap.size = Vector2(cell_w, cell_h)
-		wrap.clip_contents = false
-		wrap.mouse_filter = Control.MOUSE_FILTER_PASS
-		var backing = Panel.new()
-		backing.position = Vector2(5, 2)
-		backing.size = Vector2(cell_w - 10.0, cell_h - 4.0)
-		_game._style_fantasy_panel(backing, Color("171326", 0.96), Color("80639e"), 8)
-		wrap.add_child(backing)
-		var card_w = minf(172.0, cell_w - 48.0)
-		var card_h = card_w * 260.0 / 186.0
-		var prev = _game.make_card_frame(info, cc, false, Vector2(card_w, card_h))
+		var cc: String = card_name
+		var info: Dictionary = _game.card_info(cc)
+		var copies := all_cards.count(cc)
+		var cell := Control.new()
+		cell.name = "UpgradePair_%s" % cc.validate_filename()
+		cell.custom_minimum_size = Vector2(cell_w, cell_h)
+		cell.size = Vector2(cell_w, cell_h)
+		cell.mouse_filter = Control.MOUSE_FILTER_PASS
+		cell.set_meta("kind", _forge_card_kind(info))
+		var sel := Panel.new()
+		sel.name = "ForgeSelectFrame"
+		sel.visible = false
+		sel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sel.position = Vector2((cell_w - card_w) * 0.5 - 5, 1)
+		sel.size = Vector2(card_w + 10, card_h + 10)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.border_color = FORGE_GOLD
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(10)
+		sb.shadow_color = Color(1.0, 0.72, 0.3, 0.5)
+		sb.shadow_size = 14
+		sel.add_theme_stylebox_override("panel", sb)
+		cell.add_child(sel)
+		var prev := _game.make_card_frame(info, cc, false, Vector2(card_w, card_h)) as Button
 		prev.name = "UpgradeCardPreview"
-		prev.position = Vector2((cell_w - card_w) * 0.5, 8.0)
-		prev.disabled = true
-		prev.mouse_filter = Control.MOUSE_FILTER_PASS
-		wrap.add_child(prev)
-		var count_lbl = Label.new()
-		count_lbl.text = "КОПИЙ В КОЛОДЕ: %d" % copies
-		count_lbl.position = Vector2(8, card_h + 7.0)
-		count_lbl.size = Vector2(cell_w - 16.0, 16)
-		count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		count_lbl.add_theme_font_size_override("font_size", 9)
-		count_lbl.add_theme_color_override("font_color", Color("b8accd"))
-		wrap.add_child(count_lbl)
-		var action = Button.new()
-		action.name = "UpgradeActionButton"
-		action.text = "УЛУЧШИТЬ" if not cc.ends_with("+") else "УЛУЧШЕНА"
-		action.position = Vector2(10, card_h + 29.0)
-		action.size = Vector2(cell_w - 54.0, 36.0)
-		action.disabled = cc.ends_with("+")
-		_game._style_upgrade_action_button(action, Color("b49a55"), false)
-		action.add_theme_font_size_override("font_size", 10)
-		action.tooltip_text = "Что даёт улучшение:\n" + _game._card_upgrade_preview_text(cc)
+		prev.position = Vector2((cell_w - card_w) * 0.5, 6.0)
+		prev.tooltip_text = _game._card_upgrade_preview_text(cc)
 		if cc.ends_with("+"):
-			var upgraded_rune := Label.new()
-			upgraded_rune.name = "UpgradedCornerRune"
-			upgraded_rune.text = "✦"
-			upgraded_rune.position = Vector2(card_w - 27.0, 4.0)
-			upgraded_rune.size = Vector2(22.0, 22.0)
-			upgraded_rune.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			upgraded_rune.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			upgraded_rune.add_theme_font_size_override("font_size", 18)
-			upgraded_rune.add_theme_color_override("font_color", Color("f3d37e"))
-			upgraded_rune.add_theme_color_override("font_outline_color", Color("25172d"))
-			upgraded_rune.add_theme_constant_override("outline_size", 3)
-			upgraded_rune.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			prev.add_child(upgraded_rune)
-		action.mouse_entered.connect(func() -> void:
-			prev.pivot_offset = prev.size * 0.5
-			prev.scale = Vector2(1.025, 1.025))
-		action.mouse_exited.connect(func() -> void:
-			prev.scale = Vector2.ONE)
-		action.pressed.connect(func() -> void:
-			if cc.ends_with("+"): return
-			action.disabled = true
-			var flash := ColorRect.new()
-			flash.name = "ForgeUpgradeFlash"
-			flash.position = Vector2.ZERO
-			flash.size = prev.size
-			flash.color = Color(1.0, 0.88, 0.58, 0.48)
-			flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			flash.z_index = 24
-			prev.add_child(flash)
-			_game.play_sfx(_game.sfx_hit)
-			_game._deck_replace(cc, _game.upgrade_card(cc))
-			_game.unlock_achievement("upgrader")
-			_game.quest_counters["upgrades"] = int(_game.quest_counters.get("upgrades", 0)) + 1
-			_game.save_run_file()
-			var flash_tween: Tween = _game.create_tween()
-			flash_tween.tween_property(flash, "color:a", 0.0, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			flash_tween.finished.connect(func() -> void:
-				if is_instance_valid(dim):
-					dim.queue_free()
-				if _game.settings_panel == dim:
-					_game.settings_panel = null
-				_game.show_upgrade_chooser()))
-		wrap.add_child(action)
-		var remove_btn = Button.new()
+			prev.modulate = Color(0.62, 0.60, 0.68, 1.0)
+			var rune := _forge_label("✦ УЛУЧШЕНА", 12, FORGE_GOLD, Rect2(0, card_h * 0.42, card_w, 24), HORIZONTAL_ALIGNMENT_CENTER, true)
+			rune.name = "UpgradedCornerRune"
+			var plate := ColorRect.new()
+			plate.color = Color(0.03, 0.02, 0.06, 0.78)
+			plate.position = Vector2(0, card_h * 0.42)
+			plate.size = Vector2(card_w, 24)
+			plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			prev.add_child(plate)
+			prev.add_child(rune)
+		prev.pressed.connect(func() -> void: select_card.call(cc))
+		cell.add_child(prev)
+		# Нижняя строка: копии слева, «Улучшить» по центру, корзина справа.
+		var by := card_h + 16.0
+		if copies > 1:
+			var badge := _forge_label("×%d" % copies, 14, Color("d8ccec"), Rect2(prev.position.x + card_w - 34, 10, 30, 20), HORIZONTAL_ALIGNMENT_CENTER)
+			badge.name = "ForgeCopiesBadge"
+			cell.add_child(badge)
+		var action := _forge_button("УЛУЧШИТЬ" if not cc.ends_with("+") else "УЛУЧШЕНА", Rect2(4, by, cell_w - 46, 30), FORGE_GOLD, 14)
+		action.name = "UpgradeActionButton"
+		action.disabled = cc.ends_with("+")
+		action.tooltip_text = "Что даёт улучшение:\n" + _game._card_upgrade_preview_text(cc)
+		action.pressed.connect(func() -> void: select_card.call(cc))
+		cell.add_child(action)
+		var remove_btn := _forge_button("", Rect2(cell_w - 36, by, 32, 30), Color("b0596b"), 12)
 		remove_btn.name = "RemoveCardIcon"
-		remove_btn.text = ""
-		var trash_icon_source: Texture2D = _game.make_game_icon_art("trash_can", "achievement", Color("d9a1ae"), "memory_forge_trash_can")
-		var trash_icon_image: Image = trash_icon_source.get_image() if trash_icon_source != null else null
-		if trash_icon_image != null and not trash_icon_image.is_empty():
-			trash_icon_image.resize(24, 24, Image.INTERPOLATE_NEAREST)
-			remove_btn.icon = ImageTexture.create_from_image(trash_icon_image)
+		var trash_src: Texture2D = _game.make_game_icon_art("trash_can", "achievement", Color("d9a1ae"), "memory_forge_trash_can")
+		var trash_img: Image = trash_src.get_image() if trash_src != null else null
+		if trash_img != null and not trash_img.is_empty():
+			trash_img.resize(20, 20, Image.INTERPOLATE_NEAREST)
+			remove_btn.icon = ImageTexture.create_from_image(trash_img)
 		else:
-			remove_btn.icon = trash_icon_source
-		remove_btn.position = Vector2(cell_w - 40.0, card_h + 29.0)
-		remove_btn.size = Vector2(30, 36)
+			remove_btn.icon = trash_src
+		remove_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		remove_btn.tooltip_text = "Убрать карту из колоды"
-		_game._style_upgrade_action_button(remove_btn, Color("8b465a"), false)
-		wrap.add_child(remove_btn)
-		var confirm = Panel.new()
+		cell.add_child(remove_btn)
+		var confirm := Panel.new()
 		confirm.name = "RemoveConfirmation"
-		confirm.position = Vector2(8, cell_h - 82.0)
-		confirm.size = Vector2(cell_w - 16.0, 72.0)
+		confirm.position = Vector2(0, card_h * 0.36)
+		confirm.size = Vector2(cell_w, 92.0)
 		confirm.visible = false
 		confirm.z_index = 80
 		confirm.z_as_relative = false
-		_game._style_fantasy_panel(confirm, Color("160d1b", 0.99), Color("b85b6c"), 8)
-		wrap.add_child(confirm)
-		var confirm_text = Label.new()
-		confirm_text.text = "Убрать «%s» навсегда?" % cc
-		confirm_text.position = Vector2(6, 5)
-		confirm_text.size = Vector2(cell_w - 28.0, 24)
-		confirm_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		confirm_text.add_theme_font_size_override("font_size", 10)
-		confirm_text.add_theme_color_override("font_color", Color("f3d9df"))
-		confirm.add_child(confirm_text)
-		var yes = Button.new()
-		yes.text = "ДА"
-		yes.position = Vector2(16, 36)
-		yes.size = Vector2((cell_w - 48.0) * 0.5, 28)
-		_game._style_upgrade_action_button(yes, Color("b84f62"), false)
+		confirm.add_theme_stylebox_override("panel", _forge_panel_box(Color("160d1b", 0.98), Color("b85b6c", 0.9), 8, 1))
+		cell.add_child(confirm)
+		confirm.add_child(_forge_label("Убрать «%s» навсегда?\nЭто займёт ковку привала." % cc, 12, Color("f3d9df"), Rect2(6, 4, cell_w - 12, 44)))
+		var yes := _forge_button("ДА", Rect2(10, 54, (cell_w - 30.0) * 0.5, 28), Color("b84f62"), 14)
 		yes.pressed.connect(func() -> void:
-			_game._deck_remove_one(cc)
-			dim.queue_free(); _game.settings_panel = null
-			_game.save_run_file(); _game.show_map())
+			if bool(state["done"]): return
+			state["done"] = true
+			_forge_remove_everywhere(cc)
+			_game.save_run_file()
+			_game._finish_encounter_to_map(dim))
 		confirm.add_child(yes)
-		var no = Button.new()
-		no.text = "НЕТ"
-		no.position = Vector2(24 + (cell_w - 48.0) * 0.5, 36)
-		no.size = Vector2((cell_w - 48.0) * 0.5, 28)
-		_game._style_upgrade_action_button(no, Color("82758f"), false)
+		var no := _forge_button("НЕТ", Rect2(20 + (cell_w - 30.0) * 0.5, 54, (cell_w - 30.0) * 0.5, 28), Color("82758f"), 14)
 		no.pressed.connect(func() -> void: confirm.visible = false)
 		confirm.add_child(no)
 		remove_btn.pressed.connect(func() -> void: confirm.visible = not confirm.visible)
-		grid.add_child(wrap)
+		grid.add_child(cell)
+		cells[cc] = cell
+
+	var apply_filter := func(kind: String) -> void:
+		filter_state["kind"] = kind
+		for fb in filter_buttons:
+			(fb as Button).set_pressed_no_signal(str((fb as Button).get_meta("kind")) == kind)
+		for key in cells.keys():
+			var cell_node := cells[key] as Control
+			cell_node.visible = kind == "all" or str(cell_node.get_meta("kind")) == kind
+	for fb in filter_buttons:
+		var kind_value := str((fb as Button).get_meta("kind"))
+		(fb as Button).pressed.connect(func() -> void: apply_filter.call(kind_value))
+
 	if cards_to_show.is_empty():
-		var empty = Label.new()
-		empty.text = "НЕТ КАРТ ДЛЯ УЛУЧШЕНИЯ"
-		empty.position = Vector2(0, _game.VH * 0.48)
-		empty.size = Vector2(_game.VW, 40)
-		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		empty.add_theme_font_size_override("font_size", 20)
-		empty.add_theme_color_override("font_color", Color("e0d4ef"))
-		dim.add_child(empty)
-	var close = Button.new()
-	close.text = "ВЕРНУТЬСЯ"
-	close.position = Vector2(_game.VW * 0.5 - 100.0, _game.VH - 62.0)
-	close.size = Vector2(200, 42)
-	_game._style_upgrade_action_button(close, Color("8a7da8"), false)
+		list.add_child(_forge_label("НЕТ КАРТ ДЛЯ УЛУЧШЕНИЯ", 22, Color("e0d4ef"), Rect2(0, list.size.y * 0.45, list_w, 40), HORIZONTAL_ALIGNMENT_CENTER, true))
+
+	# ---------- ковка
+	forge_btn.pressed.connect(func() -> void:
+		var cname: String = str(state["selected"])
+		if cname == "" or bool(state["done"]) or cname.ends_with("+"):
+			return
+		state["done"] = true
+		forge_btn.disabled = true
+		forge_btn.text = "КАРТА ВЫКОВАНА"
+		var new_name: String = _game.upgrade_card(cname)
+		_forge_replace_everywhere(cname, new_name)
+		_game.unlock_achievement("upgrader")
+		_game.quest_counters["upgrades"] = int(_game.quest_counters.get("upgrades", 0)) + 1
+		_game.save_run_file()
+		_game.play_sfx(_game.sfx_hit)
+		var after_card := side_body.get_node_or_null("ForgeAfterCard") as Control
+		var before_card := side_body.get_node_or_null("ForgeBeforeCard") as Control
+		var flash := ColorRect.new()
+		flash.name = "ForgeUpgradeFlash"
+		flash.color = Color(1.0, 0.86, 0.52, 0.0)
+		flash.size = side.size
+		flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		side.add_child(flash)
+		var tw: Tween = _game.create_tween()
+		tw.tween_property(flash, "color:a", 0.55, 0.10)
+		tw.tween_property(flash, "color:a", 0.0, 0.35)
+		if before_card != null:
+			var bt: Tween = _game.create_tween()
+			bt.tween_property(before_card, "modulate:a", 0.25, 0.35)
+		if after_card != null:
+			after_card.pivot_offset = after_card.size * 0.5
+			var at: Tween = _game.create_tween()
+			at.tween_property(after_card, "scale", Vector2(1.12, 1.12), 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			at.tween_property(after_card, "scale", Vector2.ONE, 0.22)
+		# Искры от наковальни.
+		for i in range(14):
+			var spark := ColorRect.new()
+			spark.color = Color(1.0, 0.78 + randf() * 0.2, 0.35, 1.0)
+			spark.size = Vector2(4, 4)
+			spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var origin: Vector2 = (after_card.position + after_card.size * 0.5) if after_card != null else side.size * 0.5
+			spark.position = origin
+			side_body.add_child(spark)
+			var dir := Vector2.from_angle(randf() * TAU) * (70.0 + randf() * 90.0)
+			var st: Tween = _game.create_tween().set_parallel(true)
+			st.tween_property(spark, "position", origin + dir, 0.55).set_ease(Tween.EASE_OUT)
+			st.tween_property(spark, "modulate:a", 0.0, 0.55)
+		var leave_timer: SceneTreeTimer = _game.get_tree().create_timer(1.15)
+		leave_timer.timeout.connect(func() -> void:
+			if is_instance_valid(dim):
+				_game._finish_encounter_to_map(dim)))
+
+	# ---------- низ: подсказка и выход
+	var close := _forge_button("ВЕРНУТЬСЯ К КОСТРУ", Rect2(VW * 0.5 - 150.0, VH - 70.0, 300, 46), Color("8a7da8"), 18)
+	close.name = "ForgeBackButton"
 	close.pressed.connect(func() -> void:
-		dim.queue_free(); _game.settings_panel = null; _game.show_map())
+		if bool(state["done"]): return
+		if _game.settings_panel == dim: _game.settings_panel = null
+		dim.queue_free()
+		_game.show_rest_room())
 	dim.add_child(close)
+	render_side.call()
+	# Плавное появление.
+	dim.modulate.a = 0.0
+	var fade: Tween = _game.create_tween()
+	fade.tween_property(dim, "modulate:a", 1.0, 0.18)
 
 func _card_synergy_class(info: Dictionary) -> String:
 	var icon_name = str(info.get("icon", ""))

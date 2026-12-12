@@ -859,46 +859,14 @@ func show_shop_room(is_reroll := false) -> void:
 	overlay.add_child(quest_btn)
 
 	var heal_btn = Button.new()
-	heal_btn.text = ""
+	# V79: лечение оформлено как соседние «КВЕСТ · 50» и «УДАЛИТЬ · 50» — та же надпись без отдельной плашки.
+	heal_btn.name = "ShopHealButton"
+	heal_btn.text = "ЛЕЧЕНИЕ КУПЛЕНО" if _game.shop_heal_bought else "ЛЕЧЕНИЕ · 35"
 	heal_btn.position = Vector2(action_x + action_w + action_gap, action_y)
 	heal_btn.size = Vector2(action_w, 56)
-	_game._style_clean_gothic_button(heal_btn, Color("5e9d79"))
-	var heal_heart_icon = TextureRect.new()
-	heal_heart_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	heal_heart_icon.texture = _game.make_game_icon_art("Сердце бездны", "relic", Color("e45e73"), "heart")
-	heal_heart_icon.position = Vector2(10, 14)
-	heal_heart_icon.size = Vector2(26, 26)
-	heal_heart_icon.custom_minimum_size = Vector2(26, 26)
-	heal_heart_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	heal_heart_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	heal_heart_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	heal_btn.add_child(heal_heart_icon)
-	var heal_amount_label = Label.new()
-	heal_amount_label.text = "+20"
-	heal_amount_label.position = Vector2(38, 12)
-	heal_amount_label.size = Vector2(46, 32)
-	heal_amount_label.add_theme_font_size_override("font_size", 19)
-	heal_amount_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	heal_amount_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	heal_btn.add_child(heal_amount_label)
-	var heal_coin_icon = TextureRect.new()
-	heal_coin_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	heal_coin_icon.texture = _game.CUSTOM_COIN_ART
-	heal_coin_icon.position = Vector2(88, 15)
-	heal_coin_icon.size = Vector2(24, 24)
-	heal_coin_icon.custom_minimum_size = Vector2(24, 24)
-	heal_coin_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	heal_coin_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	heal_coin_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	heal_btn.add_child(heal_coin_icon)
-	var heal_price_label = Label.new()
-	heal_price_label.text = "35"
-	heal_price_label.position = Vector2(114, 12)
-	heal_price_label.size = Vector2(38, 32)
-	heal_price_label.add_theme_font_size_override("font_size", 19)
-	heal_price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	heal_price_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	heal_btn.add_child(heal_price_label)
+	heal_btn.add_theme_font_size_override("font_size", 15)
+	_game._style_clean_gothic_button(heal_btn, Color("8271a8"))
+	heal_btn.tooltip_text = "Лечение куплено" if _game.shop_heal_bought else ("Здоровье полное" if _game.player_hp >= _game.player_max_hp else "Восстановить 20 HP за 35 золота")
 	heal_btn.disabled = _game.shop_heal_bought or _game.player_hp >= _game.player_max_hp
 	heal_btn.pressed.connect(func() -> void:
 		if _game.gold < 35:

@@ -142,6 +142,19 @@ jobs:
             exit 1
           fi
 
+      - name: Test V79 forge, potion bag and shop heal
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/v79_forge_bag_smoke.gd 2>&1 | tee "$RUNNER_TEMP/v79-forge.log"
+          grep -E "V79_FORGE_SUMMARY passed=[0-9]+ failed=0" "$RUNNER_TEMP/v79-forge.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property|Invalid access to property|Invalid call" "$RUNNER_TEMP/v79-forge.log"; then
+            echo "V79 forge/bag test encountered a Godot script/type error."
+            exit 1
+          fi
+
       - name: Test Escape navigation across screens
         shell: bash
         run: |
