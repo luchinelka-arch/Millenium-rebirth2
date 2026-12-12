@@ -114,7 +114,7 @@ jobs:
           name: Millenium-Rebirth-Asset-Audit
           path: ${{ runner.temp }}/asset-audit/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
       - name: Run five fresh map-to-combat smoke tests
         shell: bash
@@ -186,8 +186,8 @@ jobs:
         with:
           name: Millenium-Rebirth-UI-Screenshots
           path: ${{ runner.temp }}/ui-screenshots/
-          if-no-files-found: error
-          retention-days: 30
+          if-no-files-found: warn
+          retention-days: 3
 
       - name: Verify the tested game folder
         shell: bash
@@ -197,10 +197,14 @@ jobs:
           test -f game/node_2d.gd
           test -d game/assets
           echo "Godot project files verified for artifact packaging."
-      - name: Upload tested game folder
+      - name: Upload tested game folder (manual runs only)
+        # V70: папка game/ весит сотни мегабайт. При каждом PR она съедала квоту
+        # хранилища артефактов, и прогон падал с «Artifact storage quota has been hit».
+        # Теперь сборка для скачивания делается только по кнопке Run workflow.
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: Millenium-Rebirth-V55_3-UI-fixes
           path: game/
-          if-no-files-found: error
-          retention-days: 30
+          if-no-files-found: warn
+          retention-days: 3
