@@ -149,9 +149,8 @@ func _run() -> void:
 			if candidate_button.text == "УЛУЧШЕНА":
 				forge_upgraded_button = candidate_button
 			continue
-		if candidate_button.text == "УЛУЧШИТЬ":
+		if candidate_button.text == "УЛУЧШИТЬ" and forge_upgrade_button == null:
 			forge_upgrade_button = candidate_button
-			break
 	var forge_remove_button: Button = null
 	for candidate_remove in forge_remove_buttons:
 		if candidate_remove is Button:
@@ -162,11 +161,6 @@ func _run() -> void:
 	if _find_node_by_name(game, "ForgeUpgradeCostBadge") != null or _find_node_by_name(game, "UpgradePriceLabel") != null:
 		_failures.append("Memory Forge still displays a separate invented cost/currency label")
 	if forge_upgraded_button == null:
-		var forge_texts: Array = []
-		for candidate_dbg in forge_upgrade_buttons:
-			if candidate_dbg is Button:
-				forge_texts.append("%s/%s" % [(candidate_dbg as Button).text, str((candidate_dbg as Button).disabled)])
-		print("UI_FORGE_INFO deck=", game.deck, " buttons=", forge_texts)
 		_failures.append("Memory Forge does not show the upgraded card state on its action button")
 	if forge_remove_button == null or forge_remove_button.icon == null or forge_remove_button.tooltip_text != "Убрать карту из колоды":
 		_failures.append("Memory Forge remove affordance is missing its trash icon/tooltip")

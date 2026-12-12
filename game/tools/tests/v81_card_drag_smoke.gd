@@ -95,6 +95,7 @@ func _keep_enemies(game: Node, count: int, hp: int) -> void:
 		# Тест проверяет правила боя, а не случайного моба: особые способности
 		# (например, «Лопата −3» у Могильщика) делают результат лотереей.
 		copy.erase("abil")
+		copy.erase("role") # «танк» сам притягивает атаки — это правило игры, не цель теста
 		kept.append(copy)
 	game._clear_enemy_visuals()
 	game.enemies = kept
