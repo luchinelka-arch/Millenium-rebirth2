@@ -155,6 +155,7 @@ func _scenario_drag_to_second_enemy() -> void:
 	var hp_first := int(game.enemies[0].get("hp", 0))
 	var hp_second := int(game.enemies[1].get("hp", 0))
 	var drop_at := _enemy_drop_point(game, 1)
+	print("V81_INFO точка броска=", drop_at, " враг0=", _enemy_drop_point(game, 0), " враг1=", drop_at)
 	game._drag_card_active = false
 	game._drag_card_index = -1
 	game._handle_card_drop(0, drop_at)
