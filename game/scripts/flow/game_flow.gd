@@ -18,8 +18,8 @@ func show_title_screen() -> void:
 	var background = TextureRect.new()
 	background.texture = _game.TITLE_BACKGROUND_ART
 	background.position = Vector2.ZERO
-	background.size = Vector2(_game.VW, _game.VH)
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	background.size = Vector2(_game.VW, _game.VH)
 	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	background.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -47,8 +47,8 @@ func show_title_screen() -> void:
 	shade_tex.height = 256
 	menu_shade.texture = shade_tex
 	menu_shade.position = Vector2(-300.0, 360.0)
-	menu_shade.size = Vector2(1100.0, 760.0)
 	menu_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	menu_shade.size = Vector2(1100.0, 760.0)
 	menu_shade.stretch_mode = TextureRect.STRETCH_SCALE
 	menu_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(menu_shade)

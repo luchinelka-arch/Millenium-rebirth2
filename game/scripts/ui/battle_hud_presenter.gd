@@ -470,8 +470,8 @@ func _build_enemy_visuals() -> void:
 		var intent_icon := TextureRect.new()
 		intent_icon.name = "Icon"
 		intent_icon.position = Vector2(2.0, 2.0)
-		intent_icon.size = Vector2(34.0, 34.0)
 		intent_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		intent_icon.size = Vector2(34.0, 34.0)
 		intent_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		intent_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		intent_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -620,8 +620,8 @@ func _make_hud_stat_icon(icon_texture: Texture2D, icon_position: Vector2, hint: 
 	icon.name = "HeroStatIcon"
 	icon.texture = icon_texture
 	icon.position = icon_position
-	icon.size = Vector2(18, 18)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.size = Vector2(18, 18)
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE

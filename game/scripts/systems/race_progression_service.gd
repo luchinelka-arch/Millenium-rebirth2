@@ -472,8 +472,8 @@ func show_talent_tree(race_override: String = "", read_only_preview: bool = fals
 	top_filigree.name = "TalentTreeHeaderRule"
 	top_filigree.texture = _game.TALENT_TREE_MINI_DIVIDER
 	top_filigree.position = Vector2(560, 57)
-	top_filigree.size = Vector2(650, 22)
 	top_filigree.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	top_filigree.size = Vector2(650, 22)
 	top_filigree.stretch_mode = TextureRect.STRETCH_SCALE
 	top_filigree.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	top_filigree.modulate = Color(0.78, 0.68, 0.92, 0.38)
@@ -651,8 +651,8 @@ func show_talent_tree(race_override: String = "", read_only_preview: bool = fals
 	detail_divider.name = "TalentInspectorFiligree"
 	detail_divider.texture = _game.TALENT_TREE_MINI_DIVIDER
 	detail_divider.position = Vector2(92, 31)
-	detail_divider.size = Vector2(180, 18)
 	detail_divider.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	detail_divider.size = Vector2(180, 18)
 	detail_divider.stretch_mode = TextureRect.STRETCH_SCALE
 	detail_divider.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	detail_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -668,8 +668,8 @@ func show_talent_tree(race_override: String = "", read_only_preview: bool = fals
 	detail.add_child(detail_icon_well)
 	var detail_icon = TextureRect.new()
 	detail_icon.position = Vector2(7, 4)
-	detail_icon.size = Vector2(118, 110)
 	detail_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	detail_icon.size = Vector2(118, 110)
 	detail_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	detail_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	detail_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1347,8 +1347,8 @@ func show_race_chooser_legacy() -> void:
 		portrait.texture = _game._race_art_texture(rname)
 		portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		portrait.position = Vector2(141, 108)
-		portrait.size = Vector2(168, 252)
 		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.size = Vector2(168, 252)
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(portrait)

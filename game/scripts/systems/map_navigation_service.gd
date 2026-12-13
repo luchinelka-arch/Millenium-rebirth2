@@ -419,8 +419,8 @@ func show_map() -> void:
 	bg.name = "V40_7_GothicVerticalMapBackground"
 	bg.texture = _game.V40_7_VERTICAL_MAP_BACKGROUND_ART
 	bg.position = Vector2.ZERO
-	bg.size = Vector2(_game.VW, _game.VH)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.size = Vector2(_game.VW, _game.VH)
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -527,8 +527,8 @@ func show_map() -> void:
 				available_aura.name = "AvailableRoomAura_%02d_%d" % [tier_i + 1, node_i]
 				available_aura.texture = _game.V40_19_MAP_NODE_AURA_ART
 				available_aura.position = pos - node_size * 0.92
-				available_aura.size = node_size * 1.84
 				available_aura.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				available_aura.size = node_size * 1.84
 				available_aura.stretch_mode = TextureRect.STRETCH_SCALE
 				available_aura.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 				available_aura.modulate = Color(0.86, 0.66, 1.0, 0.52)
@@ -585,9 +585,9 @@ func show_map() -> void:
 	var runi_glow = TextureRect.new()
 	runi_glow.name = "MapRuniStartGlow"
 	runi_glow.texture = _game.V40_19_MAP_NODE_AURA_ART
+	runi_glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	runi_glow.size = node_size * 2.45
 	runi_glow.position = runi_center - runi_glow.size * 0.5
-	runi_glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	runi_glow.stretch_mode = TextureRect.STRETCH_SCALE
 	runi_glow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	runi_glow.modulate = Color(0.77, 0.47, 1.0, 0.42)
@@ -632,8 +632,8 @@ func show_map() -> void:
 	side_surface.name = "MapGuideVelvetSurface"
 	side_surface.texture = _game.V40_19_MAP_SIDEBAR_ART
 	side_surface.position = Vector2.ZERO
-	side_surface.size = side_panel.size
 	side_surface.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	side_surface.size = side_panel.size
 	side_surface.stretch_mode = TextureRect.STRETCH_SCALE
 	side_surface.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	side_surface.modulate = Color(1.0, 0.96, 1.0, 0.97)

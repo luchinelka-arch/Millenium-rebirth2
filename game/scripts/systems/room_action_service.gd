@@ -1,5 +1,7 @@
 extends "res://scripts/core/game_module_base.gd"
 
+const RuniKit = preload("res://scripts/ui/runi_gothic_kit.gd")
+
 ## Extracted rooms responsibilities.
 ## Method bodies are migrated from the original GameRoot without gameplay/content changes.
 
@@ -136,7 +138,7 @@ func build_compare_box(new_name: String, width: float, font_size: int = 11) -> V
 
 func _shop_need_more_gold() -> void:
 	_game._play_external_audio(_game.AUDIO_NEED_MORE_GOLD_PATH, 1.0)
-	_game._show_dialogue("Нужно больше золота!", 2.6, Color("f2ce7e"))
+	_game._show_dialogue("Не хватает Я-коинов!", 2.6, Color("f2ce7e"))
 
 func _set_shop_dialogue_reply(reply: Label, answer: String) -> void:
 	if reply != null and is_instance_valid(reply): reply.text = answer
@@ -473,8 +475,8 @@ func show_shop_room(is_reroll := false) -> void:
 		price_coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		price_coin.texture = _game.CUSTOM_COIN_ART
 		price_coin.position = Vector2(70.0, 8.0)
-		price_coin.size = Vector2(20.0, 20.0)
 		price_coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		price_coin.size = Vector2(20.0, 20.0)
 		price_coin.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		price_coin.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		price_coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -587,8 +589,8 @@ func show_shop_room(is_reroll := false) -> void:
 		gear_art.name = "GearArt"
 		gear_art.texture = _game._fit_ui_icon_texture(_game._equipment_art_texture(ename, slot), Vector2i(64, 64))
 		gear_art.position = Vector2((equip_w - 64.0) * 0.5, 25.0)
-		gear_art.size = Vector2(64, 64)
 		gear_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		gear_art.size = Vector2(64, 64)
 		gear_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		gear_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		gear_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -747,7 +749,7 @@ func show_shop_room(is_reroll := false) -> void:
 		gear_price_btn.size = Vector2(equip_w, 34.0)
 		gear_price_btn.add_theme_font_size_override("font_size", 12)
 		_game._style_clean_gothic_button(gear_price_btn, Color("d45a62") if _game.gold < price else (Color("d5a85c") if not item_is_cursed else Color("d77c9d")))
-		gear_price_btn.tooltip_text = ("Не хватает золота. Цена: %d." % price) if _game.gold < price else (("Старая цена: %d золотых. Скидка 50%%. Новая цена: %d золотых." % [base_item_price, price]) if item_is_cursed else ("Цена: %d золотых." % price))
+		gear_price_btn.tooltip_text = ("Не хватает Я-коинов. Цена: %d." % price) if _game.gold < price else (("Старая цена: %d Я-коинов. Скидка 50%%. Новая цена: %d Я-коинов." % [base_item_price, price]) if item_is_cursed else ("Цена: %d Я-коинов." % price))
 		var gear_price_coin = TextureRect.new()
 		gear_price_coin.name = "GearPriceCoin"
 		gear_price_coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -870,7 +872,7 @@ func show_shop_room(is_reroll := false) -> void:
 	heal_btn.size = Vector2(action_w, 56)
 	heal_btn.add_theme_font_size_override("font_size", 15)
 	_game._style_clean_gothic_button(heal_btn, Color("8271a8"))
-	heal_btn.tooltip_text = "Лечение куплено" if _game.shop_heal_bought else ("Здоровье полное" if _game.player_hp >= _game.player_max_hp else "Восстановить 20 HP за 35 золота")
+	heal_btn.tooltip_text = "Лечение куплено" if _game.shop_heal_bought else ("Здоровье полное" if _game.player_hp >= _game.player_max_hp else "Восстановить 20 HP за 35 Я-коинов")
 	heal_btn.disabled = _game.shop_heal_bought or _game.player_hp >= _game.player_max_hp
 	heal_btn.pressed.connect(func() -> void:
 		if _game.gold < 35:
@@ -988,57 +990,57 @@ func _build_shop_potion_shelf(overlay: Control, shop_content: Control, content_w
 		card.position = Vector2(start_x + i * (slot_w + gap), 738.0)
 		card.size = Vector2(slot_w, slot_h)
 		var tint: Color = info.get("color", Color("8fc8ff"))
-		var style = StyleBoxFlat.new()
-		style.bg_color = Color("17152d")
-		style.border_color = Color(tint.r, tint.g, tint.b, 0.62)
-		style.set_border_width_all(2)
-		style.set_corner_radius_all(12)
-		style.shadow_color = Color(0.025, 0.016, 0.06, 0.78)
-		style.shadow_size = 7
-		card.add_theme_stylebox_override("panel", style)
+		card.add_theme_stylebox_override("panel", RuniKit.surface(Color(0.040, 0.032, 0.070, 0.96), tint, 10, 2))
 		card.tooltip_text = "%s\n%s\nЦена: %d" % [pname, str(info.get("desc", "")), price]
 		shop_content.add_child(card)
-		var glow = ColorRect.new()
-		glow.position = Vector2(slot_w * 0.5 - 46.0, 14.0)
-		glow.size = Vector2(92.0, 92.0)
-		glow.color = Color(tint.r, tint.g, tint.b, 0.14)
+		# Мягкое свечение под бутылочкой — круглая плашка вместо квадрата.
+		var glow = Panel.new()
+		glow.position = Vector2(slot_w * 0.5 - 48.0, 12.0)
+		glow.size = Vector2(96.0, 96.0)
+		var glow_sb := StyleBoxFlat.new()
+		glow_sb.bg_color = Color(tint.r, tint.g, tint.b, 0.16)
+		glow_sb.set_corner_radius_all(48)
+		glow.add_theme_stylebox_override("panel", glow_sb)
 		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(glow)
 		var icon = TextureRect.new()
 		icon.texture = _potion_texture(pname)
 		icon.position = Vector2(slot_w * 0.5 - 42.0, 18.0)
-		icon.size = Vector2(84.0, 84.0)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.size = Vector2(84.0, 84.0)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(icon)
+		RuniKit.divider(card, 112.0, slot_w - 60.0, "silver")
 		var name_lbl = Label.new()
 		name_lbl.text = pname
-		name_lbl.position = Vector2(8.0, 106.0)
+		name_lbl.position = Vector2(8.0, 120.0)
 		name_lbl.size = Vector2(slot_w - 16.0, 24.0)
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_lbl.add_theme_font_size_override("font_size", 14)
+		name_lbl.add_theme_font_size_override("font_size", 15)
+		name_lbl.clip_text = true
 		name_lbl.add_theme_color_override("font_color", Color("f1d49a"))
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(name_lbl)
 		var desc_lbl = Label.new()
 		desc_lbl.text = str(info.get("desc", ""))
-		desc_lbl.position = Vector2(12.0, 130.0)
-		desc_lbl.size = Vector2(slot_w - 24.0, 58.0)
+		desc_lbl.position = Vector2(12.0, 144.0)
+		desc_lbl.size = Vector2(slot_w - 24.0, 46.0)
 		desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		desc_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc_lbl.clip_text = true
-		desc_lbl.add_theme_font_size_override("font_size", 11)
+		desc_lbl.add_theme_font_size_override("font_size", 12)
 		desc_lbl.add_theme_color_override("font_color", Color("cfc6e0"))
 		desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(desc_lbl)
 		var buy = Button.new()
 		buy.name = "ShopPotionBuy_%d" % i
-		buy.text = "%d золота" % price
+		buy.text = "%d Я-коинов" % price
 		buy.position = Vector2(14.0, slot_h - 44.0)
 		buy.size = Vector2(slot_w - 28.0, 34.0)
-		buy.add_theme_font_size_override("font_size", 13)
+		buy.add_theme_font_size_override("font_size", 14)
 		var bag_full: bool = _game.potions.size() >= _game.MAX_POTIONS
 		_game._style_clean_gothic_button(buy, Color("d45a62") if (_game.gold < price or bag_full) else Color("55bd78"))
 		if bag_full: buy.tooltip_text = "Сумка зелий полна"
@@ -1119,24 +1121,15 @@ func _event_scene_texture(event_data: Dictionary) -> Texture2D:
 	return _game.EVENT_RUINS_ART
 
 func _event_choice_art(choice: Dictionary) -> Texture2D:
+	# V84: иконки выбора берутся из общего набора игры (монета, сердце, колода, зелья…).
 	var eff: Dictionary = choice.get("eff", {})
-	if eff.has("gold"):
-		return _game.CUSTOM_COIN_ART
-	if eff.has("heal") or eff.has("heal_full") or eff.has("max_hp"):
-		return _game.make_game_icon_art("Сердце жизни", "relic", Color("cf657a"), "heart")
-	if eff.has("potion_random"):
-		return _game.make_game_icon_art("Зелье", "potion", Color("69b8a8"), "potion")
-	if eff.has("card_random") or eff.has("draw") or eff.has("draw_per_turn"):
-		return _game.make_game_icon_art("Свиток", "card", Color("9e7be2"), "scroll")
-	if eff.has("upgrade_random_card") or eff.has("remove_random_card"):
-		return _game.make_game_icon_art("Руническая наковальня", "equipment", Color("c48b69"), "anvil")
-	if eff.has("equip_random") or eff.has("relic_random"):
-		return _game.make_game_icon_art("Артефакт", "relic", Color("c59aee"), "artifact")
-	if eff.has("start_battle") or eff.has("self_damage"):
-		return _game.make_game_icon_art("Клинок", "talent", Color("df6872"), "blade")
-	if eff.has("strength") or eff.has("flat_dmg") or eff.has("stone"):
-		return _game.make_game_icon_art("Руна силы", "talent", Color("8f79df"), "rune")
-	return _game.make_game_icon_art("Знак судьбы", "event", Color("9c8acb"), "mystery")
+	var chips: Array = RuniKit.effect_chips(eff)
+	for chip in chips:
+		if bool(chip.get("good", false)):
+			return RuniKit.reward_icon(str(chip.get("key", "")))
+	if not chips.is_empty():
+		return RuniKit.reward_icon(str(chips[0].get("key", "")))
+	return RuniKit.ICON_SCROLL
 
 func _style_event_dialog_surface(panel: Panel, fill: Color = Color("100c1b", 0.92), radius: int = 16, accent: Color = Color("9874c8")) -> void:
 	if panel == null or not is_instance_valid(panel):
@@ -1503,7 +1496,7 @@ func event_resolve(eff: Dictionary, overlay: Control, event_type: String = "neut
 		var r = randf()
 		if r < 0.33:
 			_game.player_hp = mini(_game.player_hp + 12, _game.player_max_hp); _game.gold += 5
-			lines.append("Удача! +12 HP, +5 золота.")
+			lines.append("Удача! +12 HP и +5 Я-коинов.")
 		elif r < 0.66:
 			_game.player_hp = maxi(1, _game.player_hp - 5)
 			lines.append("Неудача! -5 HP.")
@@ -1572,14 +1565,17 @@ func _show_optional_event_rewards(rewards: Array, reward_index: int, outcome_lin
 	if rkind == "Монеты":
 		art_texture = _game.CUSTOM_COIN_ART
 	elif rkind == "Лечение":
-		art_texture = _game.make_game_icon_art("Сердце бездны", "relic", Color("bd526b"), "heart")
+		art_texture = RuniKit.ICON_HEART
 	elif rkind == "Реликвия":
 		var hidden_relic = str(reward.get("hidden_name", ""))
 		var known_relic: bool = hidden_relic in _game.meta.get("relics_seen", [])
 		reward_rarity = str(_game.RELICS.get(hidden_relic, {}).get("rarity", "common"))
 		art_texture = _game._relic_art_texture(hidden_relic, reward_rarity) if known_relic else _game.make_game_icon_art("Таинственная реликвия", "relic", Color("8b91ad"), "unknown")
 	elif rkind == "Зелье":
-		art_texture = _game.make_game_icon_art(rname, "potion", Color("58b6a1"), "potion")
+		# V84: настоящая бутылочка из набора зелий, а не нарисованная заглушка.
+		art_texture = _potion_texture(rname)
+		if art_texture == null:
+			art_texture = _game._potion_art_texture(_game.POTION_DEFS.get(rname, {}))
 	elif rkind == "Снаряжение":
 		var reward_equip: Dictionary = _game.EQUIP_DEFS.get(rname, {})
 		var reward_slot = str(reward_equip.get("slot", "weapon"))
@@ -1602,8 +1598,8 @@ func _show_optional_event_rewards(rewards: Array, reward_index: int, outcome_lin
 	var item_art = TextureRect.new()
 	item_art.texture = _game._fit_ui_icon_texture(art_texture, Vector2i(190, 190))
 	item_art.position = Vector2(content_x + 24.0, 232)
-	item_art.size = Vector2(190, 190)
 	item_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	item_art.size = Vector2(190, 190)
 	item_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	item_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	item_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2013,8 +2009,8 @@ func _build_chest_equipment_card(item_name: String, overlay: Control, card_size:
 	const REWARD_ART_SIZE := 64.0
 	art.texture = _game._fit_ui_icon_texture(_game._equipment_art_texture(item_name, slot), Vector2i(60, 60))
 	art.position = Vector2((card_size.x - REWARD_ART_SIZE) * 0.5, 32.0)
-	art.size = Vector2(REWARD_ART_SIZE, REWARD_ART_SIZE)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.size = Vector2(REWARD_ART_SIZE, REWARD_ART_SIZE)
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2215,8 +2211,8 @@ func show_chest_room() -> void:
 		const RELIC_REWARD_ART_SIZE := 64.0
 		art.texture = _game._fit_ui_icon_texture(_game._relic_art_texture(chest_relic_name, relic_rarity), Vector2i(60, 60))
 		art.position = Vector2((card_width - RELIC_REWARD_ART_SIZE) * 0.5, 32.0)
-		art.size = Vector2(RELIC_REWARD_ART_SIZE, RELIC_REWARD_ART_SIZE)
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.size = Vector2(RELIC_REWARD_ART_SIZE, RELIC_REWARD_ART_SIZE)
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2372,8 +2368,8 @@ func _make_campfire_action_button(parent: Control, pos: Vector2, button_size: Ve
 		var icon = TextureRect.new()
 		icon.texture = _game._fit_ui_icon_texture(icon_texture, Vector2i(48, 48))
 		icon.position = Vector2(12, 11)
-		icon.size = Vector2(48, 48)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.size = Vector2(48, 48)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		icon.modulate = Color(0.58, 0.60, 0.69, 1.0) if disabled else Color.WHITE

@@ -1122,6 +1122,12 @@ func show_bestiary_panel() -> void:
 func _achievement_emblem_texture(achievement_id: String) -> Texture2D:
 	# Prefer a dedicated, optically centered V60 emblem when the art pack is installed.
 	# companion_1 deliberately shares the friend artwork.
+	# V84: новые медальоны V82 важнее; иначе — набор V60.
+	var v82_path := "res://assets/ui/v82/achievement_icons/achievement_%s.png" % achievement_id
+	if ResourceLoader.exists(v82_path):
+		var v82_icon := load(v82_path) as Texture2D
+		if v82_icon != null:
+			return v82_icon
 	var slug := "friend" if achievement_id == "companion_1" else achievement_id
 	var path := "res://assets/ui/v60/achievement_icons/achievement_%s.png" % slug
 	if ResourceLoader.exists(path):
@@ -1977,8 +1983,8 @@ func show_companions_panel() -> void:
 		var companion_backdrop := TextureRect.new()
 		companion_backdrop.name = "CompanionSceneBackdrop"
 		companion_backdrop.position = Vector2(3.0, 3.0)
-		companion_backdrop.size = card.custom_minimum_size - Vector2(6.0, 6.0)
 		companion_backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		companion_backdrop.size = card.custom_minimum_size - Vector2(6.0, 6.0)
 		companion_backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		companion_backdrop.texture = EVENT_RUINS_ART
 		companion_backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1993,8 +1999,8 @@ func show_companions_panel() -> void:
 		card.add_child(portrait_wash)
 		var portrait := TextureRect.new()
 		portrait.position = Vector2(12.0, 12.0)
-		portrait.size = Vector2(card.custom_minimum_size.x - 24.0, 176.0)
 		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.size = Vector2(card.custom_minimum_size.x - 24.0, 176.0)
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var portrait_texture := _load_pixel_png(str(COMPANION_SPRITES.get(npc, "")))

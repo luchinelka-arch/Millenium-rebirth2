@@ -674,8 +674,8 @@ func show_relics_panel() -> void:
 	var detail_art = TextureRect.new()
 	detail_art.clip_contents = true
 	detail_art.position = Vector2(164, 24)
-	detail_art.size = Vector2(190, 166)
 	detail_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	detail_art.size = Vector2(190, 166)
 	detail_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	detail_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	detail.add_child(detail_art)
@@ -792,8 +792,8 @@ func show_relics_panel() -> void:
 		cell.add_theme_stylebox_override("focus", relic_cell_hover)
 		var art = TextureRect.new()
 		art.position = Vector2(43, 7)
-		art.size = Vector2(58, 58)
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.size = Vector2(58, 58)
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		art.texture = _game._fit_ui_icon_texture(_game._relic_art_texture(r_name, rarity), Vector2i(58, 58))
@@ -958,8 +958,8 @@ func show_equip_panel() -> void:
 		var slot_icon = TextureRect.new()
 		slot_icon.clip_contents = true
 		slot_icon.position = Vector2(10, 12)
-		slot_icon.size = Vector2(62, 62)
 		slot_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		slot_icon.size = Vector2(62, 62)
 		slot_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		slot_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		slot_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1282,8 +1282,8 @@ func show_deck_panel() -> void:
 	velvet.name = "DeckArchiveVelvetSurface"
 	velvet.texture = _game.V40_19_MAP_SIDEBAR_ART
 	velvet.position = Vector2.ZERO
-	velvet.size = panel.size
 	velvet.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	velvet.size = panel.size
 	velvet.stretch_mode = TextureRect.STRETCH_SCALE
 	velvet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	velvet.modulate = Color(1.0, 0.99, 1.0, 0.98)
@@ -1496,8 +1496,8 @@ func show_potions_panel() -> void:
 			_game.set_meta("PotionShelfTexture2x", shelf_texture_2x)
 	shelf.texture = shelf_texture_2x if shelf_texture_2x != null else _game.V38_POTION_SHELF_ART
 	shelf.position = Vector2(92.0, 95.0)
-	shelf.size = Vector2(836.0, 836.0)
 	shelf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shelf.size = Vector2(836.0, 836.0)
 	shelf.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	shelf.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1544,8 +1544,8 @@ func show_potions_panel() -> void:
 			bottle.texture = _game._potion_art_texture(pdef)
 			if bottle.texture == null: bottle.texture = _game._potion_pixel_icon_texture(pdef)
 			bottle.position = Vector2(10.0, 18.0)
-			bottle.size = Vector2(100.0, 108.0)
 			bottle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			bottle.size = Vector2(100.0, 108.0)
 			bottle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			bottle.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			bottle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1572,8 +1572,8 @@ func show_potions_panel() -> void:
 			empty_bottle.name = "EmptyPotionBottleSilhouette"
 			empty_bottle.texture = _game.make_game_icon_art("Пустой флакон", "potion", Color("655b78"), "empty_bottle")
 			empty_bottle.position = Vector2(31.0, 8.0)
-			empty_bottle.size = Vector2(58.0, 82.0)
 			empty_bottle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			empty_bottle.size = Vector2(58.0, 82.0)
 			empty_bottle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			empty_bottle.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			empty_bottle.modulate = Color(0.62, 0.58, 0.72, 0.62)

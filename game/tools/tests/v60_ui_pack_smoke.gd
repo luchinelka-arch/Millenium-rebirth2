@@ -22,8 +22,12 @@ func _initialize() -> void:
 	for achievement_id in achievement_ids.keys():
 		var slug := "friend" if str(achievement_id) == "companion_1" else str(achievement_id)
 		unique_slugs[slug] = true
+	# V84: медальоны лежат в двух наборах — V60 (первые 44) и V82 (новые).
+	# Игра ищет сначала V82, потом V60, поэтому и проверка смотрит туда же.
 	for slug in unique_slugs.keys():
-		var path := "res://assets/ui/v60/achievement_icons/achievement_%s.png" % str(slug)
+		var path82 := "res://assets/ui/v82/achievement_icons/achievement_%s.png" % str(slug)
+		var path60 := "res://assets/ui/v60/achievement_icons/achievement_%s.png" % str(slug)
+		var path := path82 if ResourceLoader.exists(path82) else path60
 		failed += _check_texture(path, Vector2i(128, 128), "Achievement emblem")
 	for slot in ["weapon", "armor", "amulet", "ring", "rune"]:
 		var path := "res://assets/ui/v60/inventory_v60/empty_%s.png" % slot
@@ -41,7 +45,9 @@ func _initialize() -> void:
 		if not ResourceLoader.exists(decor_path) or load(decor_path) == null:
 			push_error("V60 decoration did not load: " + decor_path)
 			failed += 1
-	if achievement_ids.size() != 44 or unique_slugs.size() != 43:
+	# Число достижений растёт с версиями: проверяем, что их не меньше базовых 44
+	# и что лишь companion_1 делит иконку с friend.
+	if achievement_ids.size() < 44 or unique_slugs.size() != achievement_ids.size() - 1:
 		push_error("V60 achievement ID/slug count mismatch: %d IDs, %d unique slugs" % [achievement_ids.size(), unique_slugs.size()])
 		failed += 1
 	if failed == 0:

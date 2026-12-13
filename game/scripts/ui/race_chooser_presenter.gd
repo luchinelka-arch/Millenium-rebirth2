@@ -322,8 +322,8 @@ func _build_one_card(index: int) -> void:
 	vignette.name = "PortraitBottomVignette"
 	vignette.texture = PORTRAIT_VIGNETTE
 	vignette.position = Vector2(0.0, 410.0)
-	vignette.size = Vector2(CARD_SIZE.x, 160.0)
 	vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vignette.size = Vector2(CARD_SIZE.x, 160.0)
 	vignette.stretch_mode = TextureRect.STRETCH_SCALE
 	vignette.modulate = Color(0.55, 0.50, 0.66, 0.92)
 	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
