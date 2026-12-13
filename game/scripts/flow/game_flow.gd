@@ -126,8 +126,6 @@ func _ready() -> void:
 		_game.get_viewport().size_changed.connect(_game._refresh_window_canvas_metrics)
 
 	_game.available_quests.clear()
-	for q in _game.QUESTS:
-		_game.available_quests.append(str(q["id"]))
 
 	_game.load_meta()
 	_game._load_radio_preferences()
@@ -471,15 +469,16 @@ func start_run(is_new_run: bool = true) -> void:
 	for k in _game.quest_counters.keys(): _game.quest_counters[k] = 0
 
 	_game.available_quests.clear()
-	var starter_quest_ids: Array[String] = ["q_kill10", "q_floor5", "q_gold100"]
-	for starter_id in starter_quest_ids:
-		if not starter_id in _game.meta["quests_done"]: _game.available_quests.append(starter_id)
+	var board_start = _game._architecture_modules.get("quest_board")
+	if board_start != null: board_start.reset_for_new_run()
 
 	_game.torch_glows = []
 	_game.build_ui()
 	_game.ensure_music()
 	_game.meta["runs"] = int(_game.meta["runs"]) + 1
 	_game.unlock_achievement("story_start")
+	var ach_start = _game._architecture_modules.get("achievements_v2")
+	if ach_start != null: ach_start.on_run_start()
 	var loaded = false
 	if FileAccess.file_exists(_game.RUN_PATH): loaded = _game.load_run_file()
 	if loaded and _game.player_race != "":

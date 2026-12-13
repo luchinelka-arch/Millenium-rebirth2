@@ -33,6 +33,8 @@ func _roll_shop() -> void:
 	for i in 3:
 		if i < potion_pool.size(): _game.shop_potions.append(str(potion_pool[i]))
 	_game.dark_shop_stock = {}
+	var board_shop = _game._architecture_modules.get("quest_board")
+	if board_shop != null: board_shop.roll_offers()
 func _refill_shop_card_slot(slot_index: int) -> void:
 	if slot_index < 0 or slot_index >= _game.shop_cards.size(): return
 	var pool: Array = []
@@ -843,33 +845,21 @@ func show_shop_room(is_reroll := false) -> void:
 	action_back.add_theme_stylebox_override("panel", action_back_style)
 	overlay.add_child(action_back)
 
+	# V82: квесты больше не продаются. Вместо кнопки покупки — доска объявлений
+	# с бесплатными поручениями (scripts/systems/quest_board_service.gd).
 	var quest_btn = Button.new()
-	quest_btn.text = "КВЕСТ · 50"
+	quest_btn.name = "ShopQuestBoardButton"
+	var board_offers: int = int(_game._architecture_modules["quest_board"].offer_count())
+	quest_btn.text = "ДОСКА ОБЪЯВЛЕНИЙ · %d" % board_offers if board_offers > 0 else "ДОСКА ОБЪЯВЛЕНИЙ"
+	quest_btn.tooltip_text = "Бесплатные поручения: возьми свиток — квест появится во вкладке «Квесты»."
 	quest_btn.position = Vector2(action_x, action_y)
 	quest_btn.size = Vector2(action_w, 56)
-	quest_btn.add_theme_font_size_override("font_size", 15)
-	_game._style_clean_gothic_button(quest_btn, Color("8271a8"))
-	quest_btn.text = "КВЕСТ ВЗЯТ" if _game.shop_quest_bought else ("КВЕСТ · 50" if not _game.available_quests.is_empty() else "НЕТ КВЕСТОВ")
-	quest_btn.disabled = _game.shop_quest_bought or _game.available_quests.is_empty()
+	quest_btn.add_theme_font_size_override("font_size", 14)
+	_game._style_clean_gothic_button(quest_btn, Color("c79a52"))
 	quest_btn.pressed.connect(func() -> void:
-		if _game.gold < 50:
-			_game._shop_need_more_gold()
-			return
-		if not _game.shop_quest_bought and not _game.available_quests.is_empty():
-			var quest_to_buy = str(_game.available_quests[0])
-			if quest_to_buy in _game.meta["quests_done"]:
-				_game.available_quests.erase(quest_to_buy)
-			else:
-				_game.gold -= 50
-				_game._play_shop_purchase_sound()
-				_game._track_quest(quest_to_buy)
-				_game.shop_quest_bought = true
-				_game.quest_counters["purchases"] = int(_game.quest_counters.get("purchases", 0)) + 1
-				_game._architecture_modules["heritage"].life_add("shop_purchases", 1)
-				_game.check_quests()
-				_game.save_run_file()
-			overlay.queue_free()
-			_game.show_shop_room(true))
+		_game._architecture_modules["quest_board"].show_board(func() -> void:
+			if is_instance_valid(overlay): overlay.queue_free()
+			_game.show_shop_room(true)))
 	overlay.add_child(quest_btn)
 
 	var heal_btn = Button.new()
@@ -1201,174 +1191,12 @@ func show_event_room() -> void:
 	_bind_room_escape_action(overlay)
 	_game._add_scene_backdrop(overlay, _game._event_scene_texture(ev), 0.62)
 
-	# Высота диалога подстраивается под число решений: короткие события не оставляют
-	# пустую половину панели, а длинные события получают достаточно места для всех кнопок.
-	var choices: Array = ev.get("choices", [])
-	if choices.is_empty():
-		choices = [{"text": "Продолжить", "eff": {}}]
-	var columns = 2 if choices.size() > 1 else 1
-	var option_h = 104.0 if choices.size() <= 2 else 92.0
-	var option_rows = int(ceil(float(choices.size()) / float(columns)))
-	var last_option_bottom = 520.0 + float(maxi(0, option_rows - 1)) * (option_h + 12.0) + option_h
-	var event_panel_height = clampf(last_option_bottom + 44.0, 660.0, _game.VH - 36.0)
-	# Диалоговая панель объединяет заголовок, описание, реплику и решения.
-	# Слева остаётся иллюстрация события; текст больше не висит прямо на фоне.
-	var panel = Panel.new()
-	panel.name = "EventDialoguePanel"
-	panel.position = Vector2(_game.VW * 0.51, (_game.VH - event_panel_height) * 0.5)
-	panel.size = Vector2(_game.VW * 0.45, event_panel_height)
-	_game._style_event_dialog_surface(panel, Color(0.025, 0.020, 0.045, 0.93), 18, Color("9874c8"))
-	overlay.add_child(panel)
-	_game._animate_modal_entrance(panel)
-	var content_w = panel.size.x - 64.0
-	var type_color = Color("e0bd79") if str(ev.get("type", "neutral")) == "good" else (Color("df8b9b") if str(ev.get("type", "neutral")) == "bad" else Color("c4a4ef"))
-	var type_badge = Label.new()
-	type_badge.text = "СТРАННОСТЬ  ·  %s" % ("БЛАГО" if str(ev.get("type", "neutral")) == "good" else ("ОПАСНОСТЬ" if str(ev.get("type", "neutral")) == "bad" else "ТАЙНА"))
-	type_badge.position = Vector2(30, 28)
-	type_badge.size = Vector2(content_w, 24)
-	type_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	type_badge.add_theme_font_size_override("font_size", 12)
-	type_badge.add_theme_color_override("font_color", type_color)
-	panel.add_child(type_badge)
-	var title = Label.new()
-	title.text = str(ev.get("title", "Странная находка"))
-	title.position = Vector2(34, 62)
-	title.size = Vector2(content_w - 8.0, 58)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.clip_text = true
-	title.add_theme_font_size_override("font_size", 25)
-	title.add_theme_color_override("font_color", Color("f0d7a4"))
-	title.add_theme_color_override("font_outline_color", Color("080914"))
-	title.add_theme_constant_override("outline_size", 3)
-	panel.add_child(title)
-	var divider = ColorRect.new()
-	divider.position = Vector2(52, 126)
-	divider.size = Vector2(content_w - 40.0, 2)
-	divider.color = Color("8f6bb6", 0.72)
-	panel.add_child(divider)
-	var desc_panel = Panel.new()
-	desc_panel.position = Vector2(34, 146)
-	desc_panel.size = Vector2(content_w - 8.0, 132)
-	var desc_style = StyleBoxFlat.new()
-	desc_style.bg_color = Color(0.075, 0.052, 0.105, 0.56)
-	desc_style.border_color = Color(0, 0, 0, 0)
-	desc_style.set_border_width_all(0)
-	desc_style.set_corner_radius_all(12)
-	desc_panel.add_theme_stylebox_override("panel", desc_style)
-	panel.add_child(desc_panel)
-	var desc_accent = ColorRect.new()
-	desc_accent.position = Vector2(0, 18)
-	desc_accent.size = Vector2(3, desc_panel.size.y - 36.0)
-	desc_accent.color = Color(type_color.r, type_color.g, type_color.b, 0.68)
-	desc_accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	desc_panel.add_child(desc_accent)
-	var desc_scroll = ScrollContainer.new()
-	desc_scroll.position = Vector2(16, 10)
-	desc_scroll.size = Vector2(desc_panel.size.x - 32.0, desc_panel.size.y - 20.0)
-	desc_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	desc_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	desc_scroll.clip_contents = true
-	desc_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
-	desc_scroll.tooltip_text = "Прокрути описание, если оно длиннее окна"
-	desc_panel.add_child(desc_scroll)
-	var desc = Label.new()
-	desc.text = str(ev.get("desc", "Место хранит нераскрытую тайну."))
-	desc.custom_minimum_size = Vector2(desc_panel.size.x - 48.0, 0)
-	desc.add_theme_font_size_override("font_size", 16 if str(ev.get("desc", "")).length() < 90 else 14)
-	desc.add_theme_color_override("font_color", Color("eee8f5"))
-	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.clip_text = false
-	desc_scroll.add_child(desc)
-
-	var event_title_lower = str(ev.get("title", "")).to_lower()
-	var event_story_key = "default"
-	if event_title_lower.contains("торгов") or event_title_lower.contains("купец") or event_title_lower.contains("лавк"):
-		event_story_key = "торговец"
-	elif event_title_lower.contains("кузнец") or event_title_lower.contains("кузн"):
-		event_story_key = "кузнец"
-	elif event_title_lower.contains("алтар"):
-		event_story_key = "алтарь"
-	elif event_title_lower.contains("знам") or event_title_lower.contains("флаг"):
-		event_story_key = "знамя"
-	var event_story_options: Array = _game.EVENT_STORY_LINES.get(event_story_key, _game.EVENT_STORY_LINES["default"])
-	var runi_quote = str(event_story_options[randi() % event_story_options.size()]) + "\n" + str(_game.EVENT_RUNI_LINES[randi() % _game.EVENT_RUNI_LINES.size()])
-	var quote_panel = Panel.new()
-	quote_panel.position = Vector2(34, 296)
-	quote_panel.size = Vector2(content_w - 8.0, 164)
-	var quote_style = StyleBoxFlat.new()
-	quote_style.bg_color = Color(0.025, 0.020, 0.048, 0.56)
-	quote_style.border_color = Color(0, 0, 0, 0)
-	quote_style.set_border_width_all(0)
-	quote_style.set_corner_radius_all(12)
-	quote_panel.add_theme_stylebox_override("panel", quote_style)
-	panel.add_child(quote_panel)
-	var quote_accent = ColorRect.new()
-	quote_accent.position = Vector2(0, 24)
-	quote_accent.size = Vector2(3, quote_panel.size.y - 48.0)
-	quote_accent.color = Color("a984d0", 0.76)
-	quote_accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	quote_panel.add_child(quote_accent)
-	var quote_tag = Label.new()
-	quote_tag.text = "РУНИ"
-	quote_tag.position = Vector2(18, 12)
-	quote_tag.size = Vector2(quote_panel.size.x - 36.0, 18)
-	quote_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	quote_tag.add_theme_font_size_override("font_size", 10)
-	quote_tag.add_theme_color_override("font_color", Color("c1a0ed"))
-	quote_panel.add_child(quote_tag)
-	var quote = Label.new()
-	quote.text = runi_quote
-	quote.position = Vector2(26, 34)
-	quote.size = Vector2(quote_panel.size.x - 52.0, 112)
-	quote.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	quote.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	quote.clip_text = false
-	quote.add_theme_font_size_override("font_size", 14 if runi_quote.length() < 150 else 12)
-	quote.add_theme_color_override("font_color", Color("e8d4a9"))
-	quote_panel.add_child(quote)
-
-	var decision_label = Label.new()
-	decision_label.text = "ВЫБЕРИ СВОЁ РЕШЕНИЕ"
-	decision_label.position = Vector2(34, 482)
-	decision_label.size = Vector2(content_w - 8.0, 24)
-	decision_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	decision_label.add_theme_font_size_override("font_size", 12)
-	decision_label.add_theme_color_override("font_color", Color("e3c58f"))
-	panel.add_child(decision_label)
-	var option_gap = 14.0
-	var option_w = (content_w - 8.0 - option_gap * float(columns - 1)) / float(columns)
-	var start_y = 520.0
-	for k in choices.size():
-		var ch: Dictionary = choices[k]
-		var row_index = int(k / columns)
-		var col_index = k % columns
-		var accent = type_color if k == 0 else Color("8d83b6")
-		var btn = Button.new()
-		btn.text = ""
-		btn.position = Vector2(34.0 + col_index * (option_w + option_gap), start_y + row_index * (option_h + 12.0))
-		btn.size = Vector2(option_w, option_h)
-		btn.clip_contents = true
-		_game._style_clean_gothic_button(btn, accent)
-		var choice_label = Label.new()
-		choice_label.text = str(ch.get("text", "Продолжить"))
-		choice_label.position = Vector2(14, 8)
-		choice_label.size = Vector2(option_w - 28.0, option_h - 16.0)
-		choice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		choice_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		choice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		choice_label.clip_text = false
-		var choice_text_length = str(ch.get("text", "Продолжить")).length()
-		choice_label.add_theme_font_size_override("font_size", 14 if choice_text_length <= 34 else 12)
-		choice_label.add_theme_color_override("font_color", Color("f3edff"))
-		choice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		btn.add_child(choice_label)
-		btn.pressed.connect(_game.event_resolve.bind(ch.get("eff", {}), overlay, str(ev.get("type", "neutral"))))
-		panel.add_child(btn)
+	var ev2 = _game._architecture_modules.get("events_v2")
+	if ev2 != null:
+		ev2.show_event(ev, overlay)
+	else:
+		_game.event_resolve({}, overlay, str(ev.get("type", "neutral")))
+	return
 
 func _show_wanderer(w: Dictionary) -> void:
 	# НПС-СТРАННИКИ: история листается по индексу в самой кнопке.
@@ -1609,6 +1437,16 @@ func event_resolve(eff: Dictionary, overlay: Control, event_type: String = "neut
 		_game.deck.append(c)
 		_game.unlock_achievement("cursed")
 		lines.append("В вашу колоду добавлено: " + c)
+	if eff.has("curse_count"):
+		var curse_total: int = maxi(0, int(eff["curse_count"]))
+		var curse_pool = _game._curse_card_pool()
+		var added: Array[String] = []
+		for _ci in range(curse_total):
+			var cc: String = str(curse_pool[randi() % curse_pool.size()]) if not curse_pool.is_empty() else "Проклятие"
+			_game.deck.append(cc)
+		if curse_total > 0:
+			_game.unlock_achievement("cursed")
+			lines.append("В вашу колоду добавлено проклятий: %d" % curse_total)
 	if eff.has("card_random"):
 		var card_rarity = str(eff["card_random"])
 		var card_pool: Array = []
@@ -1619,16 +1457,16 @@ func event_resolve(eff: Dictionary, overlay: Control, event_type: String = "neut
 		var card_reward_name = str(card_pool[randi() % card_pool.size()])
 		pending_rewards.append({"kind":"Карта","name":card_reward_name,"desc":str(_game.card_info(card_reward_name).get("desc", "")),"grant":func() -> void: _game.deck.append(card_reward_name)})
 	if eff.has("relic_random"):
-		var relic_pool: Array = []
-		for relic_key in _game.RELICS:
-			if not relic_key in _game.relics: relic_pool.append(str(relic_key))
+		var relic_fx = _game._architecture_modules.get("relic_fx")
+		var relic_pool: Array = relic_fx.reward_relic_pool() if relic_fx != null else []
 		if not relic_pool.is_empty():
 			var relic_reward_name = str(relic_pool[randi() % relic_pool.size()])
 			var relic_known: bool = relic_reward_name in _game.meta.get("relics_seen", [])
 			pending_rewards.append({"kind":"Реликвия","name":relic_reward_name if relic_known else "Таинственная реликвия","hidden_name":relic_reward_name,"desc":str(_game.RELICS[relic_reward_name].get("desc", "")) if relic_known else "Свойства неизвестны. Их можно изучить после принятия находки.","grant":func() -> void: _game._obtain_relic(relic_reward_name)})
 	if eff.has("potion_random"):
 		if _game.potions.size() < _game.MAX_POTIONS:
-			var potion_pool: Array = _game.POTION_DEFS.keys()
+			var potion_fx = _game._architecture_modules.get("relic_fx")
+			var potion_pool: Array = potion_fx.reward_potion_pool() if potion_fx != null else _game.POTION_DEFS.keys()
 			var potion_reward_name = str(potion_pool[randi() % potion_pool.size()])
 			pending_rewards.append({"kind":"Зелье","name":potion_reward_name,"desc":str(_game.POTION_DEFS[potion_reward_name].get("desc", "")),"grant":func() -> void: _game.potions.append(potion_reward_name)})
 	if eff.has("equip_random"):

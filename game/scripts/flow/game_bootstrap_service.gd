@@ -4,6 +4,10 @@ extends RefCounted
 
 const MODULE_SCRIPTS := {
 	"flow": preload("res://scripts/flow/game_flow.gd"),
+	"events_v2": preload("res://scripts/systems/event_service_v2.gd"),
+	"quest_board": preload("res://scripts/systems/quest_board_service.gd"),
+	"help_codex": preload("res://scripts/ui/help_codex_ui.gd"),
+	"achievements_v2": preload("res://scripts/systems/achievements_v2_service.gd"),
 	"persistence": preload("res://scripts/services/run_persistence_service.gd"),
 	"map_generation": preload("res://scripts/systems/map_generator.gd"),
 	"map_navigation": preload("res://scripts/systems/map_navigation_service.gd"),

@@ -36,10 +36,11 @@ func _meta_add(key: String, value: int) -> void:
 	_game.set_meta(key, _meta_int(key) + value)
 
 func reset_battle() -> void:
-	for key in ["v80_burned_this_battle", "v80_discarded_this_battle", "v80_discarded_this_turn", "v80_guard_cards_this_turn", "v80_block_retain"]:
+	for key in ["v80_burned_this_battle", "v80_discarded_this_battle", "v80_discarded_this_turn", "v80_guard_cards_this_turn", "v80_block_retain", "v82_battle_turn", "v82_self_damage_battle"]:
 		_game.set_meta(key, 0)
 
 func on_turn_start() -> void:
+	_meta_add("v82_battle_turn", 1)
 	_game.set_meta("v80_discarded_this_turn", 0)
 	_game.set_meta("v80_guard_cards_this_turn", 0)
 
@@ -98,6 +99,9 @@ func scaled_info(info: Dictionary) -> Dictionary:
 	# V81: Сила и комбо — урон за каждую единицу силы боя.
 	if int(out.get("dmg_per_strength", 0)) > 0:
 		out["dmg"] = int(out.get("dmg", 0)) + int(out["dmg_per_strength"]) * maxi(0, int(_game.battle_strength))
+	# V82: Кровь — блок за собственноручно потерянное здоровье.
+	if int(out.get("block_per_self_dmg", 0)) > 0:
+		out["block"] = int(out.get("block", 0)) + int(self_damage_this_battle() / maxi(1, int(out["block_per_self_dmg"])))
 	# V81: Лёд — блок за каждого замороженного врага.
 	if int(out.get("block_per_frozen", 0)) > 0:
 		out["block"] = int(out.get("block", 0)) + int(out["block_per_frozen"]) * frozen_count()
@@ -146,7 +150,7 @@ func preview_damage(info: Dictionary) -> int:
 
 ## Итоговый блок карты (с учётом проклятий, сожжённых карт и пассивки «Клятва стража»).
 func preview_block(info: Dictionary) -> int:
-	if not info.has("block") and int(info.get("block_per_curse", 0)) <= 0 and int(info.get("block_per_burned", 0)) <= 0 and int(info.get("block_per_frozen", 0)) <= 0:
+	if not info.has("block") and int(info.get("block_per_curse", 0)) <= 0 and int(info.get("block_per_burned", 0)) <= 0 and int(info.get("block_per_self_dmg", 0)) <= 0 and int(info.get("block_per_frozen", 0)) <= 0:
 		return -1
 	var s := scaled_info(info)
 	var blk := int(s.get("block", 0))
@@ -476,6 +480,9 @@ func _on_cards_burned(n: int) -> void:
 	# Пассивы-«силы» Пепла (действуют до конца боя): блок и урон за каждое сожжение.
 	var per_block: int = int(_game.get_meta("v80_ash_block", 0)) if _game.has_meta("v80_ash_block") else 0
 	var per_dmg: int = int(_game.get_meta("v80_ash_dmg", 0)) if _game.has_meta("v80_ash_dmg") else 0
+	var ash_str: int = _meta_int("v82_ash_strength")
+	if ash_str > 0:
+		_game.battle_strength += ash_str * n
 	if per_block > 0:
 		_game.player_block += per_block * n
 	if per_dmg > 0:
@@ -540,9 +547,24 @@ func apply_power(info: Dictionary) -> void:
 		_game.set_meta("v80_oil_aura", int(_game.get_meta("v80_oil_aura", 0)) + int(info["oil_aura"]))
 	if int(info.get("venom_aura", 0)) > 0:
 		_game.set_meta("v80_venom_aura", int(_game.get_meta("v80_venom_aura", 0)) + int(info["venom_aura"]))
+	# V82 Кровь: «силы» за потерю собственного здоровья.
+	if int(info.get("pain_strength", 0)) > 0:
+		_meta_add("v82_pain_strength", int(info["pain_strength"]))
+	if int(info.get("pain_block", 0)) > 0:
+		_meta_add("v82_pain_block", int(info["pain_block"]))
+	if int(info.get("pain_dmg", 0)) > 0:
+		_meta_add("v82_pain_dmg", int(info["pain_dmg"]))
+	# V82 Скверна: каждое проклятие, попавшее в руку, даёт блок/урон всем.
+	if int(info.get("curse_draw_block", 0)) > 0:
+		_meta_add("v82_curse_draw_block", int(info["curse_draw_block"]))
+	if int(info.get("curse_draw_dmg", 0)) > 0:
+		_meta_add("v82_curse_draw_dmg", int(info["curse_draw_dmg"]))
+	# V82 Пепел: каждое сожжение даёт силу.
+	if int(info.get("ash_strength", 0)) > 0:
+		_meta_add("v82_ash_strength", int(info["ash_strength"]))
 
 func clear_powers() -> void:
-	for key in ["v80_ash_block", "v80_ash_dmg", "v80_discard_block", "v80_discard_dmg", "v80_oil_aura", "v80_venom_aura", "v80_guard_echo", "v80_block_retain"]:
+	for key in ["v80_ash_block", "v80_ash_dmg", "v80_discard_block", "v80_discard_dmg", "v80_oil_aura", "v80_venom_aura", "v80_guard_echo", "v80_block_retain", "v82_pain_strength", "v82_pain_block", "v82_pain_dmg", "v82_curse_draw_block", "v82_curse_draw_dmg", "v82_ash_strength", "v82_self_damage_battle"]:
 		_game.set_meta(key, 0)
 
 # ---------------------------------------------------------------- тики конца хода
@@ -659,3 +681,57 @@ func archetype_hint(info: Dictionary) -> String:
 	if a == "" or not ARCHETYPES.has(a):
 		return ""
 	return "Архетип «%s»: %s" % [str(ARCHETYPES[a]["title"]), str(ARCHETYPES[a]["hint"])]
+
+# ---------------------------------------------------------------- V82: плата кровью
+
+## Сколько HP герой сам себе снял в этом бою (картами, пактами, проклятиями).
+## Номер хода игрока в текущем бою (0 — первый ход).
+func battle_turn() -> int:
+	return _meta_int("v82_battle_turn")
+
+func self_damage_this_battle() -> int:
+	return _meta_int("v82_self_damage_battle")
+
+## Вызывается при ЛЮБОЙ потере HP по воле героя или от собственных проклятий.
+## Срабатывают «силы» Крови: Багровый обет, Шрамы ярости, Мученический щит.
+func on_self_damage(amount: int) -> void:
+	if amount <= 0:
+		return
+	_meta_add("v82_self_damage_battle", amount)
+	_game.quest_counters["self_damage"] = int(_game.quest_counters.get("self_damage", 0)) + amount
+	var pos: Vector2 = _game.player_visual.position + Vector2(-60, -205) if _game.player_visual != null else Vector2(400, 400)
+	var st: int = _meta_int("v82_pain_strength")
+	if st > 0:
+		_game.battle_strength += st
+		_game.float_text(pos, "Багровый обет: сила +%d" % st, Color("ff6a7a"))
+	var bl: int = _meta_int("v82_pain_block")
+	if bl > 0:
+		_game.player_block += bl
+	var dm: int = _meta_int("v82_pain_dmg")
+	if dm > 0:
+		for i in _game.enemies.size():
+			if int(_game.enemies[i].get("hp", 0)) > 0:
+				_game.deal_damage_to(i, dm, true)
+	var qc: Dictionary = _game.quest_counters
+	qc["self_damage"] = int(qc.get("self_damage", 0)) + amount
+
+## Скверна: проклятие пришло в руку.
+func on_curse_drawn() -> void:
+	var bl: int = _meta_int("v82_curse_draw_block")
+	if bl > 0:
+		_game.player_block += bl
+	var dm: int = _meta_int("v82_curse_draw_dmg")
+	if dm > 0:
+		for i in _game.enemies.size():
+			if int(_game.enemies[i].get("hp", 0)) > 0:
+				_game.deal_damage_to(i, dm, true)
+	if bl > 0 or dm > 0:
+		var pos: Vector2 = _game.player_visual.position + Vector2(-60, -190) if _game.player_visual != null else Vector2(400, 400)
+		_game.float_text(pos, "Скверна откликается", Color("c07ae8"))
+
+## Плата здоровьем внутри эффектов карт: «hp_cost», «self_damage», «blood_pact».
+func pay_hp(amount: int) -> void:
+	if amount <= 0:
+		return
+	_game.player_hp = maxi(1, int(_game.player_hp) - amount)
+	on_self_damage(amount)

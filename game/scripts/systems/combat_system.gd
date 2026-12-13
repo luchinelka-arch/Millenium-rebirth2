@@ -846,6 +846,8 @@ func deal_damage_to(e_idx: int, dmg: int, ignore_block := false) -> void:
 			_game.quest_counters["gold"] = int(_game.quest_counters.get("gold", 0)) + kill_gold
 	_game.quest_counters["dmg_dealt"] = int(_game.quest_counters.get("dmg_dealt", 0)) + real
 	_game._architecture_modules["heritage"].stat_max("best_hit", real)
+	var ach_hit = _game._architecture_modules.get("achievements_v2")
+	if ach_hit != null: ach_hit.on_hit(real)
 	_game.play_sfx(_game.sfx_hit)
 	if e.has("visual") and is_instance_valid(e["visual"]):
 		_game.flash(e["visual"], 1.0)
