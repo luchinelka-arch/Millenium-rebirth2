@@ -5,194 +5,196 @@ extends "res://scripts/core/game_module_base.gd"
 
 func show_quests_panel() -> void:
 	if _game.settings_panel and is_instance_valid(_game.settings_panel): return
-	var dim = ColorRect.new()
+	var board_mod = _game._architecture_modules.get("quest_board")
+	if board_mod == null: return
+	board_mod.sanitize()
+	var dim := ColorRect.new()
 	dim.size = Vector2(_game.VW, _game.VH)
-	dim.color = Color(0, 0, 0, 0)
+	dim.color = Color(0, 0, 0, 0.6)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(dim)
 	_game.settings_panel = dim
 	dim.set_meta("escape_closable", true)
-	_game._add_scene_backdrop(dim, _game.CAMPFIRE_REFUGE_ART, 0.66)
-	var panel = Panel.new()
-	panel.position = Vector2(_game.VW / 2.0 - 560.0, _game.VH / 2.0 - 390.0)
-	panel.size = Vector2(1120, 780)
-	_game._style_fantasy_panel(panel, Color("101624"), Color("b48a45"), 16)
-	# Keep the NinePatch as the only visible outer outline.
-	var journal_single_surface := StyleBoxFlat.new()
-	journal_single_surface.bg_color = Color("101624", 0.97)
-	journal_single_surface.border_color = Color(0.0, 0.0, 0.0, 0.0)
-	journal_single_surface.set_border_width_all(0)
-	journal_single_surface.set_corner_radius_all(14)
-	journal_single_surface.shadow_size = 0
-	panel.add_theme_stylebox_override("panel", journal_single_surface)
-	dim.add_child(panel)
-	var title = Label.new()
-	title.text = "ЖУРНАЛ КВЕСТОВ"
-	title.position = Vector2(64, 18)
-	title.size = Vector2(992, 34)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 25)
-	title.add_theme_color_override("font_color", Color("f2cb78"))
-	panel.add_child(title)
-	var hint = Label.new()
-	hint.text = "Выполненный квест навсегда отмечается в летописи и больше не предлагается повторно."
-	hint.position = Vector2(48, 56)
-	hint.size = Vector2(1024, 26)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 13)
-	hint.add_theme_color_override("font_color", Color("b7c1d8"))
-	panel.add_child(hint)
-
-	var scroll_panel = Panel.new()
-	scroll_panel.name = "QuestJournalContentSurface"
-	scroll_panel.position = Vector2(22, 94)
-	scroll_panel.size = Vector2(1076, 624)
-	var content_surface = StyleBoxFlat.new()
-	content_surface.bg_color = Color("101624", 0.34)
-	content_surface.border_color = Color(0.0, 0.0, 0.0, 0.0)
-	content_surface.set_border_width_all(0)
-	content_surface.set_corner_radius_all(4)
-	scroll_panel.add_theme_stylebox_override("panel", content_surface)
-	panel.add_child(scroll_panel)
-	var scroll = ScrollContainer.new()
-	scroll.position = Vector2(32, 20)
-	scroll.size = Vector2(1012, 584)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	scroll.clip_contents = true
-	scroll_panel.add_child(scroll)
-	var vb = VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 12)
-	vb.custom_minimum_size = Vector2(1000, 0)
-	scroll.add_child(vb)
-
-	var active_list: Array = []
-	for qid_value in _game.active_quests:
-		var qid = str(qid_value)
-		var found_standard = false
-		for q in _game.QUESTS:
-			if str(q["id"]) == qid:
-				active_list.append(q)
-				found_standard = true
-				break
-		if not found_standard and qid.begins_with("cq_"):
-			var npc_name = qid.substr(3)
+	_game._add_scene_backdrop(dim, _game.CAMPFIRE_REFUGE_ART, 0.7)
+	var bw: float = 1500.0
+	var bh: float = 900.0
+	var board: Panel = board_mod.make_wood_board(dim, Vector2(bw, bh))
+	board.add_child(board_mod.make_label("ВЗЯТЫЕ ПОРУЧЕНИЯ", Vector2(0, 22), Vector2(bw, 46), 34, Color("f2cb78"), HORIZONTAL_ALIGNMENT_CENTER, false))
+	board.add_child(board_mod.make_label("Новые поручения висят на доске объявлений в лавке. Активно %d/%d" % [int(board_mod.regular_active_count()), int(board_mod.MAX_ACTIVE_REGULAR)], Vector2(0, 70), Vector2(bw, 24), 16, Color("d8c28a"), HORIZONTAL_ALIGNMENT_CENTER, false))
+	var regular: Array = []
+	var companion: Array = []
+	for key in _game.active_quests.keys():
+		var qid: String = str(key)
+		if qid.begins_with("cq_"):
+			var npc_name: String = qid.substr(3)
 			if _game.NPC_QUESTS.has(npc_name):
-				var companion_q: Dictionary = _game.NPC_QUESTS[npc_name]
-				active_list.append({"id":qid, "name":companion_q["name"], "desc":companion_q["desc"], "type":"max_floor", "goal":int(companion_q["target_floor"]), "reward":{"gold":15}})
-
-	var active_lbl = Label.new()
-	active_lbl.text = "АКТИВНЫЕ И ВЫПОЛНЕННЫЕ КВЕСТЫ  ·  %d" % active_list.size()
-	active_lbl.add_theme_color_override("font_color", Color("8fe0a2"))
-	active_lbl.add_theme_font_size_override("font_size", 16)
-	# Верхний внутренний угол рамы занят крупным ромбом-орнаментом.
-	# Отдельный отступ у заголовка не сдвигает карточки квестов и оставляет им ширину.
-	var active_header_row = HBoxContainer.new()
-	var active_header_indent = Control.new()
-	active_header_indent.custom_minimum_size = Vector2(76, 1)
-	active_header_row.add_child(active_header_indent)
-	active_header_row.add_child(active_lbl)
-	vb.add_child(active_header_row)
-	if active_list.is_empty():
-		var no_active = Label.new()
-		no_active.text = "Пока нет активных заданий. Новые поручения встречаются у торговца и в событиях."
-		no_active.custom_minimum_size = Vector2(920, 42)
-		no_active.add_theme_color_override("font_color", Color("aab4ca"))
-		vb.add_child(no_active)
+				var cq: Dictionary = _game.NPC_QUESTS[npc_name]
+				companion.append({"id": qid, "name": str(cq["name"]), "desc": str(cq["desc"]), "type": "max_floor", "goal": int(cq["target_floor"]), "reward": {"gold": 15}})
+		else:
+			var d: Dictionary = board_mod.find_def(qid)
+			if not d.is_empty():
+				regular.append(d)
+	if regular.is_empty():
+		board.add_child(board_mod.make_label("Доска пуста. Загляни на доску объявлений в лавке.", Vector2(60, 300), Vector2(bw - 120.0, 60), 24, Color("f2cb78"), HORIZONTAL_ALIGNMENT_CENTER))
 	else:
-		for q in active_list: vb.add_child(_game._make_quest_row(q, true))
-
-	var available_lbl = Label.new()
-	available_lbl.text = "ДОСТУПНЫЕ КВЕСТЫ  ·  %d" % _game.available_quests.size()
-	available_lbl.add_theme_color_override("font_color", Color("e2c47a"))
-	available_lbl.add_theme_font_size_override("font_size", 16)
-	vb.add_child(available_lbl)
-	if _game.available_quests.is_empty():
-		var no_available = Label.new()
-		no_available.text = "Новых поручений сейчас нет. Завершённые задания повторно не выдаются."
-		no_available.custom_minimum_size = Vector2(920, 42)
-		no_available.add_theme_color_override("font_color", Color("aab4ca"))
-		vb.add_child(no_available)
+		var cw: float = 330.0
+		var gap: float = 24.0
+		var total: float = float(regular.size()) * cw + float(regular.size() - 1) * gap
+		var x0: float = (bw - total) / 2.0
+		for i in range(regular.size()):
+			var d2: Dictionary = regular[i]
+			_make_taken_scroll(board, d2, Vector2(x0 + float(i) * (cw + gap), 112), cw, 0.025 if i % 2 == 0 else -0.025, i)
+	# Лента историй спутников
+	var strip := Panel.new()
+	strip.position = Vector2(40, 690)
+	strip.size = Vector2(bw - 80.0, 130)
+	strip.add_theme_stylebox_override("panel", board_mod.box(Color(0.10, 0.06, 0.16, 0.92), Color("9874c8"), 2, 10))
+	board.add_child(strip)
+	strip.add_child(board_mod.make_label("ИСТОРИИ СПУТНИКОВ", Vector2(18, 8), Vector2(400, 24), 16, Color("c4a4ef"), HORIZONTAL_ALIGNMENT_LEFT, false))
+	if companion.is_empty():
+		strip.add_child(board_mod.make_label("Спутники ещё не доверили тебе свои истории. Их встречают в странных комнатах подземелья.", Vector2(18, 44), Vector2(strip.size.x - 36.0, 60), 15, Color("b9aed0")))
 	else:
-		for qid in _game.available_quests:
-			for q in _game.QUESTS:
-				if str(q["id"]) == str(qid):
-					vb.add_child(_game._make_quest_row(q, false))
-					break
-
-	var quest_bottom_clearance := Control.new()
-	quest_bottom_clearance.name = "QuestJournalBottomClearance"
-	quest_bottom_clearance.custom_minimum_size = Vector2(1000.0, 64.0)
-	vb.add_child(quest_bottom_clearance)
-
-	var close = Button.new()
+		var hb := HBoxContainer.new()
+		hb.position = Vector2(18, 38)
+		hb.size = Vector2(strip.size.x - 36.0, 84)
+		hb.add_theme_constant_override("separation", 12)
+		strip.add_child(hb)
+		for cqd in companion:
+			var row: Button = _game._make_quest_row(cqd, true)
+			row.custom_minimum_size = Vector2(minf(440.0, (strip.size.x - 60.0) / float(companion.size())), 84)
+			hb.add_child(row)
+	var close := Button.new()
 	close.text = "Закрыть"
-	close.position = Vector2(488, 736)
-	close.size = Vector2(144, 34)
+	close.position = Vector2((bw - 160.0) / 2.0, bh - 66.0)
+	close.size = Vector2(160, 40)
 	_game.style_button(close, Color("9b83c5"), true, false, false)
 	close.pressed.connect(func() -> void:
 		dim.queue_free()
 		_game.settings_panel = null)
-	panel.add_child(close)
-func _make_quest_row(q: Dictionary, active: bool) -> Button:
-	var qid = str(q["id"])
+	board.add_child(close)
+	_game._animate_modal_entrance(board)
+
+func _make_taken_scroll(parent: Control, d: Dictionary, pos: Vector2, w: float, rot: float, idx: int) -> void:
+	var board_mod = _game._architecture_modules.get("quest_board")
+	var qid: String = str(d["id"])
 	var st: Dictionary = _game.active_quests.get(qid, {})
-	var prog = int(st.get("progress", _game.quest_counters.get(q["type"], 0)))
-	var goal = int(q["goal"])
-	var done = prog >= goal or bool(st.get("done", false))
-	var row = Button.new()
-	row.text = ""
-	# Карточка квеста почти на всю ширину колонки: текст не прижимается к краю.
-	row.custom_minimum_size = Vector2(1000, 112)
-	row.clip_contents = true
-	row.add_theme_font_size_override("font_size", 14)
-	var claimed = bool(st.get("claimed", false))
-	var row_text = ""
-	if done and active and not claimed:
-		row_text = "✓ %s\n%s · %d/%d\nНаграда: %s · Нажми, чтобы получить" % [q["name"], q["desc"], prog, goal, _game._quest_reward_str(q["reward"])]
-		_game.style_button(row, Color("8271a8"), true, false, false)
-		row.pressed.connect(_game._claim_quest_reward.bind(q))
-	elif done and claimed:
-		row_text = "✓ %s\n%s · награда получена" % [q["name"], q["desc"]]
-		_game.style_button(row, Color("5d526f"), true, false, false)
-		row.disabled = true
-	else:
-		row_text = "%s %s\n%s · %d/%d\nНаграда: %s" % ["…" if active else "•", q["name"], q["desc"], prog, goal, _game._quest_reward_str(q["reward"])]
-		_game.style_button(row, Color("8271a8"), true, false, false)
-		row.disabled = true
-	var row_surface = StyleBoxFlat.new()
-	row_surface.bg_color = Color("20263a", 0.48)
-	row_surface.border_color = Color("78809a", 0.10)
-	row_surface.set_border_width_all(1)
-	row_surface.set_corner_radius_all(6)
-	var row_hover_surface = row_surface.duplicate() as StyleBoxFlat
-	row_hover_surface.bg_color = Color("34314b", 0.60)
-	row_hover_surface.border_color = Color("aa91c9", 0.30)
-	for state_name in ["normal", "disabled"]:
-		row.add_theme_stylebox_override(state_name, row_surface)
-	for state_name in ["hover", "pressed", "focus"]:
-		row.add_theme_stylebox_override(state_name, row_hover_surface)
-	var body = Label.new()
-	body.text = row_text
-	body.position = Vector2(24, 8)
-	body.size = Vector2(952, 96)
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.clip_text = true
-	body.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	body.add_theme_font_size_override("font_size", 15)
-	body.add_theme_color_override("font_color", Color("f0ecd8"))
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(body)
-	return row
+	var goal: int = int(d["goal"])
+	var prog: int = mini(goal, int(board_mod.progress_of(d, st)))
+	var done: bool = bool(st.get("done", false))
+	var h: float = 540.0
+	var holder := Control.new()
+	holder.size = Vector2(w, h)
+	holder.pivot_offset = Vector2(w / 2.0, 0)
+	holder.position = pos + Vector2(0, -40)
+	holder.rotation = rot
+	holder.modulate = Color(1, 1, 1, 0)
+	parent.add_child(holder)
+	var paper := Panel.new()
+	paper.size = Vector2(w, h)
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	paper.add_theme_stylebox_override("panel", board_mod.box(Color("e8d6ae"), Color("b8955a"), 3, 4))
+	holder.add_child(paper)
+	for roll_y in [12.0, h - 34.0]:
+		var roll := Panel.new()
+		roll.position = Vector2(-12, roll_y)
+		roll.size = Vector2(w + 24.0, 22)
+		roll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		roll.add_theme_stylebox_override("panel", board_mod.box(Color("c39a5c"), Color("7a5524"), 2, 11))
+		holder.add_child(roll)
+	var pin := Panel.new()
+	pin.position = Vector2(w / 2.0 - 11.0, -6)
+	pin.size = Vector2(22, 22)
+	pin.add_theme_stylebox_override("panel", board_mod.box(Color("b02a2a"), Color("5a1010"), 2, 11))
+	holder.add_child(pin)
+	var diff: int = clampi(int(d.get("difficulty", 1)), 1, 3)
+	holder.add_child(board_mod.make_label(str(d["name"]), Vector2(16, 44), Vector2(w - 32.0, 52), 22, Color("3a2414"), HORIZONTAL_ALIGNMENT_CENTER))
+	holder.add_child(board_mod.make_label("★".repeat(diff) + "☆".repeat(3 - diff), Vector2(16, 98), Vector2(w - 32.0, 26), 18, Color("8a5a1e"), HORIZONTAL_ALIGNMENT_CENTER, false))
+	holder.add_child(board_mod.make_label(str(d.get("desc", "")), Vector2(16, 130), Vector2(w - 32.0, 80), 15, Color("3a2414")))
+	# Полоса прогресса
+	var bar_bg := Panel.new()
+	bar_bg.position = Vector2(24, 222)
+	bar_bg.size = Vector2(w - 48.0, 24)
+	bar_bg.add_theme_stylebox_override("panel", board_mod.box(Color("8a6a3a"), Color("5a3a1e"), 2, 8))
+	holder.add_child(bar_bg)
+	var fill := Panel.new()
+	fill.position = Vector2(26, 224)
+	var full_w: float = w - 52.0
+	fill.size = Vector2(0, 20)
+	fill.add_theme_stylebox_override("panel", board_mod.box(Color("6aa84a"), Color(0, 0, 0, 0), 0, 7))
+	holder.add_child(fill)
+	var ratio: float = clampf(float(prog) / float(maxi(1, goal)), 0.0, 1.0)
+	holder.add_child(board_mod.make_label("%d / %d" % [prog, goal], Vector2(24, 248), Vector2(w - 48.0, 24), 16, Color("3a2414"), HORIZONTAL_ALIGNMENT_CENTER, false))
+	var left: int = int(board_mod.deadline_left(d, st))
+	if left >= 0 and not done:
+		holder.add_child(board_mod.make_label("Осталось этажей: %d" % left, Vector2(16, 278), Vector2(w - 32.0, 24), 15, Color("9a2a1a"), HORIZONTAL_ALIGNMENT_CENTER, false))
+	holder.add_child(board_mod.make_label("НАГРАДА", Vector2(16, 314), Vector2(w - 32.0, 22), 14, Color("8a6a1e"), HORIZONTAL_ALIGNMENT_CENTER, false))
+	holder.add_child(board_mod.make_label(_quest_reward_str(d["reward"]), Vector2(16, 338), Vector2(w - 32.0, 64), 18, Color("8a5a12"), HORIZONTAL_ALIGNMENT_CENTER))
+	if done:
+		var stamp := Panel.new()
+		stamp.size = Vector2(170, 78)
+		stamp.position = Vector2(w / 2.0 - 85.0, 266)
+		stamp.pivot_offset = Vector2(85, 39)
+		stamp.rotation = -0.25
+		stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stamp.add_theme_stylebox_override("panel", board_mod.box(Color(0.69, 0.16, 0.16, 0.12), Color("b02a2a"), 4, 60))
+		var st_lbl: Label = board_mod.make_label("ВЫПОЛНЕНО", Vector2(0, 22), Vector2(170, 34), 22, Color("b02a2a"), HORIZONTAL_ALIGNMENT_CENTER, false)
+		stamp.add_child(st_lbl)
+		holder.add_child(stamp)
+		stamp.scale = Vector2(1.6, 1.6)
+		var stw: Tween = stamp.create_tween()
+		stw.tween_property(stamp, "scale", Vector2.ONE, 0.35).set_delay(0.3 + 0.08 * float(idx)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var btn := Button.new()
+		btn.text = "ЗАБРАТЬ НАГРАДУ"
+		btn.position = Vector2(40, 420)
+		btn.size = Vector2(w - 80.0, 46)
+		_game.style_button(btn, Color("c9a04a"), true, false, false)
+		btn.pressed.connect(func() -> void:
+			btn.disabled = true
+			_coin_burst(holder)
+			var ftw: Tween = holder.create_tween()
+			ftw.set_parallel(true)
+			ftw.tween_property(holder, "position:y", holder.position.y - 120.0, 0.45)
+			ftw.tween_property(holder, "modulate:a", 0.0, 0.45)
+			ftw.chain().tween_callback(func() -> void: _game._claim_quest_reward(d)))
+		holder.add_child(btn)
+	var tw: Tween = holder.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(holder, "position", pos, 0.45).set_delay(0.07 * float(idx)).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(holder, "modulate:a", 1.0, 0.25).set_delay(0.07 * float(idx))
+	tw.tween_property(fill, "size:x", full_w * ratio, 0.7).set_delay(0.35 + 0.07 * float(idx)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+func _coin_burst(holder: Control) -> void:
+	var parent: Node = holder.get_parent()
+	if parent == null: return
+	var center: Vector2 = holder.position + Vector2(holder.size.x / 2.0, 440)
+	for i in range(10):
+		var coin := Panel.new()
+		coin.size = Vector2(14, 14)
+		coin.position = center
+		coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("f0c850")
+		sb.border_color = Color("8a6010")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(7)
+		coin.add_theme_stylebox_override("panel", sb)
+		parent.add_child(coin)
+		var ang: float = TAU * float(i) / 10.0 + randf_range(-0.2, 0.2)
+		var dist: float = randf_range(90.0, 170.0)
+		var ctw: Tween = coin.create_tween()
+		ctw.set_parallel(true)
+		ctw.tween_property(coin, "position", center + Vector2(cos(ang), sin(ang) - 0.6) * dist, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		ctw.tween_property(coin, "modulate:a", 0.0, 0.6).set_delay(0.2)
+		ctw.chain().tween_callback(coin.queue_free)
+
 func _track_quest(qid: String) -> void:
 	# Уже завершённые навсегда квесты нельзя взять повторно ни у торговца, ни в событии.
 	if qid in _game.meta["quests_done"] or _game.active_quests.has(qid):
 		_game.available_quests.erase(qid)
 		return
 	if not qid in _game.available_quests: return
-	_game.active_quests[qid] = {"progress":0,"done":false}
-	_game.available_quests.erase(qid)
-	_game.save_run_file()
+	var board_mod = _game._architecture_modules.get("quest_board")
+	if board_mod != null: board_mod.take(qid)
 func _quest_reward_str(r: Dictionary) -> String:
 	var parts: Array = []
 	if r.has("gold"): parts.append("+%d золота" % int(r["gold"]))
@@ -216,27 +218,39 @@ func check_quests() -> void:
 	_game.quest_counters["relic_count"] = _game.relics.size()
 	_game.quest_counters["companion_count"] = _game.companions.size()
 	_game.quest_counters["equip_count"] = _game.equipment.size()
-	for q in _game.QUESTS:
-		var qid = str(q["id"])
-		var st: Dictionary = _game.active_quests.get(qid, {})
-		var type = str(q["type"])
-		var goal = int(q["goal"])
-		var prog = int(_game.quest_counters.get(type, 0))
-		if st.is_empty(): continue
-
-		st["progress"] = prog
-		_game.active_quests[qid] = st
-		if prog >= goal and not bool(st.get("done", false)):
+	var syn = _game._architecture_modules.get("synergy")
+	if syn != null:
+		_game.quest_counters["curses_in_deck"] = int(syn.curse_count())
+	var board_mod = _game._architecture_modules.get("quest_board")
+	if board_mod == null: return
+	board_mod.sanitize()
+	for key in _game.active_quests.keys():
+		var qid: String = str(key)
+		if qid.begins_with("cq_"): continue
+		var q: Dictionary = board_mod.find_def(qid)
+		if q.is_empty(): continue
+		var st: Dictionary = _game.active_quests[key]
+		if bool(st.get("done", false)): continue
+		var goal: int = int(q["goal"])
+		var prog: int = int(board_mod.progress_of(q, st))
+		st["progress"] = mini(prog, goal)
+		if prog >= goal:
 			st["done"] = true
-			_game.active_quests[qid] = st
-			# Фиксируем завершение сразу, а не только после нажатия «Забрать награду».
-			if not qid in _game.meta["quests_done"]: _game.meta["quests_done"].append(qid)
+			_game.active_quests[key] = st
 			if not qid in _game.meta["pending_quest_rewards"]: _game.meta["pending_quest_rewards"].append(qid)
-			_game.available_quests.erase(qid)
 			_game.save_meta()
 			_game.save_run_file()
 			if _game.player_visual and is_instance_valid(_game.player_visual):
-				_game._show_dialogue("Квест выполнен: «%s» — забери награду в панели квестов!" % str(q["name"]), 4.5, Color(1, 0.9, 0.4))
+				_game._show_dialogue("Поручение выполнено: «%s» — забери награду во вкладке «Квесты»!" % str(q["name"]), 4.5, Color(1, 0.9, 0.4))
+			continue
+		var left: int = int(board_mod.deadline_left(q, st))
+		if left == 0 and int(_game.floor_num) - int(st.get("taken_floor", 0)) > int(q.get("deadline_floors", 0)):
+			_game.active_quests.erase(key)
+			_game.save_run_file()
+			if _game.player_visual and is_instance_valid(_game.player_visual):
+				_game._show_dialogue("Поручение провалено: «%s». Срок истёк." % str(q["name"]), 4.0, Color(1, 0.5, 0.5))
+		else:
+			_game.active_quests[key] = st
 func _grant_quest_reward(q: Dictionary) -> String:
 	var r: Dictionary = q["reward"]
 	var relic_reward_name = ""
@@ -301,16 +315,23 @@ func _claim_quest_reward(q: Dictionary) -> void:
 		_game.quest_counters["companion_quests"] = int(_game.quest_counters.get("companion_quests", 0)) + 1
 		if _game.COMPANION_ARCS.has(companion_name):
 			companion_story = str(_game.COMPANION_ARCS[companion_name]["ending"])
-	if not qid in _game.meta["quests_done"]: _game.meta["quests_done"].append(qid)
+	if qid.begins_with("cq_") and not qid in _game.meta["quests_done"]: _game.meta["quests_done"].append(qid)
 	_game.meta["pending_quest_rewards"].erase(qid)
 	# Обновляем общие квесты «Верный союзник» и «Наставник» после завершения истории.
 	_game.check_quests()
 	_game.unlock_achievement("quest_done")
-	if _game.meta["quests_done"].size() >= 3: _game.unlock_achievement("quest_3")
-	var all_q = true
-	for qq in _game.QUESTS:
-		if not str(qq["id"]) in _game.meta["quests_done"]: all_q = false
-	if all_q: _game.unlock_achievement("quest_all")
+	if int(_game.meta.get("board_quests_total", 0)) + _game.meta["quests_done"].size() >= 3: _game.unlock_achievement("quest_3")
+	if not qid.begins_with("cq_"):
+		var bm = _game._architecture_modules.get("quest_board")
+		if bm != null: bm.mark_done(qid)
+		_game.quest_counters["board_done"] = int(_game.quest_counters.get("board_done", 0)) + 1
+		_game.meta["board_quests_total"] = int(_game.meta.get("board_quests_total", 0)) + 1
+		var ach_b = _game._architecture_modules.get("achievements_v2")
+		if ach_b != null: ach_b.on_board_done()
+	var quest_total: int = int(_game.meta.get("board_quests_total", 0))
+	for done_id in _game.meta["quests_done"]:
+		if str(done_id).begins_with("cq_"): quest_total += 1
+	if quest_total >= 15: _game.unlock_achievement("quest_all")
 	_game.save_meta(); _game.save_run_file()
 	_game.play_sfx(_game.sfx_chest)
 	if _game.player_visual and is_instance_valid(_game.player_visual):
@@ -659,6 +680,12 @@ func _achievement_emblem_texture(achievement_id: String) -> Texture2D:
 	}
 	# V60: у каждого достижения своя круглая иконка 128x128 (assets/ui/v60/achievement_icons).
 	# У companion_1 отдельной иконки нет - берём иконку группы спутников.
+	# V82: новые медальоны достижений.
+	var v82_path := "res://assets/ui/v82/achievement_icons/achievement_%s.png" % achievement_id
+	if ResourceLoader.exists(v82_path):
+		var v82_texture := load(v82_path) as Texture2D
+		if v82_texture != null:
+			return v82_texture
 	var icon_id := achievement_id
 	if icon_id == "companion_1":
 		icon_id = "companion_3"

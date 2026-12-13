@@ -58,6 +58,8 @@ func win_floor() -> void:
 			_game.gold += 4
 	if _game.gold >= 300: _game.unlock_achievement("rich")
 	_game.unlock_achievement("first_blood")
+	var ach_v2 = _game._architecture_modules.get("achievements_v2")
+	if ach_v2 != null: ach_v2.on_floor_won(is_boss, was_elite)
 	if is_boss:
 		_game.meta["boss_kills"] = int(_game.meta["boss_kills"]) + 1
 		_game._grant_race_talent_points(2, "победа над боссом")

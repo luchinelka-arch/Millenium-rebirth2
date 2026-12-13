@@ -477,6 +477,8 @@ func finish_run(outcome: String, ending: String) -> void:
 	else:
 		life["win_streak"] = int(life.get("win_streak", 0)) + 1
 		life["best_win_streak"] = maxi(int(life.get("best_win_streak", 0)), int(life["win_streak"]))
+	var ach_run = _game._architecture_modules.get("achievements_v2")
+	if ach_run != null: ach_run.on_run_end(outcome, ending, life)
 	var relics_count: int = _game.relics.size()
 	var companions_count: int = _game.companions.size()
 	st["last_run"] = {

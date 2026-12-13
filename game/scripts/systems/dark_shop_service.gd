@@ -398,6 +398,8 @@ func _buy(kind: String, idx: int, method: String) -> void:
 		heritage.life_add("dark_shop_purchases", 1)
 		if method == "gold": heritage.life_add("gold_spent", gold_cost)
 		else: heritage.life_add("blood_spent", blood_cost)
+	var ach_dark = _game._architecture_modules.get("achievements_v2")
+	if ach_dark != null: ach_dark.on_dark_purchase()
 	_game.unlock_achievement("cursed")
 	_game.check_quests()
 	_game.save_run_file()

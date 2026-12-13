@@ -155,19 +155,13 @@ func _travel_end(kind: String) -> void:
 	_game.enter_map_node(kind)
 
 func _earn_quest_slot() -> void:
-	var preferred: Array[String] = ["q_kill10", "q_floor5", "q_gold100", "q_events5", "q_potions2", "q_upgrade1", "q_comp1", "q_elite5"]
-	for preferred_id in preferred:
-		if preferred_id in _game.meta["quests_done"] or preferred_id in _game.active_quests or preferred_id in _game.available_quests: continue
-		_game.available_quests.append(preferred_id)
-		_game._show_dialogue("Новый доступный квест: " + preferred_id, 3.0, Color(1, 0.9, 0.4))
-		return
-	for quest in _game.QUESTS:
-		var quest_id = str(quest["id"])
-		if quest_id.begins_with("cq_"): continue
-		if quest_id in _game.meta["quests_done"] or quest_id in _game.active_quests or quest_id in _game.available_quests: continue
-		_game.available_quests.append(quest_id)
-		_game._show_dialogue("Доступен новый квест: " + str(quest["name"]), 3.0, Color(1, 0.9, 0.4))
-		return
+	# Поручения больше не продаются: событие лишь вешает новый бесплатный свиток на доску объявлений.
+	var board_mod = _game._architecture_modules.get("quest_board")
+	if board_mod == null: return
+	var before: int = int(board_mod.offer_count())
+	board_mod.add_one_offer()
+	if int(board_mod.offer_count()) > before:
+		_game._show_dialogue("На доске объявлений появилось новое поручение.", 3.0, Color(1, 0.9, 0.4))
 
 func _add_dashed_map_route(parent: Control, a: Vector2, b: Vector2, color: Color, width: float = 5.0) -> void:
 	if a.distance_to(b) <= 1.0: return

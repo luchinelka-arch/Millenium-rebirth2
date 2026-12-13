@@ -20,12 +20,15 @@ func draw_cards(n: int) -> void:
 		_game._architecture_modules["heritage"].mark_card_seen(cname)
 		var info = _game.card_info(cname)
 		var demon_draw = _game._architecture_modules.get("synergy")
+		if demon_draw != null and bool(info.get("curse", false)):
+			demon_draw.on_curse_drawn()
 		if demon_draw != null and demon_draw.is_demon() and bool(info.get("curse", false)):
 			# Демон: добор проклятия даёт 1 энергию вместо урона или хаоса.
 			_game.energy += 1
 			continue
 		if int(info.get("draw_damage", 0)) > 0:
 			_game.player_hp -= int(info["draw_damage"])
+			_blood_pain(int(info["draw_damage"]))
 			_game.float_text(_game.player_visual.position + Vector2(-50, -150), "-%d (проклятие)" % int(info["draw_damage"]), Color(0.8, 0.3, 0.4))
 		if bool(info.get("chaos", false)):
 			_game._apply_chaos_curse()
@@ -67,6 +70,7 @@ func _apply_curse_upkeep() -> void:
 			darkness += int(cinfo.get("curse_energy_per_turn", 0))
 	if pain > 0:
 		_game.player_hp -= pain
+		_blood_pain(pain)
 		_game.float_text(_game.player_visual.position + Vector2(-50, -150), "Проклятие боли: -%d HP" % pain, Color(0.9, 0.35, 0.45))
 	if weakness > 0:
 		_game.battle_strength -= weakness
@@ -389,6 +393,7 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 		_game.float_text(_game.player_visual.position + Vector2(-50, -170), "+%d энер." % int(info["energy_gain"]), Color(1, 0.85, 0.4))
 	if info.has("self_damage"):
 		_game.player_hp = maxi(1, _game.player_hp - int(info["self_damage"]))
+		if synergy_mod != null: synergy_mod.on_self_damage(int(info["self_damage"]))
 		_game.play_sfx(_game.sfx_hurt, -4.0)
 		_game.float_text(_game.player_visual.position + Vector2(-50, -130), "-%d HP" % int(info["self_damage"]), Color(1, 0.5, 0.6))
 	if info.has("strength"):
@@ -401,7 +406,7 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 	if info.has("attack_burn"): _game.player_attack_burn += int(info["attack_burn"])
 	if info.has("freeze_chance"): _game.player_freeze_chance += float(info["freeze_chance"])
 	if info.has("flat_dmg"): _game.player_flat_dmg += int(info["flat_dmg"])
-	if info.has("blood_pact"): _game.player_flat_dmg += int(info["blood_pact"]); _game.player_hp = maxi(1, _game.player_hp - 1) # КАРТЫ: «Кровавый пакт»
+	if info.has("blood_pact"): _game.player_flat_dmg += int(info["blood_pact"]); _game.player_hp = maxi(1, _game.player_hp - 1); _blood_pain(1) # КАРТЫ: «Кровавый пакт»
 	if bool(info.get("double_dmg", false)): _game.player_double_dmg = true
 	if info.has("energy_per_turn"): _game.player_energy_per_turn += int(info["energy_per_turn"])
 	if synergy_mod != null:
@@ -509,6 +514,9 @@ const V80_UPGRADE_TITLES := {
 	"discard_block": "Блок за сброс", "discard_dmg": "Урон за сброс", "weaken_dmg": "Ослабление врага", "block_next": "Блок на след. ход",
 	"hp_drain": "Потеря HP/ход", "self_damage": "Плата здоровьем", "scaling": "Бонус по раненым", "execute": "Порог добивания", "stun": "Шанс оглушить",
 	"blood_pact": "Урон атак", "hits": "Удары",
+	"pain_strength": "Сила за свою кровь", "pain_block": "Блок за свою кровь", "pain_dmg": "Урон за свою кровь",
+	"block_per_self_dmg": "Блок за потерянное HP", "curse_draw_block": "Блок за проклятие в руке", "curse_draw_dmg": "Урон за проклятие в руке",
+	"ash_strength": "Сила за сожжение",
 }
 
 func _generated_card_upgrade_values(info: Dictionary) -> Dictionary:
@@ -577,6 +585,14 @@ func _generated_card_upgrade_values(info: Dictionary) -> Dictionary:
 	if info.has("draw_from_discard"): up["draw_from_discard"] = int(info["draw_from_discard"]) + 1
 	if info.has("discard_block"): up["discard_block"] = int(info["discard_block"]) + 2
 	if info.has("discard_dmg"): up["discard_dmg"] = int(info["discard_dmg"]) + 2
+	# V82: новые силы Крови, Скверны и Пепла.
+	if info.has("pain_strength"): up["cost"] = maxi(0, int(info.get("cost", 1)) - 1)
+	if info.has("pain_block"): up["pain_block"] = int(info["pain_block"]) + 2
+	if info.has("pain_dmg"): up["pain_dmg"] = int(info["pain_dmg"]) + 1
+	if info.has("block_per_self_dmg"): up["block"] = int(info.get("block", 0)) + 3
+	if info.has("curse_draw_block"): up["curse_draw_block"] = int(info["curse_draw_block"]) + 2
+	if info.has("curse_draw_dmg"): up["curse_draw_dmg"] = int(info["curse_draw_dmg"]) + 2
+	if info.has("ash_strength"): up["cost"] = maxi(0, int(info.get("cost", 1)) - 1)
 	up.erase("keep_cost_zero")
 	# --- Карты без чисел: делаем их удобнее.
 	var numeric_changed := not up.is_empty()
@@ -1462,6 +1478,7 @@ const V80_DESC_KEYWORDS := {
 	"guard_echo": "блок", "dmg_per_curse": "за кажд", "block_per_curse": "за кажд", "strength_per_curse": "сил",
 	"strength_per_eaten": "сил", "heal_per_eaten": "HP", "dmg_per_burned": "за кажд", "block_per_burned": "блок",
 	"return_burned": "сожж", "on_burn_dmg": "урон", "ash_block": "блок", "ash_dmg": "урон", "dmg_per_discard": "урон|за кажд",
+	"pain_block": "блок", "pain_dmg": "урон", "curse_draw_block": "блок", "curse_draw_dmg": "урон",
 	"on_discard_dmg": "урон", "on_discard_energy": "энерг", "draw_from_discard": "случайн|карт", "discard_block": "блок",
 	"discard_dmg": "урон", "poison_mult": "", "burn_mult": "", "poison_tick": "раз", "self_damage": "HP", "hp_drain": "HP",
 	"energy_per_turn": "энерг", "attack_burn": "поджог", "attack_poison": "яд", "block_next": "блок", "flat_dmg": "урон",
@@ -1626,3 +1643,9 @@ func _load_card_pile(value: Variant) -> Array:
 
 func _card_inventory_total() -> int:
 	return _game.deck.size() + _game.hand.size() + _game.discard.size() + _game.exhaust_pile.size()
+
+## V82: потеря HP от собственных эффектов — сигнал для «сил» Крови.
+func _blood_pain(amount: int) -> void:
+	var syn = _game._architecture_modules.get("synergy")
+	if syn != null:
+		syn.on_self_damage(amount)

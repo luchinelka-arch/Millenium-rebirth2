@@ -10,6 +10,9 @@ func use_potion(i: int) -> void:
 	var def: Dictionary = _game.POTION_DEFS[potion_name]
 	_game.potions.remove_at(i)
 	_game._architecture_modules["heritage"].stat("potions", 1)
+	_game.quest_counters["potions_drunk"] = int(_game.quest_counters.get("potions_drunk", 0)) + 1
+	var ach_pot = _game._architecture_modules.get("achievements_v2")
+	if ach_pot != null: ach_pot.on_potion_used()
 	var value = int(def.get("val", 0))
 	match str(def.get("eff", "")):
 		"poison":
