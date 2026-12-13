@@ -150,6 +150,15 @@ func reset_for_new_run() -> void:
 
 # ---------- оформление ----------
 
+const Kit = preload("res://scripts/ui/runi_gothic_kit.gd")
+## Слой доски: выше магазина (180) и боевого HUD (до 240), ниже итогов забега (900+).
+## Раньше доска стояла на слое 50 — ПОД магазином. Её не было видно, а невидимый
+## слой забирал все клики, и игра «зависала» сразу после нажатия кнопки.
+const BOARD_LAYER := 260
+
+const DIFF_WORDS := ["", "ЛЁГКОЕ", "НЕПРОСТОЕ", "ОПАСНОЕ"]
+const DIFF_COLORS := [Color("cdb2f2"), Color("8fd19a"), Color("e0bd79"), Color("e2737b")]
+
 func box(bg: Color, border: Color, bw: int, radius: int) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
@@ -159,55 +168,16 @@ func box(bg: Color, border: Color, bw: int, radius: int) -> StyleBoxFlat:
 	return sb
 
 func make_label(text: String, pos: Vector2, size_v: Vector2, font: int, color: Color, align: int = HORIZONTAL_ALIGNMENT_LEFT, wrap: bool = true) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.position = pos
-	l.size = size_v
-	l.horizontal_alignment = align
-	l.add_theme_font_size_override("font_size", font)
-	l.add_theme_color_override("font_color", color)
-	if wrap:
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
+	return Kit.label(text, pos, size_v, font, color, align, wrap)
 
-## Деревянная доска: 6 досок с тёмными щелями и гвозди по углам.
+## Совместимость со старым вызовом: вместо «деревянных досок» — тёмное окно в стиле игры.
 func make_wood_board(parent: Control, board_size: Vector2) -> Panel:
-	var board := Panel.new()
-	board.size = board_size
-	board.position = Vector2((float(_game.VW) - board_size.x) / 2.0, (float(_game.VH) - board_size.y) / 2.0)
-	board.add_theme_stylebox_override("panel", box(Color("3a2614"), Color("5a3a1e"), 10, 14))
-	parent.add_child(board)
-	var tones: Array = ["3a2614", "422b18", "36230f", "3f2816", "392512", "442c19"]
-	var plank_h: float = (board_size.y - 20.0) / 6.0
-	for i in range(6):
-		var y: float = 10.0 + float(i) * plank_h
-		var plank := ColorRect.new()
-		plank.color = Color(str(tones[i]))
-		plank.position = Vector2(10.0, y)
-		plank.size = Vector2(board_size.x - 20.0, plank_h - 4.0)
-		plank.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		board.add_child(plank)
-		var gap := ColorRect.new()
-		gap.color = Color("1e1008")
-		gap.position = Vector2(10.0, y + plank_h - 4.0)
-		gap.size = Vector2(board_size.x - 20.0, 4.0)
-		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		board.add_child(gap)
-	var nails: Array[Vector2] = [Vector2(22, 22), Vector2(board_size.x - 34.0, 22), Vector2(22, board_size.y - 34.0), Vector2(board_size.x - 34.0, board_size.y - 34.0)]
-	for p in nails:
-		var nail := Panel.new()
-		nail.position = p
-		nail.size = Vector2(12, 12)
-		nail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		nail.add_theme_stylebox_override("panel", box(Color("b8b8c0"), Color("56565e"), 2, 6))
-		board.add_child(nail)
-	return board
+	var pos := Vector2((float(_game.VW) - board_size.x) / 2.0, (float(_game.VH) - board_size.y) / 2.0)
+	return Kit.make_window(parent, pos, board_size, "gold")
 
 func _reward_text(d: Dictionary) -> String:
 	var r: Dictionary = d.get("reward", {})
-	var text: String = str(_game._quest_reward_str(r))
-	return text
+	return str(_game._quest_reward_str(r))
 
 func _goal_text(d: Dictionary) -> String:
 	var word: String = str(GOAL_WORDS.get(str(d["type"]), ""))
@@ -215,35 +185,59 @@ func _goal_text(d: Dictionary) -> String:
 
 # ---------- окно доски ----------
 
-func show_board(on_close: Callable, animate_in: bool = true) -> void:
-	var overlay := ColorRect.new()
-	overlay.name = "QuestBoardOverlay"
-	overlay.size = Vector2(_game.VW, _game.VH)
-	overlay.color = Color(0, 0, 0, 0.62)
-	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	overlay.z_index = 50
-	_game.add_child(overlay)
-	overlay.set_meta("escape_closable", true)
-	_game._add_scene_backdrop(overlay, _game.BATTLE_ARENA_ART, 0.7)
-
-	var close_cb: Callable = func() -> void:
-		if is_instance_valid(overlay):
-			overlay.queue_free()
+## Закрывает доску и один раз вызывает on_close (магазин перерисовывается).
+func _close_board(overlay: Control, on_close: Callable) -> void:
+	if overlay == null or not is_instance_valid(overlay) or overlay.is_queued_for_deletion():
+		return
+	if overlay.has_meta("board_closed"):
+		return
+	overlay.set_meta("board_closed", true)
+	if _game.settings_panel == overlay:
+		_game.settings_panel = null
+	overlay.queue_free()
+	if on_close.is_valid():
 		on_close.call()
 
-	var board: Panel = make_wood_board(overlay, Vector2(BOARD_W, BOARD_H))
+## Окно регистрируется текущим модальным (settings_panel): Escape закрывает именно доску,
+## а не магазин под ней, и боевой HUD (полоски HP врагов) прячется.
+func show_board(on_close: Callable, animate_in: bool = true) -> void:
+	var previous_modal: Control = _game.settings_panel
+	var overlay := ColorRect.new()
+	overlay.name = "QuestBoardOverlay"
+	overlay.position = Vector2.ZERO
+	overlay.size = Vector2(_game.VW, _game.VH)
+	overlay.color = Color(0, 0, 0, 0.0)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.z_index = BOARD_LAYER
+	overlay.z_as_relative = false
+	_game.add_child(overlay)
+	_game._add_scene_backdrop(overlay, _game.SHOP_BACKGROUND_ART, 0.80)
+	overlay.set_meta("escape_closable", true)
+	overlay.set_meta("escape_action", Callable(self, "_close_board").bind(overlay, on_close))
+	_game.settings_panel = overlay
+	overlay.tree_exiting.connect(func() -> void:
+		if _game.settings_panel == overlay:
+			var back_ok: bool = previous_modal != null and is_instance_valid(previous_modal) and not previous_modal.is_queued_for_deletion()
+			_game.settings_panel = previous_modal if back_ok else null)
+
+	var board: Panel = Kit.make_window(overlay, Vector2((float(_game.VW) - BOARD_W) / 2.0, (float(_game.VH) - BOARD_H) / 2.0), Vector2(BOARD_W, BOARD_H), "gold")
+	board.name = "QuestBoardWindow"
 	var active_n: int = regular_active_count()
-	board.add_child(make_label("ДОСКА ОБЪЯВЛЕНИЙ", Vector2(0, 26), Vector2(BOARD_W, 50), 36, Color("f2cb78"), HORIZONTAL_ALIGNMENT_CENTER, false))
-	board.add_child(make_label("Поручения бесплатны. Активно %d/%d" % [active_n, MAX_ACTIVE_REGULAR], Vector2(0, 80), Vector2(BOARD_W, 26), 17, Color("d8c28a"), HORIZONTAL_ALIGNMENT_CENTER, false))
+	Kit.ribbon(board, "ДОСКА ОБЪЯВЛЕНИЙ", BOARD_W * 0.5, -19.0, 380.0, Kit.GOLD_LIGHT, 20)
+	board.add_child(make_label("Бесплатные поручения лавки. Взятое появится во вкладке «Квесты» (Q).", Vector2(60, 34), Vector2(BOARD_W - 120.0, 26), 17, Kit.VIOLET_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false))
+	var counter_col: Color = Kit.BAD if active_n >= MAX_ACTIVE_REGULAR else Kit.GOLD
+	board.add_child(make_label("Активно поручений: %d из %d" % [active_n, MAX_ACTIVE_REGULAR], Vector2(60, 62), Vector2(BOARD_W - 120.0, 24), 16, counter_col, HORIZONTAL_ALIGNMENT_CENTER, false))
+	Kit.divider(board, 100.0, 620.0, "gold")
 
 	var offers: Array = _game.available_quests.duplicate()
 	var shown: int = 0
 	for qid_value in offers:
-		if find_def(str(qid_value)).is_empty():
-			continue
-		shown += 1
+		if not find_def(str(qid_value)).is_empty():
+			shown += 1
 	if shown == 0:
-		board.add_child(make_label("Все поручения разобраны. Загляни в следующую лавку.", Vector2(40, 320), Vector2(BOARD_W - 80.0, 60), 24, Color("f2cb78"), HORIZONTAL_ALIGNMENT_CENTER))
+		Kit.gem(board, Vector2(BOARD_W * 0.5, 330.0), 96.0, 3)
+		board.add_child(make_label("Все поручения разобраны.", Vector2(40, 400), Vector2(BOARD_W - 80.0, 40), 28, Kit.GOLD_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false))
+		board.add_child(make_label("Новые свитки появятся в следующей лавке.", Vector2(40, 446), Vector2(BOARD_W - 80.0, 30), 18, Kit.VIOLET_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false))
 	else:
 		var total: float = float(shown) * CARD_W + float(shown - 1) * CARD_GAP
 		var x0: float = (BOARD_W - total) / 2.0
@@ -253,93 +247,126 @@ func show_board(on_close: Callable, animate_in: bool = true) -> void:
 			var d: Dictionary = find_def(qid)
 			if d.is_empty():
 				continue
-			var target: Vector2 = Vector2(x0 + float(idx) * (CARD_W + CARD_GAP), CARD_Y)
-			var rot: float = 0.03 if idx % 2 == 0 else -0.03
+			var target: Vector2 = Vector2(x0 + float(idx) * (CARD_W + CARD_GAP), CARD_Y + 14.0)
 			var take_cb: Callable = func(holder_ref: Control) -> void:
 				take(qid)
 				var rebuild: Callable = func() -> void:
-					if is_instance_valid(overlay):
-						overlay.queue_free()
+					if not is_instance_valid(overlay) or overlay.is_queued_for_deletion():
+						return
+					# Перерисовка без on_close: старое окно убираем тихо.
+					overlay.set_meta("board_closed", true)
+					if _game.settings_panel == overlay:
+						_game.settings_panel = null
+					overlay.queue_free()
 					show_board(on_close, false)
 				fly_away(holder_ref, rebuild)
-			_make_offer_card(board, d, target, rot, idx, active_n >= MAX_ACTIVE_REGULAR, animate_in, take_cb)
+			_make_offer_card(board, d, target, 0.0, idx, active_n >= MAX_ACTIVE_REGULAR, animate_in, take_cb)
 			idx += 1
 
 	var close_btn := Button.new()
-	close_btn.text = "Закрыть"
-	close_btn.position = Vector2((BOARD_W - 160.0) / 2.0, 752)
-	close_btn.size = Vector2(160, 44)
-	_game.style_button(close_btn, Color("9b83c5"), true, false, false)
-	close_btn.pressed.connect(close_cb)
+	close_btn.name = "QuestBoardCloseButton"
+	close_btn.text = "ЗАКРЫТЬ"
+	close_btn.position = Vector2((BOARD_W - 260.0) / 2.0, BOARD_H - 76.0)
+	close_btn.size = Vector2(260, 52)
+	close_btn.add_theme_font_size_override("font_size", 18)
+	_game._style_clean_gothic_button(close_btn, Kit.GOLD)
+	close_btn.pressed.connect(func() -> void: _close_board(overlay, on_close))
 	board.add_child(close_btn)
-	_game._animate_modal_entrance(board)
+	if animate_in:
+		_game._animate_modal_entrance(board)
 
 func _make_offer_card(parent: Control, d: Dictionary, target: Vector2, rot: float, idx: int, full: bool, animate: bool, on_take: Callable) -> Control:
 	var holder := Control.new()
+	holder.name = "QuestOfferCard%d" % idx
 	holder.size = Vector2(CARD_W, CARD_H)
 	holder.pivot_offset = Vector2(CARD_W / 2.0, CARD_H / 2.0)
-	holder.position = target + Vector2(0, -300) if animate else target
-	holder.rotation = rot - 0.12 if animate else rot
+	holder.position = target + Vector2(0, 70) if animate else target
+	holder.rotation = rot
 	holder.modulate = Color(1, 1, 1, 0) if animate else Color(1, 1, 1, 1)
+	holder.mouse_filter = Control.MOUSE_FILTER_PASS
 	parent.add_child(holder)
 
+	var diff: int = clampi(int(d.get("difficulty", 1)), 1, 3)
+	var accent: Color = DIFF_COLORS[diff]
 	var paper := Panel.new()
 	paper.size = Vector2(CARD_W, CARD_H)
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	paper.add_theme_stylebox_override("panel", box(Color("e8d6ae"), Color("b8955a"), 3, 4))
+	var sb := Kit.surface(Color(0.055, 0.042, 0.090, 0.97), accent, 8, 2)
+	sb.shadow_size = 14
+	paper.add_theme_stylebox_override("panel", sb)
 	holder.add_child(paper)
-	for roll_y in [14.0, 486.0]:
-		var roll := Panel.new()
-		roll.position = Vector2(-12, roll_y)
-		roll.size = Vector2(CARD_W + 24.0, 24)
-		roll.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		roll.add_theme_stylebox_override("panel", box(Color("c39a5c"), Color("7a5524"), 2, 12))
-		holder.add_child(roll)
-	var pin := Panel.new()
-	pin.position = Vector2(CARD_W / 2.0 - 11.0, -6)
-	pin.size = Vector2(22, 22)
-	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pin.add_theme_stylebox_override("panel", box(Color("b02a2a"), Color("5a1010"), 2, 11))
-	holder.add_child(pin)
+	Kit.decorate(paper, "violet" if diff == 1 else "gold")
 
-	var diff: int = clampi(int(d.get("difficulty", 1)), 1, 3)
-	var stars: String = "★".repeat(diff) + "☆".repeat(3 - diff)
-	holder.add_child(make_label(str(d["name"]), Vector2(18, 48), Vector2(264, 56), 22, Color("3a2414"), HORIZONTAL_ALIGNMENT_CENTER))
-	holder.add_child(make_label(stars, Vector2(18, 106), Vector2(264, 30), 20, Color("8a5a1e"), HORIZONTAL_ALIGNMENT_CENTER, false))
-	holder.add_child(make_label(str(d.get("desc", "")), Vector2(18, 140), Vector2(264, 110), 15, Color("3a2414")))
-	holder.add_child(make_label("Цель: " + _goal_text(d), Vector2(18, 254), Vector2(264, 40), 15, Color("3a2414")))
+	# Печать сверху: самоцвет и подпись сложности.
+	Kit.gem(holder, Vector2(CARD_W * 0.5, 2.0), 46.0, diff)
+	holder.add_child(make_label(DIFF_WORDS[diff], Vector2(0, 30), Vector2(CARD_W, 22), 13, accent, HORIZONTAL_ALIGNMENT_CENTER, false))
+	holder.add_child(make_label(str(d.get("name", "Поручение")), Vector2(22, 54), Vector2(CARD_W - 44.0, 58), 23, Kit.GOLD_LIGHT, HORIZONTAL_ALIGNMENT_CENTER))
+	Kit.divider(holder, 122.0, CARD_W - 70.0, "silver")
+	holder.add_child(make_label(str(d.get("desc", "")), Vector2(26, 138), Vector2(CARD_W - 52.0, 86), 16, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER))
+
+	holder.add_child(make_label("Цель: " + _goal_text(d), Vector2(18, 232), Vector2(CARD_W - 36.0, 26), 16, Kit.VIOLET_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false))
 	var dl: int = int(d.get("deadline_floors", 0))
 	if dl > 0:
-		holder.add_child(make_label("Срок: %d этажей" % dl, Vector2(18, 296), Vector2(264, 26), 14, Color("7a2a1a")))
-	holder.add_child(make_label("НАГРАДА", Vector2(18, 332), Vector2(264, 24), 14, Color("8a6a1e"), HORIZONTAL_ALIGNMENT_CENTER, false))
-	holder.add_child(make_label(_reward_text(d), Vector2(18, 356), Vector2(264, 66), 18, Color("8a5a12"), HORIZONTAL_ALIGNMENT_CENTER))
+		holder.add_child(make_label("Срок: %d эт." % dl, Vector2(18, 262), Vector2(CARD_W - 36.0, 22), 14, Kit.BAD, HORIZONTAL_ALIGNMENT_CENTER, false))
+
+	# Награда — плашка с настоящими иконками (монета, сердце, карта, реликвия, зелье).
+	var reward_box := Panel.new()
+	reward_box.position = Vector2(18, 296)
+	reward_box.size = Vector2(CARD_W - 36.0, 110)
+	reward_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	reward_box.add_theme_stylebox_override("panel", box(Color(0.10, 0.075, 0.15, 0.72), Color(Kit.GOLD.r, Kit.GOLD.g, Kit.GOLD.b, 0.35), 1, 8))
+	holder.add_child(reward_box)
+	reward_box.add_child(make_label("НАГРАДА", Vector2(0, 8), Vector2(reward_box.size.x, 20), 13, Kit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, false))
+	var chips: Array = Kit.effect_chips(d.get("reward", {}))
+	if chips.is_empty():
+		reward_box.add_child(make_label(_reward_text(d), Vector2(8, 40), Vector2(reward_box.size.x - 16.0, 60), 16, Kit.GOOD, HORIZONTAL_ALIGNMENT_CENTER))
+	else:
+		Kit.chip_row(reward_box, chips.slice(0, 2), Vector2(4, 36), reward_box.size.x - 8.0, 30.0, 16)
+		if chips.size() > 2:
+			Kit.chip_row(reward_box, chips.slice(2, 4), Vector2(4, 72), reward_box.size.x - 8.0, 30.0, 16)
 
 	var btn := Button.new()
+	btn.name = "TakeQuestButton"
 	btn.text = "ВЗЯТЬ ПОРУЧЕНИЕ"
-	btn.position = Vector2(40, 436)
-	btn.size = Vector2(220, 40)
-	_game.style_button(btn, Color("8a5a1e"), true, false, false)
+	btn.position = Vector2(24, CARD_H - 82.0)
+	btn.size = Vector2(CARD_W - 48.0, 50)
+	btn.add_theme_font_size_override("font_size", 15)
+	_game._style_clean_gothic_button(btn, accent)
 	if full:
 		btn.disabled = true
+		btn.text = "ЛИМИТ ПОРУЧЕНИЙ"
 		btn.tooltip_text = "Сначала заверши активные поручения (лимит %d)." % MAX_ACTIVE_REGULAR
 	else:
-		btn.pressed.connect(on_take.bind(holder))
+		btn.pressed.connect(func() -> void:
+			if btn.disabled:
+				return
+			btn.disabled = true
+			on_take.call(holder))
 	holder.add_child(btn)
 
+	holder.mouse_entered.connect(func() -> void:
+		if is_instance_valid(holder):
+			holder.create_tween().tween_property(holder, "scale", Vector2(1.025, 1.025), 0.12))
+	holder.mouse_exited.connect(func() -> void:
+		if is_instance_valid(holder):
+			holder.create_tween().tween_property(holder, "scale", Vector2.ONE, 0.12))
+
 	if animate:
-		var delay: float = 0.08 * float(idx)
+		var delay: float = 0.07 * float(idx)
 		var tw: Tween = holder.create_tween()
 		tw.set_parallel(true)
-		tw.tween_property(holder, "position", target, 0.55).set_delay(delay).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-		tw.tween_property(holder, "rotation", rot, 0.6).set_delay(delay).set_trans(Tween.TRANS_ELASTIC)
-		tw.tween_property(holder, "modulate:a", 1.0, 0.25).set_delay(delay)
+		tw.tween_property(holder, "position", target, 0.42).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(holder, "modulate:a", 1.0, 0.30).set_delay(delay)
 	return holder
 
-## Взятый свиток улетает вверх-вправо с поворотом и исчезает.
+## Взятый свиток вспыхивает и уходит вверх, затем окно перерисовывается.
 func fly_away(holder: Control, done_cb: Callable) -> void:
+	if holder == null or not is_instance_valid(holder):
+		done_cb.call()
+		return
 	var tw: Tween = holder.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(holder, "position", holder.position + Vector2(260, -700), 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(holder, "rotation", holder.rotation + 0.6, 0.5)
-	tw.tween_property(holder, "modulate:a", 0.0, 0.5)
+	tw.tween_property(holder, "position", holder.position + Vector2(0, -120), 0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(holder, "scale", Vector2(0.92, 0.92), 0.38)
+	tw.tween_property(holder, "modulate", Color(1.4, 1.25, 0.9, 0.0), 0.38)
 	tw.finished.connect(done_cb)

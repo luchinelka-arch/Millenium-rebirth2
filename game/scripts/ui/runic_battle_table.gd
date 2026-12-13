@@ -897,8 +897,8 @@ func _rewire_piles() -> void:
 		pile_rect.name = "PileIconV80"
 		pile_rect.texture = pile_tex
 		pile_rect.position = Vector2(4, 26)
-		pile_rect.size = Vector2(32, 32)
 		pile_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pile_rect.size = Vector2(32, 32)
 		pile_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pile_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		pile_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1111,9 +1111,71 @@ func _sync_hero_bar_visibility() -> void:
 	if potion_btn != null and is_instance_valid(potion_btn) and potion_btn.visible:
 		potion_btn.visible = false
 
+func _sync_modal_battle_overlay() -> void:
+	super._sync_modal_battle_overlay()
+	# Сразу, без ожидания следующей проверки в _process: ни одного кадра HP поверх окна.
+	_sync_battle_heads_under_modals()
+
 func _process(delta: float) -> void:
 	super._process(delta)
 	_sync_hero_bar_visibility()
+	_modal_check_timer -= delta
+	if _modal_check_timer <= 0.0:
+		_modal_check_timer = 0.1
+		_sync_battle_heads_under_modals()
+
+## V84: полоски HP, имена, намерения врагов и правая рейка рисуются на слоях 124–130
+## поверх обычных окон. Раньше их прятали только для окон, зарегистрированных как
+## settings_panel, — сюжетные вставки, итоги, находки и доска объявлений их не гасили.
+## Теперь каждый кадр ищем любой открытый полноэкранный слой, который ловит мышь,
+## и пока он есть — прячем всё «боевое над головой».
+var _heads_hidden_by_modal := false
+var _modal_check_timer := 0.0
+
+func _modal_covers_battle() -> bool:
+	for candidate in [settings_panel, settings_window_layer, relic_discovery_layer]:
+		if candidate != null and is_instance_valid(candidate) and not candidate.is_queued_for_deletion() and (candidate as CanvasItem).visible:
+			return true
+	for child in get_children():
+		if not (child is Control) or child.is_queued_for_deletion():
+			continue
+		var c: Control = child as Control
+		if not c.visible or c.mouse_filter != Control.MOUSE_FILTER_STOP:
+			continue
+		if c == rail or c == enemy_rail or c == hero_bar:
+			continue
+		# Полноэкранный слой (с запасом на смену размера окна после его открытия).
+		if c.size.x >= float(VW) * 0.9 and c.size.y >= float(VH) * 0.9 and c.position.x <= float(VW) * 0.05 and c.position.y <= float(VH) * 0.05:
+			return true
+	return false
+
+func _set_battle_heads_visible(show_heads: bool) -> void:
+	for key in enemy_bars:
+		var parts: Dictionary = enemy_bars[key]
+		var holder = parts.get("holder")
+		if holder != null and is_instance_valid(holder):
+			var alive_here := true
+			if int(key) >= 0 and int(key) < enemies.size() and enemies[int(key)] is Dictionary:
+				alive_here = int((enemies[int(key)] as Dictionary).get("hp", 0)) > 0
+			(holder as CanvasItem).visible = show_heads and alive_here
+	if is_instance_valid(enemy_rail):
+		if show_heads:
+			_refresh_enemy_rail()
+		else:
+			enemy_rail.visible = false
+	if is_instance_valid(hero_bar) and not show_heads:
+		hero_bar.visible = false
+
+func _sync_battle_heads_under_modals() -> void:
+	var covered := _modal_covers_battle()
+	if covered:
+		if not _heads_hidden_by_modal or (is_instance_valid(enemy_rail) and enemy_rail.visible):
+			_set_battle_heads_visible(false)
+		_heads_hidden_by_modal = true
+	elif _heads_hidden_by_modal:
+		_heads_hidden_by_modal = false
+		_set_battle_heads_visible(true)
+		_sync_hero_bar_visibility()
 
 func update_ui() -> void:
 	super.update_ui()
@@ -1128,6 +1190,9 @@ func update_ui() -> void:
 	# (пустую рамку) — гасим её тут же, а не один раз при постройке.
 	_hide_base_bars()
 	_update_enemy_bars()
+	if _modal_covers_battle():
+		_heads_hidden_by_modal = true
+		_set_battle_heads_visible(false)
 
 # ---------------------------------------------------------------- магазин
 

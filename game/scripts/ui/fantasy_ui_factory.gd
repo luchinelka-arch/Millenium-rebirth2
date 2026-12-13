@@ -240,8 +240,8 @@ func build_ui() -> void:
 	shield_icon.name = "RuniBlockShieldIconV55"
 	shield_icon.texture = _game.HUD_SHIELD_ART
 	shield_icon.position = Vector2(110.0, 87.0)
-	shield_icon.size = Vector2(18.0, 18.0)
 	shield_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shield_icon.size = Vector2(18.0, 18.0)
 	shield_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	shield_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	shield_icon.tooltip_text = "Текущий блок и постоянная броня"
@@ -483,8 +483,8 @@ func build_ui() -> void:
 	hand_fade_art.name = "BattleHandDarkFadeV521"
 	hand_fade_art.texture = hand_fade_texture
 	hand_fade_art.position = Vector2(0.0, -176.0)
-	hand_fade_art.size = Vector2(_game.VW, 486.0)
 	hand_fade_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hand_fade_art.size = Vector2(_game.VW, 486.0)
 	hand_fade_art.stretch_mode = TextureRect.STRETCH_SCALE
 	hand_fade_art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	hand_fade_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -779,8 +779,8 @@ func _add_title_logo_corner(parent: Control) -> void:
 	glow.name = "TitleLogoCornerGlow"
 	glow.texture = _game.TITLE_LOGO_MARK_GLOW_ART
 	glow.position = logo_pos
-	glow.size = logo_size
 	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glow.size = logo_size
 	glow.stretch_mode = TextureRect.STRETCH_SCALE
 	glow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -791,9 +791,9 @@ func _add_title_logo_corner(parent: Control) -> void:
 	mark.name = "TitleLogoCornerMark"
 	mark.texture = _game.TITLE_LOGO_MARK_ART
 	mark.position = logo_pos + Vector2(0.0, 26.0)
+	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mark.size = logo_size
 	mark.pivot_offset = Vector2(logo_size.x * 0.30, logo_size.y * 0.5)
-	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mark.stretch_mode = TextureRect.STRETCH_SCALE
 	mark.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE

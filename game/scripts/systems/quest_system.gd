@@ -3,6 +3,10 @@ extends "res://scripts/core/game_module_base.gd"
 ## Extracted quests responsibilities.
 ## Method bodies are migrated from the original GameRoot without gameplay/content changes.
 
+const Kit = preload("res://scripts/ui/runi_gothic_kit.gd")
+const DIFF_WORDS := ["", "ЛЁГКОЕ", "НЕПРОСТОЕ", "ОПАСНОЕ"]
+const DIFF_COLORS := [Color("cdb2f2"), Color("8fd19a"), Color("e0bd79"), Color("e2737b")]
+
 func show_quests_panel() -> void:
 	if _game.settings_panel and is_instance_valid(_game.settings_panel): return
 	var board_mod = _game._architecture_modules.get("quest_board")
@@ -19,8 +23,9 @@ func show_quests_panel() -> void:
 	var bw: float = 1500.0
 	var bh: float = 900.0
 	var board: Panel = board_mod.make_wood_board(dim, Vector2(bw, bh))
-	board.add_child(board_mod.make_label("ВЗЯТЫЕ ПОРУЧЕНИЯ", Vector2(0, 22), Vector2(bw, 46), 34, Color("f2cb78"), HORIZONTAL_ALIGNMENT_CENTER, false))
-	board.add_child(board_mod.make_label("Новые поручения висят на доске объявлений в лавке. Активно %d/%d" % [int(board_mod.regular_active_count()), int(board_mod.MAX_ACTIVE_REGULAR)], Vector2(0, 70), Vector2(bw, 24), 16, Color("d8c28a"), HORIZONTAL_ALIGNMENT_CENTER, false))
+	Kit.ribbon(board, "ВЗЯТЫЕ ПОРУЧЕНИЯ", bw * 0.5, -19.0, 380.0, Kit.GOLD_LIGHT, 20)
+	board.add_child(board_mod.make_label("Новые поручения висят на доске объявлений в лавке. Активно %d из %d" % [int(board_mod.regular_active_count()), int(board_mod.MAX_ACTIVE_REGULAR)], Vector2(0, 40), Vector2(bw, 24), 17, Kit.VIOLET_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false))
+	Kit.divider(board, 84.0, 620.0, "gold")
 	var regular: Array = []
 	var companion: Array = []
 	for key in _game.active_quests.keys():
@@ -35,7 +40,7 @@ func show_quests_panel() -> void:
 			if not d.is_empty():
 				regular.append(d)
 	if regular.is_empty():
-		board.add_child(board_mod.make_label("Доска пуста. Загляни на доску объявлений в лавке.", Vector2(60, 300), Vector2(bw - 120.0, 60), 24, Color("f2cb78"), HORIZONTAL_ALIGNMENT_CENTER))
+		board.add_child(board_mod.make_label("Доска пуста. Загляни на доску объявлений в лавке.", Vector2(60, 300), Vector2(bw - 120.0, 60), 24, Kit.GOLD_LIGHT, HORIZONTAL_ALIGNMENT_CENTER))
 	else:
 		var cw: float = 330.0
 		var gap: float = 24.0
@@ -64,10 +69,11 @@ func show_quests_panel() -> void:
 			row.custom_minimum_size = Vector2(minf(440.0, (strip.size.x - 60.0) / float(companion.size())), 84)
 			hb.add_child(row)
 	var close := Button.new()
-	close.text = "Закрыть"
-	close.position = Vector2((bw - 160.0) / 2.0, bh - 66.0)
-	close.size = Vector2(160, 40)
-	_game.style_button(close, Color("9b83c5"), true, false, false)
+	close.text = "ЗАКРЫТЬ"
+	close.position = Vector2((bw - 260.0) / 2.0, bh - 70.0)
+	close.size = Vector2(260, 52)
+	close.add_theme_font_size_override("font_size", 18)
+	_game._style_clean_gothic_button(close, Kit.GOLD)
 	close.pressed.connect(func() -> void:
 		dim.queue_free()
 		_game.settings_panel = null)
@@ -86,58 +92,62 @@ func _make_taken_scroll(parent: Control, d: Dictionary, pos: Vector2, w: float, 
 	holder.size = Vector2(w, h)
 	holder.pivot_offset = Vector2(w / 2.0, 0)
 	holder.position = pos + Vector2(0, -40)
-	holder.rotation = rot
+	holder.rotation = 0.0 * rot
 	holder.modulate = Color(1, 1, 1, 0)
 	parent.add_child(holder)
+	var diff: int = clampi(int(d.get("difficulty", 1)), 1, 3)
+	var accent: Color = DIFF_COLORS[diff]
 	var paper := Panel.new()
 	paper.size = Vector2(w, h)
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	paper.add_theme_stylebox_override("panel", board_mod.box(Color("e8d6ae"), Color("b8955a"), 3, 4))
+	paper.add_theme_stylebox_override("panel", Kit.surface(Color(0.055, 0.042, 0.090, 0.97), Kit.GOOD if done else accent, 8, 2))
 	holder.add_child(paper)
-	for roll_y in [12.0, h - 34.0]:
-		var roll := Panel.new()
-		roll.position = Vector2(-12, roll_y)
-		roll.size = Vector2(w + 24.0, 22)
-		roll.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		roll.add_theme_stylebox_override("panel", board_mod.box(Color("c39a5c"), Color("7a5524"), 2, 11))
-		holder.add_child(roll)
-	var pin := Panel.new()
-	pin.position = Vector2(w / 2.0 - 11.0, -6)
-	pin.size = Vector2(22, 22)
-	pin.add_theme_stylebox_override("panel", board_mod.box(Color("b02a2a"), Color("5a1010"), 2, 11))
-	holder.add_child(pin)
-	var diff: int = clampi(int(d.get("difficulty", 1)), 1, 3)
-	holder.add_child(board_mod.make_label(str(d["name"]), Vector2(16, 44), Vector2(w - 32.0, 52), 22, Color("3a2414"), HORIZONTAL_ALIGNMENT_CENTER))
-	holder.add_child(board_mod.make_label("★".repeat(diff) + "☆".repeat(3 - diff), Vector2(16, 98), Vector2(w - 32.0, 26), 18, Color("8a5a1e"), HORIZONTAL_ALIGNMENT_CENTER, false))
-	holder.add_child(board_mod.make_label(str(d.get("desc", "")), Vector2(16, 130), Vector2(w - 32.0, 80), 15, Color("3a2414")))
+	Kit.decorate(paper, "gold" if done else "violet")
+	Kit.gem(holder, Vector2(w * 0.5, 2.0), 46.0, diff)
+	holder.add_child(board_mod.make_label(DIFF_WORDS[diff], Vector2(0, 30), Vector2(w, 22), 13, accent, HORIZONTAL_ALIGNMENT_CENTER, false))
+	holder.add_child(board_mod.make_label(str(d["name"]), Vector2(16, 52), Vector2(w - 32.0, 52), 22, Kit.GOLD_LIGHT, HORIZONTAL_ALIGNMENT_CENTER))
+	Kit.divider(holder, 112.0, w - 70.0, "silver")
+	holder.add_child(board_mod.make_label(str(d.get("desc", "")), Vector2(22, 128), Vector2(w - 44.0, 80), 15, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 	# Полоса прогресса
 	var bar_bg := Panel.new()
 	bar_bg.position = Vector2(24, 222)
 	bar_bg.size = Vector2(w - 48.0, 24)
-	bar_bg.add_theme_stylebox_override("panel", board_mod.box(Color("8a6a3a"), Color("5a3a1e"), 2, 8))
+	bar_bg.add_theme_stylebox_override("panel", board_mod.box(Color(0.03, 0.02, 0.05, 0.95), Color(Kit.GOLD.r, Kit.GOLD.g, Kit.GOLD.b, 0.55), 2, 8))
 	holder.add_child(bar_bg)
 	var fill := Panel.new()
 	fill.position = Vector2(26, 224)
 	var full_w: float = w - 52.0
 	fill.size = Vector2(0, 20)
-	fill.add_theme_stylebox_override("panel", board_mod.box(Color("6aa84a"), Color(0, 0, 0, 0), 0, 7))
+	fill.add_theme_stylebox_override("panel", board_mod.box(Color("6aa84a") if done else Color("8f6ad0"), Color(0, 0, 0, 0), 0, 7))
 	holder.add_child(fill)
 	var ratio: float = clampf(float(prog) / float(maxi(1, goal)), 0.0, 1.0)
-	holder.add_child(board_mod.make_label("%d / %d" % [prog, goal], Vector2(24, 248), Vector2(w - 48.0, 24), 16, Color("3a2414"), HORIZONTAL_ALIGNMENT_CENTER, false))
+	holder.add_child(board_mod.make_label("%d / %d" % [prog, goal], Vector2(24, 248), Vector2(w - 48.0, 24), 16, Kit.VIOLET_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false))
 	var left: int = int(board_mod.deadline_left(d, st))
 	if left >= 0 and not done:
-		holder.add_child(board_mod.make_label("Осталось этажей: %d" % left, Vector2(16, 278), Vector2(w - 32.0, 24), 15, Color("9a2a1a"), HORIZONTAL_ALIGNMENT_CENTER, false))
-	holder.add_child(board_mod.make_label("НАГРАДА", Vector2(16, 314), Vector2(w - 32.0, 22), 14, Color("8a6a1e"), HORIZONTAL_ALIGNMENT_CENTER, false))
-	holder.add_child(board_mod.make_label(_quest_reward_str(d["reward"]), Vector2(16, 338), Vector2(w - 32.0, 64), 18, Color("8a5a12"), HORIZONTAL_ALIGNMENT_CENTER))
+		holder.add_child(board_mod.make_label("Осталось этажей: %d" % left, Vector2(16, 278), Vector2(w - 32.0, 24), 15, Kit.BAD, HORIZONTAL_ALIGNMENT_CENTER, false))
+	var reward_box := Panel.new()
+	reward_box.position = Vector2(18, 310)
+	reward_box.size = Vector2(w - 36.0, 100)
+	reward_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	reward_box.add_theme_stylebox_override("panel", board_mod.box(Color(0.10, 0.075, 0.15, 0.72), Color(Kit.GOLD.r, Kit.GOLD.g, Kit.GOLD.b, 0.35), 1, 8))
+	holder.add_child(reward_box)
+	reward_box.add_child(board_mod.make_label("НАГРАДА", Vector2(0, 6), Vector2(reward_box.size.x, 20), 13, Kit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, false))
+	var chips: Array = Kit.effect_chips(d.get("reward", {}))
+	if chips.is_empty():
+		reward_box.add_child(board_mod.make_label(_quest_reward_str(d["reward"]), Vector2(8, 34), Vector2(reward_box.size.x - 16.0, 60), 16, Kit.GOOD, HORIZONTAL_ALIGNMENT_CENTER))
+	else:
+		Kit.chip_row(reward_box, chips.slice(0, 2), Vector2(4, 32), reward_box.size.x - 8.0, 28.0, 16)
+		if chips.size() > 2:
+			Kit.chip_row(reward_box, chips.slice(2, 4), Vector2(4, 64), reward_box.size.x - 8.0, 28.0, 16)
 	if done:
 		var stamp := Panel.new()
 		stamp.size = Vector2(170, 78)
-		stamp.position = Vector2(w / 2.0 - 85.0, 266)
+		stamp.position = Vector2(w / 2.0 - 85.0, 150)
 		stamp.pivot_offset = Vector2(85, 39)
 		stamp.rotation = -0.25
 		stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		stamp.add_theme_stylebox_override("panel", board_mod.box(Color(0.69, 0.16, 0.16, 0.12), Color("b02a2a"), 4, 60))
-		var st_lbl: Label = board_mod.make_label("ВЫПОЛНЕНО", Vector2(0, 22), Vector2(170, 34), 22, Color("b02a2a"), HORIZONTAL_ALIGNMENT_CENTER, false)
+		stamp.add_theme_stylebox_override("panel", board_mod.box(Color(0.20, 0.45, 0.22, 0.22), Color("8fd19a"), 4, 60))
+		var st_lbl: Label = board_mod.make_label("ВЫПОЛНЕНО", Vector2(0, 22), Vector2(170, 34), 22, Color("b8f0bf"), HORIZONTAL_ALIGNMENT_CENTER, false)
 		stamp.add_child(st_lbl)
 		holder.add_child(stamp)
 		stamp.scale = Vector2(1.6, 1.6)
@@ -145,9 +155,9 @@ func _make_taken_scroll(parent: Control, d: Dictionary, pos: Vector2, w: float, 
 		stw.tween_property(stamp, "scale", Vector2.ONE, 0.35).set_delay(0.3 + 0.08 * float(idx)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		var btn := Button.new()
 		btn.text = "ЗАБРАТЬ НАГРАДУ"
-		btn.position = Vector2(40, 420)
-		btn.size = Vector2(w - 80.0, 46)
-		_game.style_button(btn, Color("c9a04a"), true, false, false)
+		btn.position = Vector2(30, 438)
+		btn.size = Vector2(w - 60.0, 50)
+		_game._style_clean_gothic_button(btn, Kit.GOLD)
 		btn.pressed.connect(func() -> void:
 			btn.disabled = true
 			_coin_burst(holder)
@@ -159,7 +169,7 @@ func _make_taken_scroll(parent: Control, d: Dictionary, pos: Vector2, w: float, 
 		holder.add_child(btn)
 	var tw: Tween = holder.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(holder, "position", pos, 0.45).set_delay(0.07 * float(idx)).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(holder, "position", pos, 0.42).set_delay(0.07 * float(idx)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(holder, "modulate:a", 1.0, 0.25).set_delay(0.07 * float(idx))
 	tw.tween_property(fill, "size:x", full_w * ratio, 0.7).set_delay(0.35 + 0.07 * float(idx)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
@@ -526,8 +536,8 @@ func show_bestiary_panel() -> void:
 	panel.add_child(detail)
 	var portrait = TextureRect.new()
 	portrait.position = Vector2(292, 28)
-	portrait.size = Vector2(190, 190)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.size = Vector2(190, 190)
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	detail.add_child(portrait)
@@ -619,8 +629,8 @@ func show_bestiary_panel() -> void:
 		_game.style_button(row, Color("405b69") if discovered else Color("303548"))
 		var thumb = TextureRect.new()
 		thumb.position = Vector2(6, 5)
-		thumb.size = Vector2(48, 48)
 		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		thumb.size = Vector2(48, 48)
 		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		thumb.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		thumb.texture = _game._enemy_journal_texture(def, discovered)

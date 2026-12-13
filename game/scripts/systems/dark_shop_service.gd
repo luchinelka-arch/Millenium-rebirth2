@@ -119,8 +119,8 @@ func show_dark_shop() -> void:
 	if bg_texture != null:
 		var bg = TextureRect.new()
 		bg.texture = bg_texture
-		bg.size = Vector2(_game.VW, _game.VH)
 		bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg.size = Vector2(_game.VW, _game.VH)
 		bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		overlay.add_child(bg)
@@ -305,8 +305,8 @@ func _make_slot(kind: String, idx: int, item_name: String, panel_w: float) -> Co
 		var icon = TextureRect.new()
 		icon.texture = _item_texture(kind, item_name)
 		icon.position = Vector2(slot_w * 0.5 - 44.0, y)
-		icon.size = Vector2(88.0, 88.0)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.size = Vector2(88.0, 88.0)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(icon)

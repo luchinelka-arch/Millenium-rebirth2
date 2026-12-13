@@ -3,6 +3,7 @@ extends "res://scripts/core/game_module_base.gd"
 ## Новое окно событий: свиток, анимации появления, интерактивный бросок d20.
 ## Модуль не хранит состояния: все эффекты выполняет _game.event_resolve().
 
+const Kit = preload("res://scripts/ui/runi_gothic_kit.gd")
 const COL_BG := Color(0.025, 0.020, 0.045, 0.97)
 const COL_GOLD := Color("e0bd79")
 const COL_GOLD_LIGHT := Color("f0d7a4")
@@ -23,133 +24,76 @@ func show_event(ev: Dictionary, overlay: Control) -> void:
 	var ev_type: String = str(ev.get("type", "neutral"))
 	var has_dice: bool = _event_has_dice(ev)
 
-	# Свиток: тёмная панель с золотой рамкой, скруглением и тенью.
-	var scroll: Panel = Panel.new()
+	# V84: окно в стиле игры — тёмная панель, пиксельные уголки и разделители,
+	# лента-заголовок, а под каждым выбором — строка наград с настоящими иконками.
+	var accent: String = "gold" if (has_dice or ev_type == "good") else "violet"
+	var scroll: Panel = Kit.make_window(overlay, Vector2(px, py), Vector2(panel_w, panel_h), accent)
 	scroll.name = "EventScroll"
-	scroll.position = Vector2(px, py)
-	scroll.size = Vector2(panel_w, panel_h)
 	scroll.pivot_offset = scroll.size * 0.5
-	scroll.add_theme_stylebox_override("panel", _panel_style(COL_BG, COL_GOLD, 3, 14, true))
-	overlay.add_child(scroll)
 
-	# Валики свитка (верхний и нижний).
-	var roll_top: Panel = _roller(Vector2(px - 26.0, py - 14.0), Vector2(panel_w + 52.0, 26.0))
-	var roll_bot: Panel = _roller(Vector2(px - 26.0, py + panel_h - 12.0), Vector2(panel_w + 52.0, 26.0))
-	overlay.add_child(roll_top)
-	overlay.add_child(roll_bot)
-
-	# Ромбы-уголки.
-	for corner in [Vector2(px, py), Vector2(px + panel_w, py), Vector2(px, py + panel_h), Vector2(px + panel_w, py + panel_h)]:
-		var d: ColorRect = ColorRect.new()
-		d.color = COL_GOLD_LIGHT
-		d.size = Vector2(14, 14)
-		d.pivot_offset = Vector2(7, 7)
-		d.position = corner - Vector2(7, 7)
-		d.rotation = PI / 4.0
-		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		overlay.add_child(d)
-
-	# Плашка типа события.
 	var badge_text: String = "ТАЙНА"
-	var badge_col: Color = COL_PURPLE_LIGHT
+	var badge_col: Color = Kit.VIOLET_LIGHT
+	var gem_index: int = 2
 	if has_dice:
 		badge_text = "ИСПЫТАНИЕ СУДЬБЫ"
-		badge_col = COL_GOLD_LIGHT
+		badge_col = Kit.GOLD_LIGHT
+		gem_index = 3
 	elif ev_type == "good":
 		badge_text = "БЛАГО"
-		badge_col = COL_GOOD
+		badge_col = Kit.GOOD
+		gem_index = 1
 	elif ev_type == "bad":
 		badge_text = "ОПАСНОСТЬ"
-		badge_col = COL_BAD
-	var badge: Panel = Panel.new()
-	badge.size = Vector2(260, 34)
-	badge.position = Vector2(px + (panel_w - 260.0) * 0.5, py - 20.0)
-	badge.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.05, 0.09), badge_col, 2, 10, false))
-	overlay.add_child(badge)
-	var badge_lbl: Label = Label.new()
-	badge_lbl.text = badge_text
-	badge_lbl.position = Vector2(0, 4)
-	badge_lbl.size = Vector2(260, 26)
-	badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	badge_lbl.add_theme_font_size_override("font_size", 16)
-	badge_lbl.add_theme_color_override("font_color", badge_col)
-	badge.add_child(badge_lbl)
+		badge_col = Kit.BAD
+		gem_index = 0
+	Kit.ribbon(scroll, badge_text, panel_w * 0.5, -19.0, 300.0, badge_col, 16)
+	Kit.gem(scroll, Vector2(64.0, 64.0), 54.0, gem_index)
+	Kit.gem(scroll, Vector2(panel_w - 64.0, 64.0), 54.0, gem_index)
 
-	# Заголовок.
-	var title: Label = Label.new()
-	title.text = str(ev.get("title", "Событие"))
-	title.position = Vector2(px + 40.0, py + 34.0)
-	title.size = Vector2(panel_w - 80.0, 44)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 32)
-	title.add_theme_color_override("font_color", COL_GOLD)
-	overlay.add_child(title)
-
-	# Описание.
-	var desc: Label = Label.new()
-	desc.text = str(ev.get("desc", ""))
-	desc.position = Vector2(px + 60.0, py + 96.0)
-	desc.size = Vector2(panel_w - 120.0, 110)
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.add_theme_font_size_override("font_size", 18)
-	desc.add_theme_color_override("font_color", COL_PURPLE_LIGHT)
-	overlay.add_child(desc)
-
-	# Разделитель-орнамент.
-	var orn_y: float = py + 214.0
-	var orn_l: ColorRect = ColorRect.new()
-	orn_l.color = COL_GOLD
-	orn_l.position = Vector2(px + 120.0, orn_y)
-	orn_l.size = Vector2(340, 2)
-	orn_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	overlay.add_child(orn_l)
-	var orn_r: ColorRect = ColorRect.new()
-	orn_r.color = COL_GOLD
-	orn_r.position = Vector2(px + panel_w - 460.0, orn_y)
-	orn_r.size = Vector2(340, 2)
-	orn_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	overlay.add_child(orn_r)
-	var orn_c: ColorRect = ColorRect.new()
-	orn_c.color = COL_GOLD_LIGHT
-	orn_c.position = Vector2(px + panel_w * 0.5 - 7.0, orn_y - 6.0)
-	orn_c.size = Vector2(14, 14)
-	orn_c.pivot_offset = Vector2(7, 7)
-	orn_c.rotation = PI / 4.0
-	orn_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	overlay.add_child(orn_c)
+	scroll.add_child(Kit.label(str(ev.get("title", "Событие")), Vector2(100, 34), Vector2(panel_w - 200.0, 50), 32, Kit.GOLD_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false))
+	var desc: Label = Kit.label(str(ev.get("desc", "")), Vector2(70, 92), Vector2(panel_w - 140.0, 104), 18, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	scroll.add_child(desc)
+	Kit.divider(scroll, 206.0, 640.0, accent)
 
 	# Кнопки выбора.
 	var choices: Array = ev.get("choices", [])
 	if choices.is_empty():
 		choices = [{"text": "Продолжить", "eff": {}}]
 	var btn_w: float = 820.0
-	var btn_h: float = 64.0
-	var btn_x: float = px + (panel_w - btn_w) * 0.5
-	var y0: float = py + 236.0
-	var gap: float = 12.0
+	var btn_h: float = 60.0
+	var btn_x: float = (panel_w - btn_w) * 0.5
+	var step: float = 140.0 if choices.size() <= 3 else 112.0
+	var y0: float = 236.0
 	var buttons: Array = []
 	for i in range(choices.size()):
 		var ch: Dictionary = choices[i]
 		var eff: Dictionary = ch.get("eff", {})
-		var by: float = y0 + float(i) * (btn_h + gap + 18.0)
+		var by: float = y0 + float(i) * step
 		var btn: Button = Button.new()
 		btn.name = "EventChoice%d" % i
-		btn.text = str(ch.get("text", "..."))
-		btn.position = Vector2(btn_x, by + 40.0)
+		btn.text = str(ch.get("text", "Продолжить"))
+		btn.position = Vector2(btn_x, by)
 		btn.size = Vector2(btn_w, btn_h)
 		btn.pivot_offset = Vector2(btn_w * 0.5, btn_h * 0.5)
+		btn.clip_text = true
 		btn.add_theme_font_size_override("font_size", 20)
 		_game._style_clean_gothic_button(btn, _choice_color(eff))
-		overlay.add_child(btn)
-		var hint: Label = Label.new()
-		hint.text = _risk_hint(eff)
-		hint.position = Vector2(btn_x, by + 40.0 + btn_h + 2.0)
-		hint.size = Vector2(btn_w, 18)
-		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		hint.add_theme_font_size_override("font_size", 13)
-		hint.add_theme_color_override("font_color", COL_BLOOD if _risk_hint(eff) != "" else COL_PURPLE)
-		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		overlay.add_child(hint)
+		scroll.add_child(btn)
+
+		# Что даёт выбор: иконки наград и цены. Пустой выбор — «ничего не происходит».
+		var info := Control.new()
+		info.position = Vector2(btn_x, by + btn_h + 6.0)
+		info.size = Vector2(btn_w, 34)
+		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		scroll.add_child(info)
+		var chips: Array = Kit.effect_chips(eff)
+		if _eff_has_dice(eff):
+			chips = [{"key": "dice", "text": "бросок d20: исход решит судьба", "good": true}]
+		if chips.is_empty():
+			info.add_child(Kit.label("Ничего не меняется", Vector2(0, 6), Vector2(btn_w, 22), 14, Color(Kit.VIOLET_LIGHT.r, Kit.VIOLET_LIGHT.g, Kit.VIOLET_LIGHT.b, 0.7), HORIZONTAL_ALIGNMENT_CENTER, false))
+		else:
+			Kit.chip_row(info, chips.slice(0, 5), Vector2.ZERO, btn_w, 26.0, 15)
 		buttons.append(btn)
 
 		# Выезд снизу с задержкой.
@@ -161,26 +105,33 @@ func show_event(ev: Dictionary, overlay: Control) -> void:
 		t_in.set_parallel(true)
 		t_in.tween_property(btn, "position:y", final_y, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		t_in.tween_property(btn, "modulate:a", 1.0, 0.35)
-		hint.modulate.a = 0.0
+		info.modulate.a = 0.0
 		var t_hint: Tween = overlay.create_tween()
 		t_hint.tween_interval(0.35 + 0.08 * float(i))
-		t_hint.tween_property(hint, "modulate:a", 1.0, 0.25)
+		t_hint.tween_property(info, "modulate:a", 1.0, 0.25)
 
-		# Ховер: scale 1.03.
 		btn.mouse_entered.connect(func() -> void:
-			var th: Tween = btn.create_tween()
-			th.tween_property(btn, "scale", Vector2(1.03, 1.03), 0.12))
+			if is_instance_valid(btn):
+				btn.create_tween().tween_property(btn, "scale", Vector2(1.03, 1.03), 0.12))
 		btn.mouse_exited.connect(func() -> void:
-			var tu: Tween = btn.create_tween()
-			tu.tween_property(btn, "scale", Vector2.ONE, 0.12))
+			if is_instance_valid(btn):
+				btn.create_tween().tween_property(btn, "scale", Vector2.ONE, 0.12))
 
-		# Нажатие.
+		# Нажатие: защита от двойного клика, иначе награда выдавалась дважды.
 		var captured_eff: Dictionary = eff
 		if _eff_has_dice(captured_eff):
 			btn.pressed.connect(func() -> void:
+				if overlay.has_meta("event_choice_locked"):
+					return
 				_show_dice(ev, captured_eff["dice"], overlay))
 		else:
 			btn.pressed.connect(func() -> void:
+				if overlay.has_meta("event_choice_locked"):
+					return
+				overlay.set_meta("event_choice_locked", true)
+				for other in buttons:
+					if is_instance_valid(other):
+						(other as Button).disabled = true
 				_game.event_resolve(captured_eff, overlay, ev_type))
 
 	# Вход панели: scale 0.85 → 1, alpha 0 → 1 за 0.35с.
@@ -257,7 +208,7 @@ func _risk_hint(eff: Dictionary) -> String:
 		parts.append("Цена: %d HP" % int(eff["self_damage"]))
 	var g: int = int(eff.get("gold", 0))
 	if g < 0:
-		parts.append("Цена: %d золота" % (-g))
+		parts.append("Цена: %d Я-коинов" % (-g))
 	if _eff_has_dice(eff):
 		parts.append("Риск: бросок d20")
 	if eff.has("start_battle"):

@@ -247,8 +247,8 @@ func _make_visual_choice_button(parent: Control, pos: Vector2, button_size: Vect
 		icon.texture = icon_texture
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.position = Vector2(button_size.x * 0.5 - 56.0, 20)
-		icon.size = Vector2(112, 112)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.size = Vector2(112, 112)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(icon)
@@ -598,8 +598,8 @@ func _show_relic_acquired(rname: String, after_accept: Callable = Callable(), af
 	var art = TextureRect.new()
 	art.texture = _game._fit_ui_icon_texture(_game._relic_art_texture(rname, rarity), Vector2i(190, 190))
 	art.position = Vector2(18, 18)
-	art.size = Vector2(190, 190)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.size = Vector2(190, 190)
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
