@@ -303,7 +303,7 @@ func _make_offer_card(parent: Control, d: Dictionary, target: Vector2, rot: floa
 	holder.add_child(pin)
 
 	var diff: int = clampi(int(d.get("difficulty", 1)), 1, 3)
-	var stars: String = "★" * diff + "☆" * (3 - diff)
+	var stars: String = "★".repeat(diff) + "☆".repeat(3 - diff)
 	holder.add_child(make_label(str(d["name"]), Vector2(18, 48), Vector2(264, 56), 22, Color("3a2414"), HORIZONTAL_ALIGNMENT_CENTER))
 	holder.add_child(make_label(stars, Vector2(18, 106), Vector2(264, 30), 20, Color("8a5a1e"), HORIZONTAL_ALIGNMENT_CENTER, false))
 	holder.add_child(make_label(str(d.get("desc", "")), Vector2(18, 140), Vector2(264, 110), 15, Color("3a2414")))
