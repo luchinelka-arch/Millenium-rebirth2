@@ -59,10 +59,10 @@ static func surface(bg: Color = INK, edge: Color = VIOLET, radius: int = 10, bor
 
 static func _tex_rect(tex: Texture2D, pos: Vector2, size_v: Vector2, flip_v: bool = false) -> TextureRect:
 	var r := TextureRect.new()
-	r.texture = tex
 	# Порядок важен: сначала режим растяжения, потом размер — иначе Godot
 	# оставляет минимальный размер по текстуре и картинка «вылезает».
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.texture = tex
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	r.position = pos
 	r.size = size_v
@@ -245,8 +245,8 @@ static func chip_row(parent: Control, chips: Array, pos: Vector2, width: float, 
 		var tex: Texture2D = reward_icon(str(chip.get("key", "")))
 		if tex != null:
 			var ic := TextureRect.new()
-			ic.texture = tex
 			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.texture = tex
 			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			ic.custom_minimum_size = Vector2(icon_px, icon_px)
 			ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

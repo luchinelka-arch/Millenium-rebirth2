@@ -614,6 +614,232 @@ func _show_battle_potion_bag() -> void:
 	appear.tween_property(panel, "modulate:a", 1.0, 0.16)
 	appear.tween_property(panel, "position:y", appear_y, 0.18).set_ease(Tween.EASE_OUT)
 
+## Окно «сумка полна — какое зелье заменить?». Показывает новое зелье и пять флаконов сумки;
+## клик по флакону вызывает on_replace(индекс_слота). «ОСТАВИТЬ КАК ЕСТЬ» ничего не меняет.
+func show_potion_replace_dialog(new_potion: String, on_replace: Callable, on_cancel: Callable = Callable()) -> void:
+	var old_dialog: Node = _game.get_node_or_null("PotionReplaceDialog")
+	if old_dialog != null:
+		old_dialog.queue_free()
+	var overlay := ColorRect.new()
+	overlay.name = "PotionReplaceDialog"
+	overlay.size = Vector2(_game.VW, _game.VH)
+	overlay.color = Color(0.01, 0.0, 0.03, 0.78)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.z_index = 420
+	overlay.z_as_relative = false
+	_game.add_child(overlay)
+	var close_fn := func(cancelled: bool) -> void:
+		if is_instance_valid(overlay):
+			overlay.queue_free()
+		if cancelled and on_cancel.is_valid():
+			on_cancel.call()
+	var slots: int = _game.MAX_POTIONS
+	var slot_w := 170.0
+	var slot_h := 214.0
+	var gap := 14.0
+	var pad := 34.0
+	var panel := Panel.new()
+	panel.size = Vector2(pad * 2.0 + float(slots) * slot_w + float(slots - 1) * gap, 520.0)
+	panel.position = Vector2((float(_game.VW) - panel.size.x) * 0.5, (float(_game.VH) - panel.size.y) * 0.5)
+	var ps := _bag_box(Color("0d0915", 0.98), Color(BAG_GOLD, 0.7), 12, 2)
+	ps.shadow_size = 22
+	panel.add_theme_stylebox_override("panel", ps)
+	overlay.add_child(panel)
+	panel.add_child(_bag_label("СУМКА ПОЛНА", 30, BAG_VELLUM, Rect2(0, 12, panel.size.x, 40), HORIZONTAL_ALIGNMENT_CENTER, true))
+	panel.add_child(_bag_label("Выбери зелье, которое нужно заменить на новое. Заменённое пропадёт.", 15, Color("cdbfe0"), Rect2(pad, 52, panel.size.x - pad * 2.0, 26)))
+	# Новое зелье
+	var ndef: Dictionary = _game.POTION_DEFS.get(new_potion, {})
+	var ncol: Color = Color(ndef.get("color", Color("8fc8ff")))
+	var nbox := Panel.new()
+	nbox.position = Vector2((panel.size.x - 520.0) * 0.5, 86)
+	nbox.size = Vector2(520, 96)
+	nbox.add_theme_stylebox_override("panel", _bag_box(Color(ncol.r * 0.12, ncol.g * 0.12, ncol.b * 0.12, 0.95), Color(ncol, 0.85), 10, 2))
+	panel.add_child(nbox)
+	var nring := Panel.new()
+	nring.position = Vector2(14, 10)
+	nring.size = Vector2(76, 76)
+	nring.clip_contents = true
+	var nrs := StyleBoxFlat.new()
+	nrs.bg_color = Color(ncol.r * 0.25, ncol.g * 0.25, ncol.b * 0.25, 0.92)
+	nrs.border_color = Color(ncol, 0.9)
+	nrs.set_border_width_all(2)
+	nrs.set_corner_radius_all(38)
+	nring.add_theme_stylebox_override("panel", nrs)
+	nring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nbox.add_child(nring)
+	nring.add_child(_potion_icon_rect(ndef, Vector2(8, 8), Vector2(60, 60)))
+	nbox.add_child(_bag_label("НОВОЕ:  " + new_potion, 19, Color("f4ead9"), Rect2(104, 8, 400, 30), HORIZONTAL_ALIGNMENT_LEFT, true))
+	var nd := _bag_label(str(ndef.get("desc", "")), 14, Color("cbbfdc"), Rect2(104, 38, 400, 50), HORIZONTAL_ALIGNMENT_LEFT)
+	nd.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	nbox.add_child(nd)
+	# Слоты сумки
+	for i in range(mini(slots, _game.potions.size())):
+		var pname: String = str(_game.potions[i])
+		var pdef: Dictionary = _game.POTION_DEFS.get(pname, {})
+		var accent: Color = Color(pdef.get("color", Color("b48ada")))
+		var b := Button.new()
+		b.name = "ReplacePotionSlot_%d" % i
+		b.position = Vector2(pad + float(i) * (slot_w + gap), 206)
+		b.size = Vector2(slot_w, slot_h)
+		b.focus_mode = Control.FOCUS_NONE
+		b.clip_contents = true
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.tooltip_text = "Заменить «%s» на «%s»" % [pname, new_potion]
+		var nrm := _bag_box(Color("160f22", 0.97), Color(accent, 0.55), 10, 1)
+		var hov := nrm.duplicate() as StyleBoxFlat
+		hov.bg_color = Color("2a1520", 1.0)
+		hov.border_color = Color("e2737b")
+		hov.set_border_width_all(2)
+		b.add_theme_stylebox_override("normal", nrm)
+		b.add_theme_stylebox_override("hover", hov)
+		b.add_theme_stylebox_override("pressed", hov)
+		b.add_theme_stylebox_override("focus", nrm)
+		var ring := Panel.new()
+		ring.position = Vector2((slot_w - 80.0) * 0.5, 14)
+		ring.size = Vector2(80, 80)
+		ring.clip_contents = true
+		var rs := StyleBoxFlat.new()
+		rs.bg_color = Color(accent.r * 0.22, accent.g * 0.22, accent.b * 0.22, 0.9)
+		rs.border_color = Color(accent, 0.8)
+		rs.set_border_width_all(2)
+		rs.set_corner_radius_all(40)
+		ring.add_theme_stylebox_override("panel", rs)
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(ring)
+		ring.add_child(_potion_icon_rect(pdef, Vector2(8, 8), Vector2(64, 64)))
+		b.add_child(_bag_label(pname, 15, Color("f4ead9"), Rect2(6, 100, slot_w - 12, 38), HORIZONTAL_ALIGNMENT_CENTER, true))
+		var eff := _bag_label(str(pdef.get("desc", "")), 12, Color("cbbfdc"), Rect2(8, 138, slot_w - 16, 50), HORIZONTAL_ALIGNMENT_CENTER)
+		eff.clip_text = true
+		eff.max_lines_visible = 3
+		b.add_child(eff)
+		b.add_child(_bag_label("ЗАМЕНИТЬ", 14, Color("e2737b"), Rect2(0, slot_h - 24, slot_w, 20), HORIZONTAL_ALIGNMENT_CENTER, true))
+		var slot_index := i
+		b.pressed.connect(func() -> void:
+			close_fn.call(false)
+			on_replace.call(slot_index))
+		panel.add_child(b)
+	var keep := Button.new()
+	keep.name = "ReplacePotionCancel"
+	keep.text = "ОСТАВИТЬ КАК ЕСТЬ"
+	keep.position = Vector2((panel.size.x - 300.0) * 0.5, panel.size.y - 70.0)
+	keep.size = Vector2(300, 48)
+	keep.add_theme_font_size_override("font_size", 16)
+	_game._style_clean_gothic_button(keep, Color("bd6878"))
+	keep.pressed.connect(func() -> void: close_fn.call(true))
+	panel.add_child(keep)
+	panel.modulate.a = 0.0
+	panel.create_tween().tween_property(panel, "modulate:a", 1.0, 0.16)
+
+func _potion_icon_rect(pdef: Dictionary, pos: Vector2, sz: Vector2) -> TextureRect:
+	var r := TextureRect.new()
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.texture = _game._potion_art_texture(pdef)
+	if r.texture == null:
+		r.texture = _game._potion_pixel_icon_texture(pdef)
+	r.position = pos
+	r.size = sz
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+# V86: новая карточка архива реликвий. Раньше поверх подписи ложилась ажурная рамка-текстура,
+# и названия тонули в узоре. Теперь: чёткая рамка цвета редкости, иконка в круглом медальоне,
+# подпись под ней в отдельной полосе, отметка «найдена» в углу. Орнамент — только цветная полоска сверху.
+func _make_relic_archive_cell(r_name: String, rarity: String, tint: Color, owned: bool, discovered: bool) -> Button:
+	var cw := 144.0
+	var ch := 136.0
+	var cell := Button.new()
+	cell.name = "RelicArchiveCell"
+	cell.text = ""
+	cell.custom_minimum_size = Vector2(cw, ch)
+	cell.size = Vector2(cw, ch)
+	cell.clip_contents = true
+	cell.tooltip_text = r_name if discovered else "Неизвестная реликвия"
+	cell.focus_mode = Control.FOCUS_NONE
+	cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var edge: Color = tint if discovered else Color("48506a")
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(edge.r * 0.10 + 0.045, edge.g * 0.10 + 0.045, edge.b * 0.10 + 0.07, 0.98)
+	normal.border_color = Color(edge.r, edge.g, edge.b, 0.80 if discovered else 0.55)
+	normal.set_border_width_all(2)
+	normal.border_width_top = 4
+	normal.set_corner_radius_all(9)
+	normal.shadow_color = Color(edge.r, edge.g, edge.b, 0.22 if discovered else 0.0)
+	normal.shadow_size = 6
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = normal.bg_color.lightened(0.10)
+	hover.border_color = edge.lightened(0.30)
+	hover.shadow_size = 12
+	hover.shadow_color = Color(edge.r, edge.g, edge.b, 0.45 if discovered else 0.1)
+	cell.add_theme_stylebox_override("normal", normal)
+	cell.add_theme_stylebox_override("hover", hover)
+	cell.add_theme_stylebox_override("pressed", hover)
+	cell.add_theme_stylebox_override("focus", hover)
+	# Медальон под иконку.
+	var medal := Panel.new()
+	medal.position = Vector2((cw - 64.0) * 0.5, 12)
+	medal.size = Vector2(64, 64)
+	medal.clip_contents = true
+	medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ms := StyleBoxFlat.new()
+	ms.bg_color = Color(0.02, 0.02, 0.05, 0.85)
+	ms.border_color = Color(edge.r, edge.g, edge.b, 0.65)
+	ms.set_border_width_all(1)
+	ms.set_corner_radius_all(32)
+	medal.add_theme_stylebox_override("panel", ms)
+	cell.add_child(medal)
+	var art := TextureRect.new()
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.texture = _game._fit_ui_icon_texture(_game._relic_art_texture(r_name, rarity), Vector2i(48, 48))
+	art.position = Vector2(8, 8)
+	art.size = Vector2(48, 48)
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	art.modulate = Color.WHITE if discovered else Color(0.0, 0.0, 0.0, 0.55)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	medal.add_child(art)
+	# Подпись — в нижней полосе, 2 строки максимум, без наложений.
+	var strip := ColorRect.new()
+	strip.position = Vector2(4, 82)
+	strip.size = Vector2(cw - 8.0, ch - 86.0)
+	strip.color = Color(0, 0, 0, 0.28)
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cell.add_child(strip)
+	var name_lbl := Label.new()
+	name_lbl.text = r_name if discovered else "???"
+	name_lbl.position = Vector2(8, 84)
+	name_lbl.size = Vector2(cw - 16.0, ch - 90.0)
+	name_lbl.add_theme_font_size_override("font_size", 13 if r_name.length() <= 16 else 11)
+	name_lbl.add_theme_color_override("font_color", Color("f0e6d0") if discovered else Color("8d94aa"))
+	name_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.05, 1.0))
+	name_lbl.add_theme_constant_override("outline_size", 3)
+	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_lbl.max_lines_visible = 2
+	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_lbl.clip_text = true
+	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cell.add_child(name_lbl)
+	if owned:
+		var mark := Label.new()
+		mark.text = "✓"
+		mark.position = Vector2(cw - 26.0, 8)
+		mark.size = Vector2(20, 20)
+		mark.add_theme_font_size_override("font_size", 16)
+		mark.add_theme_color_override("font_color", Color("9ae0a6"))
+		mark.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.05, 1.0))
+		mark.add_theme_constant_override("outline_size", 3)
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(mark)
+	# Мягкое «дыхание» свечения у легендарных находок.
+	if discovered and rarity == "legendary":
+		var pulse: Tween = cell.create_tween().set_loops()
+		pulse.tween_property(medal, "modulate", Color(1.25, 1.15, 0.95, 1.0), 1.3).set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(medal, "modulate", Color(1, 1, 1, 1), 1.3).set_trans(Tween.TRANS_SINE)
+	return cell
+
 func show_relics_panel() -> void:
 	if _game.settings_panel and is_instance_valid(_game.settings_panel): return
 	var dim = ColorRect.new()
@@ -662,7 +888,7 @@ func show_relics_panel() -> void:
 	relic_grid.columns = 4
 	relic_grid.custom_minimum_size = Vector2(606, 0)
 	relic_grid.add_theme_constant_override("h_separation", 8)
-	relic_grid.add_theme_constant_override("v_separation", 8)
+	relic_grid.add_theme_constant_override("v_separation", 10)
 	sc.add_child(relic_grid)
 
 	var detail = Panel.new()
@@ -772,58 +998,7 @@ func show_relics_panel() -> void:
 		var owned = r_name in _game.relics
 		var discovered: bool = r_name in _game.meta.get("relics_seen", [])
 		var tint: Color = _game.RARITY_COLORS.get(rarity, Color("d8a83a"))
-		var cell = Button.new()
-		cell.text = ""
-		cell.custom_minimum_size = Vector2(144, 104)
-		cell.size = Vector2(144, 104)
-		cell.clip_contents = true
-		cell.tooltip_text = r_name if discovered else "Неизвестная реликвия"
-		cell.focus_mode = Control.FOCUS_NONE
-		cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var relic_cell_style = StyleBoxFlat.new()
-		relic_cell_style.bg_color = Color("111321", 0.96)
-		relic_cell_style.border_color = Color(0, 0, 0, 0)
-		relic_cell_style.set_border_width_all(0)
-		relic_cell_style.set_corner_radius_all(7)
-		cell.add_theme_stylebox_override("normal", relic_cell_style)
-		var relic_cell_hover = relic_cell_style.duplicate() as StyleBoxFlat
-		relic_cell_hover.bg_color = Color("211a32", 0.99)
-		cell.add_theme_stylebox_override("hover", relic_cell_hover)
-		cell.add_theme_stylebox_override("focus", relic_cell_hover)
-		var art = TextureRect.new()
-		art.position = Vector2(43, 7)
-		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.size = Vector2(58, 58)
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		art.texture = _game._fit_ui_icon_texture(_game._relic_art_texture(r_name, rarity), Vector2i(58, 58))
-		art.modulate = Color.WHITE if discovered else Color(0.43, 0.46, 0.55, 0.82)
-		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell.add_child(art)
-		var name_lbl = Label.new()
-		name_lbl.text = r_name if discovered else "???"
-		name_lbl.position = Vector2(5, 68)
-		name_lbl.size = Vector2(134, 27)
-		var relic_name_font = 12 if r_name.length() <= 17 else 10
-		name_lbl.add_theme_font_size_override("font_size", relic_name_font)
-		name_lbl.tooltip_text = r_name if discovered else "Неизвестная реликвия"
-		name_lbl.add_theme_color_override("font_color", tint if discovered else Color("9197a8"))
-		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		name_lbl.clip_text = true
-		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell.add_child(name_lbl)
-		if owned:
-			var owned_mark = Label.new()
-			owned_mark.text = "✓"
-			owned_mark.position = Vector2(119, 3)
-			owned_mark.size = Vector2(20, 20)
-			owned_mark.add_theme_font_size_override("font_size", 15)
-			owned_mark.add_theme_color_override("font_color", Color("9ae0a6"))
-			owned_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			cell.add_child(owned_mark)
-		_game._add_runi_relic_archive_frame(cell, rarity)
+		var cell = _make_relic_archive_cell(r_name, rarity, tint, owned, discovered)
 		var selected_relic = r_name
 		cell.pressed.connect(func() -> void: update_detail.call(selected_relic))
 		relic_grid.add_child(cell)
@@ -1272,23 +1447,54 @@ func show_deck_panel() -> void:
 	dim.set_meta("escape_closable", true)
 	_game._add_scene_backdrop(dim, _game.EVENT_RUINS_ART, 0.82)
 
-	var panel = Control.new()
+	# V86: у панели появилась настоящая рамка (раньше была голая текстура без границ,
+	# карты упирались в края). Бархат лежит внутри рамки с отступом.
+	var panel = Panel.new()
 	panel.name = "DeckArchiveVelvetPanel"
 	panel.position = Vector2(_game.VW * 0.5 - 585.0, _game.VH * 0.5 - 400.0)
 	panel.size = Vector2(1170.0, 800.0)
 	panel.clip_contents = true
+	var deck_frame := StyleBoxFlat.new()
+	deck_frame.bg_color = Color("0f0a1a")
+	deck_frame.border_color = Color("b8964f")
+	deck_frame.set_border_width_all(4)
+	deck_frame.set_corner_radius_all(16)
+	deck_frame.shadow_color = Color(0, 0, 0, 0.6)
+	deck_frame.shadow_size = 24
+	panel.add_theme_stylebox_override("panel", deck_frame)
 	dim.add_child(panel)
 	var velvet = TextureRect.new()
 	velvet.name = "DeckArchiveVelvetSurface"
-	velvet.texture = _game.V40_19_MAP_SIDEBAR_ART
-	velvet.position = Vector2.ZERO
+	velvet.position = Vector2(8.0, 8.0)
 	velvet.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	velvet.size = panel.size
+	velvet.texture = _game.V40_19_MAP_SIDEBAR_ART
+	velvet.size = panel.size - Vector2(16.0, 16.0)
 	velvet.stretch_mode = TextureRect.STRETCH_SCALE
 	velvet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	velvet.modulate = Color(1.0, 0.99, 1.0, 0.98)
+	velvet.modulate = Color(0.92, 0.9, 0.96, 0.96)
 	velvet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(velvet)
+	var inner_line := Panel.new()
+	inner_line.name = "DeckArchiveInnerLine"
+	inner_line.position = Vector2(14.0, 14.0)
+	inner_line.size = panel.size - Vector2(28.0, 28.0)
+	inner_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var il := StyleBoxFlat.new()
+	il.bg_color = Color(0, 0, 0, 0)
+	il.border_color = Color("6e5a8e", 0.8)
+	il.set_border_width_all(1)
+	il.set_corner_radius_all(10)
+	inner_line.add_theme_stylebox_override("panel", il)
+	panel.add_child(inner_line)
+	for corner in [Vector2(10, 10), Vector2(panel.size.x - 26, 10), Vector2(10, panel.size.y - 26), Vector2(panel.size.x - 26, panel.size.y - 26)]:
+		var gem := ColorRect.new()
+		gem.position = corner
+		gem.size = Vector2(16, 16)
+		gem.rotation = deg_to_rad(45.0)
+		gem.pivot_offset = Vector2(8, 8)
+		gem.color = Color("d9b867")
+		gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(gem)
 
 	var edge_glow = ColorRect.new()
 	edge_glow.name = "DeckArchiveTopGlow"
@@ -1335,8 +1541,8 @@ func show_deck_panel() -> void:
 
 	var scroll = ScrollContainer.new()
 	scroll.name = "DeckArchiveScroll"
-	scroll.position = Vector2(42.0, 126.0)
-	scroll.size = Vector2(1086.0, 560.0)
+	scroll.position = Vector2(34.0, 124.0)
+	scroll.size = Vector2(1102.0, 568.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.clip_contents = true
@@ -1344,7 +1550,7 @@ func show_deck_panel() -> void:
 	var archive_sections := VBoxContainer.new()
 	archive_sections.name = "DeckArchiveCardSections"
 	archive_sections.add_theme_constant_override("separation", 14)
-	archive_sections.custom_minimum_size = Vector2(1060.0, 0.0)
+	archive_sections.custom_minimum_size = Vector2(1080.0, 0.0)
 	scroll.add_child(archive_sections)
 
 	var counts: Dictionary = {}
@@ -1387,7 +1593,7 @@ func show_deck_panel() -> void:
 		grid.name = "DeckArchiveCardGrid_" + role_name
 		grid.add_theme_constant_override("h_separation", 14)
 		grid.add_theme_constant_override("v_separation", 16)
-		grid.custom_minimum_size = Vector2(1060.0, 0.0)
+		grid.custom_minimum_size = Vector2(1080.0, 0.0)
 		archive_sections.add_child(grid)
 		for card_name_value in role_cards:
 			var card_name := str(card_name_value)
@@ -1494,9 +1700,9 @@ func show_potions_panel() -> void:
 			shelf_image.resize(418, 418, Image.INTERPOLATE_NEAREST)
 			shelf_texture_2x = ImageTexture.create_from_image(shelf_image)
 			_game.set_meta("PotionShelfTexture2x", shelf_texture_2x)
-	shelf.texture = shelf_texture_2x if shelf_texture_2x != null else _game.V38_POTION_SHELF_ART
 	shelf.position = Vector2(92.0, 95.0)
 	shelf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shelf.texture = shelf_texture_2x if shelf_texture_2x != null else _game.V38_POTION_SHELF_ART
 	shelf.size = Vector2(836.0, 836.0)
 	shelf.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	shelf.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1541,10 +1747,10 @@ func show_potions_panel() -> void:
 			btn.add_theme_stylebox_override("pressed", hover)
 			var bottle = TextureRect.new()
 			bottle.name = "PotionBottleArt"
-			bottle.texture = _game._potion_art_texture(pdef)
 			if bottle.texture == null: bottle.texture = _game._potion_pixel_icon_texture(pdef)
 			bottle.position = Vector2(10.0, 18.0)
 			bottle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			bottle.texture = _game._potion_art_texture(pdef)
 			bottle.size = Vector2(100.0, 108.0)
 			bottle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			bottle.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1570,9 +1776,9 @@ func show_potions_panel() -> void:
 			panel.add_child(empty_slot)
 			var empty_bottle = TextureRect.new()
 			empty_bottle.name = "EmptyPotionBottleSilhouette"
-			empty_bottle.texture = _game.make_game_icon_art("Пустой флакон", "potion", Color("655b78"), "empty_bottle")
 			empty_bottle.position = Vector2(31.0, 8.0)
 			empty_bottle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			empty_bottle.texture = _game.make_game_icon_art("Пустой флакон", "potion", Color("655b78"), "empty_bottle")
 			empty_bottle.size = Vector2(58.0, 82.0)
 			empty_bottle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			empty_bottle.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

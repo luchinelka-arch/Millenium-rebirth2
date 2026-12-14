@@ -147,9 +147,9 @@ func _apply_canvas_transform() -> void:
 func _build_backdrop() -> void:
 	var background := TextureRect.new()
 	background.name = "RaceSelectionCastleBackground"
-	background.texture = RACE_BACKGROUND
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	background.texture = RACE_BACKGROUND
 	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	background.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	background.modulate = Color(0.46, 0.42, 0.58, 1.0)
@@ -177,9 +177,9 @@ func _build_backdrop() -> void:
 	vignette_tex.height = 256
 	var vignette := TextureRect.new()
 	vignette.name = "RaceSelectionVignette"
-	vignette.texture = vignette_tex
 	vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vignette.texture = vignette_tex
 	vignette.stretch_mode = TextureRect.STRETCH_SCALE
 	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.add_child(vignette)
@@ -307,8 +307,8 @@ func _build_one_card(index: int) -> void:
 
 	var portrait := TextureRect.new()
 	portrait.name = "RacePortrait"
-	portrait.texture = _game._race_art_texture(race_name)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.texture = _game._race_art_texture(race_name)
 	portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
@@ -320,9 +320,9 @@ func _build_one_card(index: int) -> void:
 
 	var vignette := TextureRect.new()
 	vignette.name = "PortraitBottomVignette"
-	vignette.texture = PORTRAIT_VIGNETTE
 	vignette.position = Vector2(0.0, 410.0)
 	vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vignette.texture = PORTRAIT_VIGNETTE
 	vignette.size = Vector2(CARD_SIZE.x, 160.0)
 	vignette.stretch_mode = TextureRect.STRETCH_SCALE
 	vignette.modulate = Color(0.55, 0.50, 0.66, 0.92)
@@ -341,8 +341,8 @@ func _build_one_card(index: int) -> void:
 	if emblem_tex != null:
 		var emblem := TextureRect.new()
 		emblem.name = "HeritageEmblem"
-		emblem.texture = emblem_tex
 		emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		emblem.texture = emblem_tex
 		emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		emblem.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		emblem.size = Vector2(112.0, 112.0)
@@ -554,8 +554,8 @@ func _update_detail_panel(animate: bool) -> void:
 	var emblem_tex := _emblem_for(_selected_race)
 	if emblem_tex != null:
 		var emblem := TextureRect.new()
-		emblem.texture = emblem_tex
 		emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		emblem.texture = emblem_tex
 		emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		emblem.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		emblem.position = Vector2(30.0, 26.0)
@@ -593,8 +593,8 @@ func _update_detail_panel(animate: bool) -> void:
 	d.add_child(_label("СТАРТОВЫЙ БОНУС", Rect2(36, 462, 500, 26), 21, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var bonus_icon := TextureRect.new()
 	bonus_icon.name = "SelectedRaceBonusIcon"
-	bonus_icon.texture = _game.CUSTOM_COIN_ART if race_eff.has("gold") else GENERIC_BONUS_ICON
 	bonus_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bonus_icon.texture = _game.CUSTOM_COIN_ART if race_eff.has("gold") else GENERIC_BONUS_ICON
 	bonus_icon.position = Vector2(36.0, 502.0)
 	bonus_icon.size = Vector2(34.0, 34.0)
 	bonus_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

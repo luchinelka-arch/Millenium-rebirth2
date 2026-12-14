@@ -16,9 +16,9 @@ func show_title_screen() -> void:
 
 	# Полный титульный лист из нового комплекта — без старого логотипа поверх него.
 	var background = TextureRect.new()
-	background.texture = _game.TITLE_BACKGROUND_ART
 	background.position = Vector2.ZERO
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	background.texture = _game.TITLE_BACKGROUND_ART
 	background.size = Vector2(_game.VW, _game.VH)
 	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	background.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -45,9 +45,9 @@ func show_title_screen() -> void:
 	shade_tex.fill_to = Vector2(1.0, 0.5)
 	shade_tex.width = 256
 	shade_tex.height = 256
-	menu_shade.texture = shade_tex
 	menu_shade.position = Vector2(-300.0, 360.0)
 	menu_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	menu_shade.texture = shade_tex
 	menu_shade.size = Vector2(1100.0, 760.0)
 	menu_shade.stretch_mode = TextureRect.STRETCH_SCALE
 	menu_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -537,6 +537,17 @@ func _start_event_battle_after_result() -> void:
 	_game.event_battle_active = true
 	_game._traveling = false
 	_game.busy = false
+	# V86: серый экран при бое из события. Карта прячет арену (фон, Руни, свет, пыль),
+	# а этот путь возвращал только руку и кнопку хода — арена так и оставалась скрытой.
+	# Делаем ровно то же, что и вход в бой с карты.
+	if _game.map_layer != null and is_instance_valid(_game.map_layer):
+		_game.map_layer.queue_free()
+		_game.map_layer = null
+	if _game.settings_panel != null and is_instance_valid(_game.settings_panel):
+		_game.settings_panel.queue_free()
+		_game.settings_panel = null
+	_game._set_battle_world_visible(true)
+	_game._set_battle_hud_visible(true)
 	if _game.bg_rect != null and is_instance_valid(_game.bg_rect):
 		_game.bg_rect.texture = _game._battle_background_texture()
 		_game.bg_rect.modulate = _game._battle_background_modulate()

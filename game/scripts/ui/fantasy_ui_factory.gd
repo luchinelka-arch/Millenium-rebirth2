@@ -137,8 +137,8 @@ func build_ui() -> void:
 	_game.player_stats_panel.add_child(hero_name_label)
 	var hero_hp_icon = TextureRect.new()
 	hero_hp_icon.name = "HeroHealthHeartIcon"
-	hero_hp_icon.texture = _game.HUD_HEART_ART
 	hero_hp_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hero_hp_icon.texture = _game.HUD_HEART_ART
 	hero_hp_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	hero_hp_icon.custom_minimum_size = Vector2.ZERO
 	hero_hp_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -238,9 +238,9 @@ func build_ui() -> void:
 	_game.armor_label.tooltip_text = "Блок и постоянная броня"
 	var shield_icon = TextureRect.new()
 	shield_icon.name = "RuniBlockShieldIconV55"
-	shield_icon.texture = _game.HUD_SHIELD_ART
 	shield_icon.position = Vector2(110.0, 87.0)
 	shield_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shield_icon.texture = _game.HUD_SHIELD_ART
 	shield_icon.size = Vector2(18.0, 18.0)
 	shield_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	shield_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -481,9 +481,9 @@ func build_ui() -> void:
 	hand_fade_texture.fill_to = Vector2(0.0, 1.0)
 	var hand_fade_art = TextureRect.new()
 	hand_fade_art.name = "BattleHandDarkFadeV521"
-	hand_fade_art.texture = hand_fade_texture
 	hand_fade_art.position = Vector2(0.0, -176.0)
 	hand_fade_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hand_fade_art.texture = hand_fade_texture
 	hand_fade_art.size = Vector2(_game.VW, 486.0)
 	hand_fade_art.stretch_mode = TextureRect.STRETCH_SCALE
 	hand_fade_art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -777,9 +777,9 @@ func _add_title_logo_corner(parent: Control) -> void:
 	var logo_pos = Vector2(-14.0, -12.0)
 	var glow = TextureRect.new()
 	glow.name = "TitleLogoCornerGlow"
-	glow.texture = _game.TITLE_LOGO_MARK_GLOW_ART
 	glow.position = logo_pos
 	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glow.texture = _game.TITLE_LOGO_MARK_GLOW_ART
 	glow.size = logo_size
 	glow.stretch_mode = TextureRect.STRETCH_SCALE
 	glow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -789,9 +789,9 @@ func _add_title_logo_corner(parent: Control) -> void:
 	parent.add_child(glow)
 	var mark = TextureRect.new()
 	mark.name = "TitleLogoCornerMark"
-	mark.texture = _game.TITLE_LOGO_MARK_ART
 	mark.position = logo_pos + Vector2(0.0, 26.0)
 	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mark.texture = _game.TITLE_LOGO_MARK_ART
 	mark.size = logo_size
 	mark.pivot_offset = Vector2(logo_size.x * 0.30, logo_size.y * 0.5)
 	mark.stretch_mode = TextureRect.STRETCH_SCALE
@@ -1189,8 +1189,8 @@ func _mk_top_btn(txt: String, bx: float, tooltip: String, cb: Callable, icon_key
 	if icon_tex != null:
 		var icon_rect = TextureRect.new()
 		icon_rect.name = "NavigationIcon"
-		icon_rect.texture = icon_tex
 		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_rect.texture = icon_tex
 		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon_rect.position = Vector2(22.0, 5.0)

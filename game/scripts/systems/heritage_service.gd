@@ -9,6 +9,10 @@ const HeritageData = preload("res://scripts/data/heritage_data.gd")
 const ECHO_PER_POINT := 6
 const CROWN_MIN_NODES := 5
 const MAX_IDLE_SEC := 600.0
+## V86: таланты давали слишком много за слишком мало Эха — все цены узлов и корон умножаются на этот коэффициент.
+## Данные деревьев (heritage_data.gd, автогенерация) не трогаем: цена считается через node_cost()/crown_cost().
+const TALENT_COST_MULT := 1.75
+const CROWN_COST_MULT := 1.5
 
 # Эффекты, которые обрабатывает этот модуль сам (остальные передаются в _apply_race_talent_effect).
 const CUSTOM_KEYS := ["gold_win_pct", "battle_block", "battle_heal_pct", "potion_pct", "shop_pct", "echo_pct", "run_revive"]
@@ -97,6 +101,12 @@ func requirement_met(hname: String, node: Dictionary) -> bool:
 			return true
 	return false
 
+func node_cost(node: Dictionary) -> int:
+	var base: int = int(node.get("c", 0))
+	if base <= 0:
+		return 0
+	return maxi(1, int(round(float(base) * TALENT_COST_MULT)))
+
 func node_state(hname: String, node: Dictionary) -> String:
 	if is_root(node):
 		return "root"
@@ -128,7 +138,7 @@ func buy_node(hname: String, node_id: String) -> String:
 		return "Сначала изучи соседний узел."
 	if in_combat_now():
 		return "Во время боя изучать таланты нельзя."
-	var cost: int = int(node["c"])
+	var cost: int = node_cost(node)
 	var st: Dictionary = state()
 	if int(st["echo"]) < cost:
 		return "Не хватает Эха предков: нужно %d." % cost
@@ -178,11 +188,12 @@ func crown_def(rname: String) -> Dictionary:
 
 func crown_cost(rname: String) -> int:
 	var rarity: String = str(_game.RACES.get(rname, {}).get("rarity", "common"))
+	var base: int = 60
 	match rarity:
-		"rare": return 90
-		"epic": return 130
-		"legendary": return 200
-		_: return 60
+		"rare": base = 90
+		"epic": base = 130
+		"legendary": base = 200
+	return int(round(float(base) * CROWN_COST_MULT))
 
 func has_crown(rname: String) -> bool:
 	var crowns: Dictionary = state()["crowns"]

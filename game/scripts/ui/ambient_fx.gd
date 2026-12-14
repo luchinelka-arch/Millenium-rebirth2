@@ -212,22 +212,294 @@ func decorate_campfire(overlay: Control) -> void:
 		glow(layer, Vector2(vw * lp.x, vh * lp.y), 60.0, Color("ffb35a"), 0.26)
 	motes(layer, Color("ffcf8a"), 22)
 
-## Бой: медленный пепел и пылинки + лёгкий туман у пола. Цвет — по биому.
+## Бой: общий слой (пепел/пылинки + туман) и ОТДЕЛЬНЫЙ набор эффектов для каждого биома.
+## V86: биомы 0..9 — катакомбы, грибные гроты, ледяные пещеры, кузня, кристаллы, болото,
+## небесная крепость, обитель богов, временной разлом, трон бездны.
 func decorate_battle(parent: Node) -> void:
 	if parent == null or not is_instance_valid(parent):
 		return
 	var old: Node = parent.get_node_or_null("AmbientFxLayer")
 	if old != null:
-		return
+		old.queue_free()
 	var layer := Node2D.new()
 	layer.name = "AmbientFxLayer"
 	layer.z_index = -5
 	parent.add_child(layer)
-	var tint := Color("cdb8ff")
 	var biome: int = int(_game.biome_index()) if _game.has_method("biome_index") else 0
-	match biome % 4:
-		1: tint = Color("ffb27a")
-		2: tint = Color("9fe0ff")
-		3: tint = Color("ff7a9a")
-	motes(layer, tint, 34, biome % 2 == 1)
+	var tint := Color("cdb8ff")
+	match biome % 10:
+		1: tint = Color("8fffc0")
+		2: tint = Color("bfe8ff")
+		3: tint = Color("ffa860")
+		4: tint = Color("d9a8ff")
+		5: tint = Color("b8ff7a")
+		6: tint = Color("f0f4ff")
+		7: tint = Color("ffe9a0")
+		8: tint = Color("f0b0ff")
+		9: tint = Color("ff7a7a")
+	motes(layer, tint, 30, biome % 3 == 1)
 	floor_mist(layer, _vh() * 0.62, Color(tint.r * 0.6, tint.g * 0.55, tint.b * 0.75), 8)
+	_biome_effects(layer, biome % 10)
+
+func _biome_effects(layer: Node2D, biome: int) -> void:
+	var vw := _vw()
+	var vh := _vh()
+	match biome:
+		0:  # Катакомбы: капли с потолка, холодный дымок и мерцание факелов.
+			drips(layer, Color("8fb6e8"), 16)
+			glow(layer, Vector2(vw * 0.30, vh * 0.22), 90.0, Color("ffb060"), 0.26)
+			glow(layer, Vector2(vw * 0.68, vh * 0.22), 90.0, Color("ffb060"), 0.26)
+			smoke(layer, Vector2(vw * 0.5, vh * 0.70), vw * 0.6, 8, Color(0.55, 0.55, 0.65), 14.0, 1.4)
+		1:  # Грибные гроты: плывущие споры и светящиеся огоньки.
+			spores(layer, Color("9affc8"), 34)
+			glow(layer, Vector2(vw * 0.22, vh * 0.55), 120.0, Color("4affb0"), 0.20)
+			glow(layer, Vector2(vw * 0.82, vh * 0.50), 120.0, Color("4affb0"), 0.20)
+		2:  # Ледяные пещеры: падающие сосульки-осколки, снег, холодный блик.
+			snow(layer, 70)
+			falling_shards(layer, Color("bfe8ff"), 7)
+			glow(layer, Vector2(vw * 0.5, vh * 0.30), 260.0, Color("8fd0ff"), 0.14)
+		3:  # Кузня бездны: стекает лава, искры и жар.
+			lava_drips(layer, 12)
+			sparks(layer, Vector2(vw * 0.5, vh * 0.80), vw * 0.9, 40, Color("ff7a2a"))
+			glow(layer, Vector2(vw * 0.5, vh * 0.78), 360.0, Color("ff5a1a"), 0.18)
+			smoke(layer, Vector2(vw * 0.5, vh * 0.75), vw * 0.8, 10, Color(0.25, 0.2, 0.2), 26.0, 1.8)
+		4:  # Кристальные шахты: мерцающие блики и плывущая пыль самоцветов.
+			twinkles(layer, Color("e8c8ff"), 26)
+			glow(layer, Vector2(vw * 0.25, vh * 0.35), 110.0, Color("b070ff"), 0.20)
+			glow(layer, Vector2(vw * 0.78, vh * 0.30), 110.0, Color("70a8ff"), 0.20)
+		5:  # Проклятое болото: пузыри, болотные огни и густой зелёный туман.
+			bubbles(layer, Color("b8ff7a"), 16)
+			glow(layer, Vector2(vw * 0.35, vh * 0.58), 70.0, Color("a0ff50"), 0.30)
+			glow(layer, Vector2(vw * 0.74, vh * 0.52), 70.0, Color("a0ff50"), 0.30)
+			floor_mist(layer, vh * 0.70, Color(0.35, 0.55, 0.2), 14)
+		6:  # Небесная крепость: плывущие облака и редкие молнии-вспышки.
+			smoke(layer, Vector2(vw * 0.2, vh * 0.35), vw * 0.5, 7, Color(0.95, 0.97, 1.0), 12.0, 2.4)
+			lightning_flash(layer, Color(0.8, 0.9, 1.0))
+		7:  # Обитель богов: золотые лучи света и парящие пылинки.
+			twinkles(layer, Color("ffe08a"), 30)
+			glow(layer, Vector2(vw * 0.5, vh * 0.12), 420.0, Color("ffd870"), 0.22)
+		8:  # Временной разлом: дрейфующие осколки времени и пульсирующие порталы.
+			twinkles(layer, Color("f0b0ff"), 28)
+			glow(layer, Vector2(vw * 0.5, vh * 0.40), 300.0, Color("c070ff"), 0.20)
+			falling_shards(layer, Color("e0a0ff"), 6)
+		9:  # Трон бездны: тлеющие угли, багровое свечение и кровавый дым.
+			sparks(layer, Vector2(vw * 0.5, vh * 0.86), vw * 0.8, 34, Color("ff3a3a"))
+			glow(layer, Vector2(vw * 0.5, vh * 0.55), 380.0, Color("ff2a2a"), 0.16)
+			smoke(layer, Vector2(vw * 0.5, vh * 0.8), vw * 0.7, 9, Color(0.5, 0.05, 0.08), 22.0, 1.8)
+
+## Капли, падающие с «потолка».
+func drips(parent: Node, tint: Color, amount: int = 14) -> CPUParticles2D:
+	var p := _base(parent, "FxDrips", Vector2(_vw() * 0.5, _vh() * 0.02))
+	p.texture = _soft_texture()
+	p.amount = amount
+	p.lifetime = 2.4
+	p.preprocess = 2.4
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(_vw() * 0.5, 4.0)
+	p.direction = Vector2(0, 1)
+	p.spread = 2.0
+	p.gravity = Vector2(0, 260.0)
+	p.initial_velocity_min = 10.0
+	p.initial_velocity_max = 30.0
+	p.scale_amount_min = 0.4
+	p.scale_amount_max = 0.9
+	p.color_ramp = _gradient([Color(tint.r, tint.g, tint.b, 0.0), Color(tint.r, tint.g, tint.b, 0.85), Color(tint.r, tint.g, tint.b, 0.0)])
+	p.emitting = true
+	return p
+
+## Стекающая лава: тяжёлые оранжевые капли с ярким хвостом.
+func lava_drips(parent: Node, amount: int = 12) -> CPUParticles2D:
+	var p := drips(parent, Color("ff7a1a"), amount)
+	p.name = "FxLavaDrips"
+	p.lifetime = 3.2
+	p.preprocess = 3.2
+	p.gravity = Vector2(0, 150.0)
+	p.scale_amount_min = 0.9
+	p.scale_amount_max = 1.7
+	p.color_ramp = _gradient([Color(1.0, 0.85, 0.3, 0.0), Color(1.0, 0.55, 0.12, 0.95), Color(0.8, 0.12, 0.02, 0.0)])
+	return p
+
+## Падающие ледяные осколки/сосульки.
+func falling_shards(parent: Node, tint: Color, amount: int = 7) -> CPUParticles2D:
+	var p := drips(parent, tint, amount)
+	p.name = "FxShards"
+	p.lifetime = 2.8
+	p.preprocess = 2.8
+	p.gravity = Vector2(0, 420.0)
+	p.angular_velocity_min = -180.0
+	p.angular_velocity_max = 180.0
+	p.scale_amount_min = 1.2
+	p.scale_amount_max = 2.2
+	p.color_ramp = _gradient([Color(tint.r, tint.g, tint.b, 0.0), Color(tint.r, tint.g, tint.b, 0.9), Color(1, 1, 1, 0.0)])
+	return p
+
+## Снег: медленно падает и сносится ветром.
+func snow(parent: Node, amount: int = 60) -> CPUParticles2D:
+	var p := _base(parent, "FxSnow", Vector2(_vw() * 0.5, -10.0))
+	p.texture = _soft_texture()
+	p.amount = amount
+	p.lifetime = 9.0
+	p.preprocess = 9.0
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(_vw() * 0.55, 4.0)
+	p.direction = Vector2(0.25, 1.0)
+	p.spread = 16.0
+	p.gravity = Vector2(8.0, 12.0)
+	p.initial_velocity_min = 18.0
+	p.initial_velocity_max = 48.0
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.3
+	p.color_ramp = _gradient([Color(1, 1, 1, 0.0), Color(0.92, 0.97, 1.0, 0.85), Color(1, 1, 1, 0.0)])
+	p.emitting = true
+	return p
+
+## Плывущие споры (мягкий покачивающийся дрейф вверх).
+func spores(parent: Node, tint: Color, amount: int = 30) -> CPUParticles2D:
+	var p := motes(parent, tint, amount, false)
+	p.name = "FxSpores"
+	p.lifetime = 11.0
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.3
+	p.initial_velocity_min = 6.0
+	p.initial_velocity_max = 20.0
+	p.gravity = Vector2(4.0, -8.0)
+	return p
+
+## Пузыри, поднимающиеся со дна болота.
+func bubbles(parent: Node, tint: Color, amount: int = 14) -> CPUParticles2D:
+	var p := _base(parent, "FxBubbles", Vector2(_vw() * 0.5, _vh() * 0.78))
+	p.texture = _soft_texture()
+	p.amount = amount
+	p.lifetime = 4.0
+	p.preprocess = 4.0
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(_vw() * 0.5, 20.0)
+	p.direction = Vector2(0, -1)
+	p.spread = 10.0
+	p.gravity = Vector2(0, -8.0)
+	p.initial_velocity_min = 14.0
+	p.initial_velocity_max = 34.0
+	p.scale_amount_min = 0.8
+	p.scale_amount_max = 1.9
+	p.color_ramp = _gradient([Color(tint.r, tint.g, tint.b, 0.0), Color(tint.r, tint.g, tint.b, 0.55), Color(tint.r, tint.g, tint.b, 0.0)])
+	p.emitting = true
+	return p
+
+## Мерцающие точки: кристаллы, звёзды, осколки времени.
+func twinkles(parent: Node, tint: Color, amount: int = 24) -> CPUParticles2D:
+	var p := motes(parent, tint, amount, false)
+	p.name = "FxTwinkles"
+	p.lifetime = 3.2
+	p.preprocess = 3.2
+	p.initial_velocity_min = 1.0
+	p.initial_velocity_max = 6.0
+	p.scale_amount_min = 0.9
+	p.scale_amount_max = 2.0
+	p.color_ramp = _gradient([Color(tint.r, tint.g, tint.b, 0.0), Color(1, 1, 1, 0.95), Color(tint.r, tint.g, tint.b, 0.0)])
+	return p
+
+## Редкая вспышка молнии на всём экране (небесная крепость).
+func lightning_flash(parent: Node, tint: Color) -> void:
+	var flash := ColorRect.new()
+	flash.name = "FxLightning"
+	flash.size = Vector2(_vw(), _vh() * 0.7)
+	flash.color = Color(tint.r, tint.g, tint.b, 0.0)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var holder := Node2D.new()
+	holder.add_child(flash)
+	parent.add_child(holder)
+	var tw: Tween = flash.create_tween().set_loops()
+	tw.tween_interval(randf_range(4.0, 8.0))
+	tw.tween_property(flash, "color:a", 0.28, 0.05)
+	tw.tween_property(flash, "color:a", 0.04, 0.08)
+	tw.tween_property(flash, "color:a", 0.20, 0.04)
+	tw.tween_property(flash, "color:a", 0.0, 0.35)
+
+## Дыхание и свет для спрайтов: лёгкая «пульсация» масштаба, чтобы статичные существа казались живыми.
+func breathe(node: CanvasItem, amount: float = 0.018, period: float = 2.6) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	if node.has_meta("fx_breathing"):
+		return
+	node.set_meta("fx_breathing", true)
+	var base_scale: Vector2 = node.get("scale") if node.get("scale") != null else Vector2.ONE
+	var tw: Tween = node.create_tween().set_loops()
+	tw.tween_property(node, "scale", base_scale * Vector2(1.0 - amount * 0.5, 1.0 + amount), period * 0.5).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(node, "scale", base_scale, period * 0.5).set_trans(Tween.TRANS_SINE)
+
+## Лёгкое парение предмета/значка: вверх-вниз.
+func hover(node: CanvasItem, amplitude: float = 4.0, period: float = 2.2) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	if node.has_meta("fx_hovering"):
+		return
+	node.set_meta("fx_hovering", true)
+	var base_y: float = float(node.position.y)
+	var tw: Tween = node.create_tween().set_loops()
+	tw.tween_property(node, "position:y", base_y - amplitude, period * 0.5).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(node, "position:y", base_y, period * 0.5).set_trans(Tween.TRANS_SINE)
+
+## Тёплый мерцающий свет возле объекта (фонарь, свеча, сундук).
+func add_light(parent: Node, pos: Vector2, radius: float, col: Color, strength: float = 0.3) -> Sprite2D:
+	return glow(parent, pos, radius, col, strength)
+
+## Лавка странника: тёплый свет ламп, пылинки в лучах и лёгкий дым трубки.
+func decorate_shop(overlay: Control) -> void:
+	if overlay == null or not is_instance_valid(overlay):
+		return
+	var layer := _layer(overlay, 1)
+	var vw := _vw()
+	var vh := _vh()
+	glow(layer, Vector2(vw * 0.18, vh * 0.30), 150.0, Color("ffc070"), 0.26)
+	glow(layer, Vector2(vw * 0.36, vh * 0.20), 110.0, Color("ffb050"), 0.22)
+	smoke(layer, Vector2(vw * 0.22, vh * 0.56), 40.0, 6, Color(0.8, 0.75, 0.7), 24.0, 0.8)
+	motes(layer, Color("ffe0a0"), 20)
+
+## Сундук/сокровищница: золотое сияние, поднимающиеся искры.
+func decorate_chest(overlay: Control) -> void:
+	if overlay == null or not is_instance_valid(overlay):
+		return
+	var layer := _layer(overlay, 1)
+	var vw := _vw()
+	var vh := _vh()
+	glow(layer, Vector2(vw * 0.5, vh * 0.62), 300.0, Color("ffd060"), 0.24)
+	sparks(layer, Vector2(vw * 0.5, vh * 0.66), 220.0, 30, Color("ffd45a"))
+	twinkles(layer, Color("fff0b0"), 22)
+
+## Событие: пыль и мерцание свечей/лучей над свитком.
+func decorate_event(overlay: Control) -> void:
+	if overlay == null or not is_instance_valid(overlay):
+		return
+	var layer := _layer(overlay, 1)
+	glow(layer, Vector2(_vw() * 0.5, _vh() * 0.5), 460.0, Color("a070ff"), 0.10)
+	motes(layer, Color("d6b8ff"), 22)
+
+## Карта мира: дрейф пылинок и мягкий свет по цвету биома.
+func decorate_map(map_layer: Control) -> void:
+	if map_layer == null or not is_instance_valid(map_layer):
+		return
+	if map_layer.get_node_or_null("AmbientFxLayer") != null:
+		return
+	var layer := Node2D.new()
+	layer.name = "AmbientFxLayer"
+	map_layer.add_child(layer)
+	# Вызывается отложенно: фон карты уже добавлен, ставим частицы сразу над ним (под узлами и текстом).
+	if map_layer.get_child_count() > 2:
+		map_layer.move_child(layer, 1)
+	var biome: int = int(_game.biome_index()) if _game.has_method("biome_index") else 0
+	var tint := Color("d6b8ff")
+	match biome % 10:
+		1: tint = Color("8fffc0")
+		2: tint = Color("bfe8ff")
+		3: tint = Color("ffa860")
+		4: tint = Color("e0b0ff")
+		5: tint = Color("b8ff7a")
+		6: tint = Color("f0f4ff")
+		7: tint = Color("ffe9a0")
+		8: tint = Color("f0b0ff")
+		9: tint = Color("ff7a7a")
+	motes(layer, tint, 26, biome % 3 == 1)
+	if biome % 10 == 2:
+		snow(layer, 40)
+	elif biome % 10 == 3:
+		sparks(layer, Vector2(_vw() * 0.5, _vh() * 0.98), _vw() * 0.8, 24, Color("ff7a2a"))

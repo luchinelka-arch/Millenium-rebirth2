@@ -19,9 +19,15 @@ var _banner_busy: bool = false
 ## Сколько поручений выполнено, но награда не забрана.
 func ready_count() -> int:
 	var n: int = 0
+	var board_mod = _game._architecture_modules.get("quest_board")
 	for key in _game.active_quests.keys():
+		var qid: String = str(key)
 		var st = _game.active_quests[key]
-		if st is Dictionary and bool(st.get("done", false)) and not bool(st.get("claimed", false)):
+		if not (st is Dictionary) or not bool(st.get("done", false)) or bool(st.get("claimed", false)):
+			continue
+		# Считаем только поручения, которые журнал действительно умеет показать и выдать.
+		var known: bool = _game.NPC_QUESTS.has(qid.substr(3)) if qid.begins_with("cq_") else (board_mod != null and not board_mod.find_def(qid).is_empty())
+		if known:
 			n += 1
 	return n
 

@@ -302,6 +302,14 @@ func _build_enemy_visuals() -> void:
 		# Не добавляем белое свечение поверх арта: оно вызывало мигание пикселей.
 		if supplied_enemy_texture == null: _game.add_eye_glow(spr, -0.5, -2.5, 4.0)
 		e_vis.add_child(spr)
+		# V86: враги «дышат» (лёгкое сжатие/растяжение с разным ритмом), а у боссов и элиты есть пульсирующая аура.
+		var amb_breath = _game._architecture_modules.get("ambient_fx")
+		if amb_breath != null:
+			amb_breath.breathe(spr, 0.022 if not enemy_is_boss else 0.014, randf_range(2.2, 3.2))
+			if enemy_is_boss or bool(e.get("elite", false)):
+				var aura_col: Color = Color("ff5a5a") if enemy_is_boss else Color("ffb040")
+				var aura: Sprite2D = amb_breath.add_light(e_vis, Vector2(0, -actual_art_height * 0.5), actual_art_height * 0.9, aura_col, 0.20)
+				e_vis.move_child(aura, 0)
 		# Не рисуем отдельный крупный меч над врагом: намерение атаки
 		# читается текстом в контекстной панели при наведении.
 		var intent = Sprite2D.new()
@@ -618,9 +626,9 @@ func _refresh_status_icon_strip(container: HBoxContainer, entries: Array) -> voi
 func _make_hud_stat_icon(icon_texture: Texture2D, icon_position: Vector2, hint: String) -> TextureRect:
 	var icon = TextureRect.new()
 	icon.name = "HeroStatIcon"
-	icon.texture = icon_texture
 	icon.position = icon_position
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.texture = icon_texture
 	icon.size = Vector2(18, 18)
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

@@ -1065,6 +1065,9 @@ func _confirm_unequip(slot: String, en: String) -> void:
 func show_deck_panel() -> void:
 	_architecture_modules["inventory"].show_deck_panel()
 
+func show_potion_replace_dialog(new_potion: String, on_replace: Callable, on_cancel: Callable = Callable()) -> void:
+	_architecture_modules["inventory"].show_potion_replace_dialog(new_potion, on_replace, on_cancel)
+
 func show_potions_panel() -> void:
 	_architecture_modules["inventory"].show_potions_panel()
 
@@ -1073,6 +1076,12 @@ func show_quests_panel() -> void:
 
 func _make_quest_row(q: Dictionary, active: bool) -> Button:
 	return _architecture_modules["quests"]._make_quest_row(q, active)
+
+func show_quests_panel_refresh() -> void:
+	_architecture_modules["quests"].show_quests_panel_refresh()
+
+func abandon_quest(qid: String) -> bool:
+	return _architecture_modules["quests"].abandon_quest(qid)
 
 func _track_quest(qid: String) -> void:
 	_architecture_modules["quests"]._track_quest(qid)

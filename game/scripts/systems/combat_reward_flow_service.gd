@@ -244,10 +244,10 @@ func _make_visual_choice_button(parent: Control, pos: Vector2, button_size: Vect
 		icon_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(icon_glow)
 		var icon = TextureRect.new()
-		icon.texture = icon_texture
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.position = Vector2(button_size.x * 0.5 - 56.0, 20)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.texture = icon_texture
 		icon.size = Vector2(112, 112)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -538,7 +538,7 @@ func _relic_lore_for(rname: String) -> String:
 	if lower.contains("тень") or lower.contains("душ") or lower.contains("зерк"):
 		return "%s — найдено в зеркальной галерее. Отражение владельца всегда запаздывает на один удар сердца." % rname
 	if lower.contains("корон") or lower.contains("власт") or lower.contains("скипетр"):
-		return "%s — знак прежнего правителя Замка Яндекса. Архив утверждает, что его хозяин никогда не сидел на троне добровольно." % rname
+		return "%s — знак прежнего правителя Замка Тысячелетия. Архив утверждает, что его хозяин никогда не сидел на троне добровольно." % rname
 	if lower.contains("щит") or lower.contains("кам") or lower.contains("печать"):
 		return "%s — защитная печать из обрушенного бастиона. На внутренней стороне выцарапаны имена тех, кто удерживал проход до рассвета." % rname
 	if lower.contains("книг") or lower.contains("ключ") or lower.contains("компас"):
@@ -596,9 +596,9 @@ func _show_relic_acquired(rname: String, after_accept: Callable = Callable(), af
 	_game._style_fantasy_panel(art_frame, Color("080b16"), accent.darkened(0.15), 14)
 	panel.add_child(art_frame)
 	var art = TextureRect.new()
-	art.texture = _game._fit_ui_icon_texture(_game._relic_art_texture(rname, rarity), Vector2i(190, 190))
 	art.position = Vector2(18, 18)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.texture = _game._fit_ui_icon_texture(_game._relic_art_texture(rname, rarity), Vector2i(190, 190))
 	art.size = Vector2(190, 190)
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

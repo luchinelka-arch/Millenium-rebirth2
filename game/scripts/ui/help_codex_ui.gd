@@ -266,9 +266,9 @@ func _make_card(e: Dictionary) -> Control:
 	var icon_v: Variant = e.get("icon", null)
 	if icon_v is Texture2D:
 		var tr: TextureRect = TextureRect.new()
-		tr.texture = icon_v
 		tr.custom_minimum_size = Vector2(40, 40)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.texture = icon_v
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		row.add_child(tr)
