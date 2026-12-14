@@ -15,7 +15,8 @@ const TALENT_COST_MULT := 1.75
 const CROWN_COST_MULT := 1.5
 
 # Эффекты, которые обрабатывает этот модуль сам (остальные передаются в _apply_race_talent_effect).
-const CUSTOM_KEYS := ["gold_win_pct", "battle_block", "battle_heal_pct", "potion_pct", "shop_pct", "echo_pct", "run_revive"]
+const CUSTOM_KEYS := ["gold_win_pct", "battle_block", "battle_heal_pct", "potion_pct", "shop_pct", "echo_pct", "run_revive",
+	"gold_block", "gold_dmg", "gold_hit", "gold_interest", "dice_crit_pct", "dice_floor", "dice_plus", "dice_reroll"]
 
 # Фирменный бонус короны от наследия: корона расы усиливает и особенность расы, и дух наследия.
 const SIGNATURE := {
@@ -26,6 +27,8 @@ const SIGNATURE := {
 	"Наследие орды": {"eff": {"flat_dmg": 1, "thorns": 1}, "desc": "Дух орды: +1 к урону атак и +1 к шипам."},
 	"Наследие драконов": {"eff": {"atk_burn": 1, "battle_block": 3}, "desc": "Дух драконов: +1 поджога от атак и +3 блока в начале боя."},
 	"Наследие монстров": {"eff": {"atk_poison": 1, "max_hp": 6}, "desc": "Дух стаи: +1 яда от атак и +6 к максимальному HP."},
+	"Наследие золота": {"eff": {"gold_win_pct": 6, "gold_hit": 1}, "desc": "Дух золота: +6% золота за победы и +1 монета с каждой победы."},
+	"Наследие случая": {"eff": {"dice_plus": 1}, "desc": "Дух случая: +1 к результату каждого броска d6."},
 }
 
 func trees() -> Dictionary:
@@ -132,6 +135,9 @@ func buy_node(hname: String, node_id: String) -> String:
 	var node: Dictionary = find_node(hname, node_id)
 	if node.is_empty() or is_root(node):
 		return "Узел не найден."
+	var hall_gate: Variant = _game._architecture_modules.get("hall")
+	if hall_gate != null and not hall_gate.heritage_open(hname):
+		return "Это наследие закрыто: открой его в Зале предков."
 	if node_state(hname, node) == "owned":
 		return "Уже изучено."
 	if not requirement_met(hname, node):
@@ -279,12 +285,19 @@ func on_victory(loot: int) -> int:
 	return int(round(float(loot) * gold_pct / 100.0))
 
 func shop_price(price: int) -> int:
+	var hall_shop: Variant = _game._architecture_modules.get("hall")
+	if hall_shop != null: price = hall_shop.price_mod(price)
 	var pct: float = minf(bonus("shop_pct"), 40.0)
 	if pct <= 0.0:
 		return price
 	return maxi(1, int(round(float(price) * (1.0 - pct / 100.0))))
 
 func bonus(key: String) -> float:
+	var hall_perk: Variant = _game._architecture_modules.get("hall")
+	var perk_extra: float = float(hall_perk.perk_bonus(key)) if hall_perk != null else 0.0
+	return _bonus_tree(key) + perk_extra
+
+func _bonus_tree(key: String) -> float:
 	## Сумма «динамических» бонусов наследия и короны текущей расы (золото, блок в бою, скидки и т. д.).
 	var race: String = str(_game.player_race)
 	if race == "":
@@ -311,6 +324,8 @@ func on_battle_start() -> void:
 	if block_gain > 0:
 		_game.player_block = int(_game.player_block) + block_gain
 	stat("battles", 1)
+	var hall_battle: Variant = _game._architecture_modules.get("hall")
+	if hall_battle != null: hall_battle.on_battle_start_player()
 
 func try_revive() -> bool:
 	var pct: float = bonus("run_revive")
@@ -432,7 +447,9 @@ func finish_run(outcome: String, ending: String) -> void:
 			"true": e_end += 150
 	var subtotal: int = e_floors + e_chapters + e_bosses + e_elites + e_kills + e_bonus + e_end
 	var diff_mult: float = difficulty_multiplier()
+	var hall_echo: Variant = _game._architecture_modules.get("hall")
 	var echo_mult: float = 1.0 + bonus("echo_pct") / 100.0
+	if hall_echo != null: echo_mult += float(hall_echo.vow_echo_mult()) - 1.0
 	var total: int = maxi(5, int(round(float(subtotal) * diff_mult * echo_mult)))
 	var st: Dictionary = state()
 	st["echo"] = int(st["echo"]) + total
@@ -505,5 +522,6 @@ func finish_run(outcome: String, ending: String) -> void:
 		"echo_balance": int(st["echo"]),
 		"life": {"runs": int(life["runs"]), "wins": int(life.get("wins", 0)), "best_floor": int(life["best_floor"])},
 	}
+	if hall_echo != null: hall_echo.on_run_end(outcome, ending, race, rs)
 	st["summary_pending"] = true
 	_game.save_meta()

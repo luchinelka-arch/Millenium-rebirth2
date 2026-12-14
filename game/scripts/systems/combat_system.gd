@@ -211,6 +211,7 @@ func new_enemy() -> void:
 	if _game.enemies.is_empty(): _game.enemies.append(_game._make_enemy_from_name("Могильщик"))
 	var relic_battle_fx = _game._architecture_modules.get("relic_fx")
 	if relic_battle_fx != null: relic_battle_fx.on_battle_start()
+	_game._architecture_modules["hall"].on_battle_start_enemies(is_boss)
 	_game._build_enemy_visuals()
 	_game.locked_enemy_index = _first_living_enemy()
 	var taunt_start: int = _game._architecture_modules["mobs"].taunt_index()
@@ -640,6 +641,7 @@ func start_turn() -> void:
 	_game.energy = _game._energy_capacity()
 	var turn_synergy = _game._architecture_modules.get("synergy")
 	if turn_synergy != null: turn_synergy.on_turn_start()
+	_game._architecture_modules["hall"].on_turn_start()
 	# Конец хода: рука уходит в сброс. Карты «Удержание» (retain) остаются в руке.
 	var kept_hand: Array = []
 	for held_card in _game.hand:

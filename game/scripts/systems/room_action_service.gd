@@ -2193,7 +2193,7 @@ func show_chest_room() -> void:
 	if randf() < 0.20:
 		var relic_pool: Array[String] = []
 		for relic_name in _game.RELICS:
-			if not relic_name in _game.relics: relic_pool.append(str(relic_name))
+			if not relic_name in _game.relics and _game._architecture_modules["hall"].relic_open(str(relic_name)): relic_pool.append(str(relic_name))
 		if not relic_pool.is_empty():
 			chest_has_relic = true
 			chest_relic_name = relic_pool[randi() % relic_pool.size()]
@@ -2551,7 +2551,7 @@ func show_rest_room() -> void:
 	status.add_theme_constant_override("outline_size", 3)
 	overlay.add_child(status)
 
-	var camp_heal = maxi(10, int(ceil(float(_game.player_max_hp) * 0.30)))
+	var camp_heal = _game._architecture_modules["hall"].rest_mod(maxi(10, int(ceil(float(_game.player_max_hp) * 0.30))))
 	var rest_icon: Texture2D = _game.CAMP_ACTION_ICONS["rest"]
 	var meditate_icon: Texture2D = _game.CAMP_ACTION_ICONS["meditate"]
 	var forge_icon: Texture2D = _game.CAMP_ACTION_ICONS["forge"]

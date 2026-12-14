@@ -61,13 +61,14 @@ func show_title_screen() -> void:
 	# вправо, получает рунический маркер и звук. Нажатие даёт вспышку и отдельный звук выбора.
 	var menu_w = 560.0
 	var menu_x = 76.0
-	var item_h = 64.0
+	var item_h = 58.0 # ЗАЛ ПРЕДКОВ: пунктов меню на один больше
 	var menu_y = 450.0
 	var entries: Array = []
 	if FileAccess.file_exists(_game.RUN_PATH):
 		entries.append({"text": "ПРОДОЛЖИТЬ ПУТЬ", "color": Color("f0cf8e"), "action": _game._leave_title_and_start.bind(false)})
 	entries.append({"text": "НОВАЯ ИГРА", "color": Color("f0cf8e"), "action": _game._leave_title_and_start.bind(true)})
 	entries.append({"text": "ДРЕВО НАСЛЕДИЯ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["heritage_ui"].show_tree()})
+	entries.append({"text": "ЗАЛ ПРЕДКОВ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["hall_ui"].show_hall()})
 	entries.append({"text": "ГАРДЕРОБ РУНИ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["runi_skins"].show_wardrobe()})
 	entries.append({"text": "ЛЕТОПИСЬ ДОСТИЖЕНИЙ", "color": Color("d9c8f0"), "action": _game.show_achievements})
 	entries.append({"text": "АРХИВ КАРТ", "color": Color("d9c8f0"), "action": func() -> void: _game._architecture_modules["compendium"].show_compendium()})

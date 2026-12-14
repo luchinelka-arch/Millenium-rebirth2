@@ -92,6 +92,8 @@ func attack_bonus() -> int:
 			bonus += 2 + int(_game.biome_index() / 2) # V69: Тор даёт +2 силы всегда, растёт с локациями
 			if _game.player_hp * 2 < _game.player_max_hp:
 				bonus += int(_game.NPC_DEFS[companion_name].get("val", 0))
+	var hall_atk: Variant = _game._architecture_modules.get("hall")
+	if hall_atk != null: bonus += int(hall_atk.attack_bonus_extra())
 	if _game.player_weak > 0: bonus = int(bonus * 0.75)
 	return bonus
 
@@ -208,6 +210,9 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 	_game.busy = true
 	_game.play_sfx(_game.sfx_card)
 	_game.update_ui()
+	var hall_card_mod: Variant = _game._architecture_modules.get("hall")
+	if hall_card_mod != null and (info.has("roll") or str(info.get("arch", "")) == "gold"):
+		info = await hall_card_mod.resolve_card(info)
 	_game._animate_card_flight_ghost(card_flight_ghost, selected_target_index, info)
 	_game._spawn_runi_skill_vfx(info)
 	if bool(info.get("breaks_block", false)):
