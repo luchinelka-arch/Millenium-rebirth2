@@ -171,7 +171,7 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 	var selected_target_index = forced_target_index
 	if selected_target_index >= 0 and (selected_target_index >= _game.enemies.size() or int(_game.enemies[selected_target_index].get("hp", 0)) <= 0):
 		selected_target_index = -1
-	var card_needs_single_target = not bool(info.get("multi", false)) and (info.has("dmg") or info.has("weaken_dmg") or info.has("vuln"))
+	var card_needs_single_target = not bool(info.get("multi", false)) and (info.has("dmg") or info.has("weaken_dmg") or info.has("vuln") or info.has("chill"))
 	var taunt_force: int = _game._architecture_modules["mobs"].taunt_index()
 	if card_needs_single_target and taunt_force >= 0 and selected_target_index != taunt_force:
 		if selected_target_index >= 0: _game._architecture_modules["mobs"].taunt_notice(taunt_force)
@@ -307,7 +307,7 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 					dmg = int(float(dmg) * (1.0 + float(sacrifice_bonus2) / 100.0))
 					_game.player_hp = maxi(1, _game.player_hp - 2)
 				if int(info.get("scaling", 0)) > 0 and int(tgt["hp"]) < int(tgt["max_hp"]) / 2: dmg += int(info["scaling"])
-				if int(info.get("dmg_vs_frozen", 0)) > 0 and int(tgt.get("frozen", 0)) > 0: dmg += int(info["dmg_vs_frozen"])
+				if int(info.get("dmg_vs_frozen", 0)) > 0 and (int(tgt.get("frozen", 0)) > 0 or int(tgt.get("chill", 0)) > 0): dmg += int(info["dmg_vs_frozen"])
 				if _game._equipment_bonus("execute") > 0.0 and float(tgt["hp"]) <= float(tgt["max_hp"]) * 0.25: dmg += int(_game._equipment_bonus("execute"))
 				if float(info.get("execute", 0.0)) > 0.0 and int(tgt["hp"]) < int(tgt["max_hp"]) * float(info["execute"]): dmg = int(tgt["max_hp"]) + 999
 				var crit_ch = 0.12 + _game.player_crit_chance + _game._equipment_bonus("crit")
@@ -337,7 +337,7 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 				await _game.get_tree().create_timer(0.2).timeout
 	# Дополнительные эффекты привязаны к тем же целям, что и урон.
 	# Массовая карта получает все живые цели; одиночная — только выбранную.
-	var has_targeted_non_damage_effect = not info.has("dmg") and (info.has("weaken_dmg") or info.has("vuln"))
+	var has_targeted_non_damage_effect = not info.has("dmg") and (info.has("weaken_dmg") or info.has("vuln") or info.has("chill"))
 	if bool(info.get("multi", false)) and (info.has("dmg") or has_targeted_non_damage_effect):
 		for enemy_index in _game.enemies.size():
 			if int(_game.enemies[enemy_index].get("hp", 0)) > 0 and not card_effect_targets.has(enemy_index):
@@ -364,6 +364,12 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 			has_freeze_control = randf() < clampf(float(info["stun"]), 0.0, 1.0)
 		if int(info.get("weaken_dmg", 0)) > 0: e["dmg"] = maxi(1, int(e["dmg"]) - int(info["weaken_dmg"]))
 		if int(info.get("vuln", 0)) > 0: e["vuln"] = maxi(int(e.get("vuln", 0)), int(info["vuln"]))
+		# V85: «Хрупкость» — если цель УЖЕ была в Инее/заморозке (до этой карты), доп. поджог/яд.
+		var was_chilled: bool = int(e.get("chill", 0)) > 0 or int(e.get("frozen", 0)) > 0
+		if int(info.get("chill_burn", 0)) > 0 and was_chilled: e["burn"] = int(e.get("burn", 0)) + int(info["chill_burn"])
+		if int(info.get("chill_poison", 0)) > 0 and was_chilled: e["poison"] = int(e.get("poison", 0)) + int(info["chill_poison"])
+		# V85: «Иней» — гарантированный эффект ледяных карт: +25% любого урона по цели.
+		if int(info.get("chill", 0)) > 0: e["chill"] = maxi(int(e.get("chill", 0)), int(info["chill"]))
 		_game.enemies[enemy_index] = e
 		if has_freeze_control:
 			_game._apply_freeze_to_enemy(enemy_index)
@@ -505,7 +511,7 @@ func show_card_chooser(title: String, only_upgradable: bool, cb: Callable) -> vo
 	dim.add_child(close)
 
 const V80_UPGRADE_TITLES := {
-	"retain": "Удержание", "exhaust": "Сжигается", "oil": "Масло", "ignite_burst": "Сила подрыва", "oil_aura": "Урон тика поджога",
+	"retain": "Удержание", "exhaust": "Сжигается", "oil": "Масло", "chill": "Иней", "chill_burn": "Поджог по Инею", "chill_poison": "Яд по Инею", "ignite_burst": "Сила подрыва", "oil_aura": "Урон тика поджога",
 	"poison_mult": "Множитель яда", "poison_tick": "Внеочередные тики яда", "venom_aura": "Урон тика яда", "poison_on_attack_bonus": "Яд на атаках",
 	"dmg_from_block": "Урон от блока", "guard_echo": "Блок за защиту", "dmg_per_curse": "Урон за проклятие", "block_per_curse": "Блок за проклятие",
 	"strength_per_curse": "Сила за проклятие", "heal_per_eaten": "Лечение за проклятие", "dmg_per_burned": "Урон за сожжённую", "block_per_burned": "Блок за сожжённую",
@@ -559,7 +565,8 @@ func _generated_card_upgrade_values(info: Dictionary) -> Dictionary:
 	if info.has("self_damage"): up["self_damage"] = maxi(0, int(info["self_damage"]) - 1)
 	# --- Архетипы V80: усиливаем именно механику.
 	if info.has("oil"): up["oil"] = int(info["oil"]) + 2
-	if info.has("ignite_burst"): up["ignite_burst"] = float(info["ignite_burst"]) + 0.5
+	if info.has("chill"): up["chill"] = int(info["chill"]) + 1
+	if info.has("ignite_burst"): up["ignite_burst"] = float(info["ignite_burst"]) + 1.0
 	if info.has("burn_mult"): up["keep_cost_zero"] = true
 	if info.has("oil_aura"): up["oil_aura"] = int(info["oil_aura"]) + 2
 	if info.has("poison_mult"): up["poison_mult"] = int(info["poison_mult"]) + 1
@@ -617,8 +624,11 @@ func _card_upgrade_preview_text(card_name: String) -> String:
 		return "Карта уже улучшена."
 	var current = _game.card_info(card_name)
 	var changes: Dictionary = _game.CARD_UPGRADES[card_name].duplicate(true) if _game.CARD_UPGRADES.has(card_name) else _game._generated_card_upgrade_values(current)
-	var field_titles = {"dmg":"Урон", "block":"Блок", "heal":"Лечение", "strength":"Сила атаки", "stone":"Блок/ход", "draw":"Добор", "energy_gain":"Энергия", "energy_per_turn":"Энергия/ход", "poison":"Яд", "burn":"Поджог", "bleed":"Кровотечение", "vuln":"Уязвимость", "regen":"Лечение/ход", "lifesteal":"Вампиризм", "thorns":"Шипы", "crit":"Крит", "dodge":"Уклонение", "max_hp":"Макс. HP", "attack_poison":"Яд на атаках", "attack_burn":"Поджог на атаках", "flat_dmg":"Урон атак", "battle_max_hp":"Макс. HP в бою", "max_energy":"Макс. энергия", "freeze_chance":"Шанс заморозки"}
+	var field_titles = {"dmg":"Урон", "block":"Блок", "heal":"Лечение", "strength":"Сила атаки", "stone":"Блок/ход", "draw":"Добор", "energy_gain":"Энергия", "energy_per_turn":"Энергия/ход", "poison":"Яд", "burn":"Поджог", "bleed":"Кровотечение", "vuln":"Уязвимость", "regen":"Лечение/ход", "lifesteal":"Вампиризм", "thorns":"Шипы", "crit":"Крит", "dodge":"Уклонение", "max_hp":"Макс. HP", "attack_poison":"Яд на атаках", "attack_burn":"Поджог на атаках", "flat_dmg":"Урон атак", "battle_max_hp":"Макс. HP в бою", "max_energy":"Макс. энергия", "freeze_chance":"Шанс заморозки", "retain":"Сохраняется в руке", "exhaust":"Сжигается", "chill":"Иней", "ignite_burst":"Сила подрыва"}
 	var preview_parts: Array[String] = []
+	# V85: цену показываем явно — раньше улучшение «только цена» выглядело пустым.
+	if changes.has("cost") and int(changes["cost"]) != int(current.get("cost", 0)):
+		preview_parts.append("Стоимость: %d → %d" % [int(current.get("cost", 0)), int(changes["cost"])])
 	for key in changes.keys():
 		if key == "cost" or key == "v80" or key == "up_desc":
 			continue
@@ -1474,7 +1484,7 @@ func card_info(cname: String) -> Dictionary:
 const V80_DESC_KEYWORDS := {
 	"hits": "удар", "dmg": "урон", "block": "блок", "heal": "HP|здоров", "strength": "сил", "energy_gain": "энерг",
 	"poison": "яд", "burn": "поджог", "bleed": "кровот", "vuln": "х\\.|ход", "stone": "блока/ход", "regen": "HP/ход",
-	"lifesteal": "HP", "thorns": "шип", "oil": "масл", "oil_aura": "урон", "venom_aura": "урон", "poison_on_attack_bonus": "яд",
+	"lifesteal": "HP", "thorns": "шип", "oil": "масл", "chill": "иней", "chill_burn": "поджог", "chill_poison": "яд", "oil_aura": "урон", "venom_aura": "урон", "poison_on_attack_bonus": "яд",
 	"guard_echo": "блок", "dmg_per_curse": "за кажд", "block_per_curse": "за кажд", "strength_per_curse": "сил",
 	"strength_per_eaten": "сил", "heal_per_eaten": "HP", "dmg_per_burned": "за кажд", "block_per_burned": "блок",
 	"return_burned": "сожж", "on_burn_dmg": "урон", "ash_block": "блок", "ash_dmg": "урон", "dmg_per_discard": "урон|за кажд",
@@ -1483,7 +1493,7 @@ const V80_DESC_KEYWORDS := {
 	"discard_dmg": "урон", "poison_mult": "", "burn_mult": "", "poison_tick": "раз", "self_damage": "HP", "hp_drain": "HP",
 	"energy_per_turn": "энерг", "attack_burn": "поджог", "attack_poison": "яд", "block_next": "блок", "flat_dmg": "урон",
 }
-const V80_DESC_PREFIX := {"draw": "[Дд]обор\\s*", "on_discard_draw": "[Дд]обор\\s*", "poison_mult": "×", "burn_mult": "×", "max_hp": "\\+"}
+const V80_DESC_PREFIX := {"chill": "[Ии]ней\\s*", "draw": "[Дд]обор\\s*", "on_discard_draw": "[Дд]обор\\s*", "poison_mult": "×", "burn_mult": "×", "max_hp": "\\+"}
 
 func _v80_find_number(text: String, value: int, key: String, claimed: Array) -> Vector2i:
 	# Каждое выражение ловит само число первой группой захвата (без «плавающего» lookbehind).
@@ -1512,7 +1522,7 @@ func _upgraded_desc(base_info: Dictionary, up_info: Dictionary) -> String:
 	var notes: Array[String] = []
 	var claimed: Array = []
 	var edits: Array = []
-	var fields := ["hits", "dmg", "block", "heal", "strength", "draw", "energy_gain", "poison", "burn", "bleed", "vuln", "stone", "regen", "lifesteal", "thorns", "weaken_dmg", "block_next", "battle_max_hp", "max_hp", "attack_poison", "attack_burn", "flat_dmg", "blood_pact", "scaling", "hp_drain", "self_damage", "oil", "oil_aura", "poison_mult", "burn_mult", "poison_tick", "venom_aura", "poison_on_attack_bonus", "guard_echo", "dmg_per_curse", "block_per_curse", "strength_per_curse", "strength_per_eaten", "heal_per_eaten", "dmg_per_burned", "block_per_burned", "return_burned", "on_burn_dmg", "ash_block", "ash_dmg", "dmg_per_discard", "on_discard_dmg", "on_discard_energy", "on_discard_draw", "draw_from_discard", "discard_block", "discard_dmg", "energy_per_turn"]
+	var fields := ["hits", "dmg", "block", "heal", "strength", "draw", "energy_gain", "poison", "burn", "bleed", "vuln", "stone", "regen", "lifesteal", "thorns", "weaken_dmg", "block_next", "battle_max_hp", "max_hp", "attack_poison", "attack_burn", "flat_dmg", "blood_pact", "scaling", "hp_drain", "self_damage", "oil", "chill", "chill_burn", "chill_poison", "oil_aura", "poison_mult", "burn_mult", "poison_tick", "venom_aura", "poison_on_attack_bonus", "guard_echo", "dmg_per_curse", "block_per_curse", "strength_per_curse", "strength_per_eaten", "heal_per_eaten", "dmg_per_burned", "block_per_burned", "return_burned", "on_burn_dmg", "ash_block", "ash_dmg", "dmg_per_discard", "on_discard_dmg", "on_discard_energy", "on_discard_draw", "draw_from_discard", "discard_block", "discard_dmg", "energy_per_turn"]
 	for key in fields:
 		if not up_info.has(key): continue
 		var after := int(up_info[key])

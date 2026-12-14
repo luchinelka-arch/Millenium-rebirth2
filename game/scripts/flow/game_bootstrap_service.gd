@@ -36,6 +36,10 @@ const MODULE_SCRIPTS := {
 	"run_summary": preload("res://scripts/ui/run_summary_ui.gd"),
 	"relic_fx": preload("res://scripts/systems/relic_effects_service.gd"),
 	"dark_shop": preload("res://scripts/systems/dark_shop_service.gd"),
+	"quest_rewards": preload("res://scripts/systems/quest_reward_picker.gd"),
+	"ui_notices": preload("res://scripts/ui/ui_notices.gd"),
+	"ambient_fx": preload("res://scripts/ui/ambient_fx.gd"),
+	"runi_skins": preload("res://scripts/ui/runi_skins.gd"),
 }
 
 var _game: Variant = null

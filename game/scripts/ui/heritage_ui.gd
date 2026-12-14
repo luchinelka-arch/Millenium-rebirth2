@@ -640,8 +640,11 @@ func _refresh_detail() -> void:
 			else:
 				can_buy = true
 	_detail.add_child(ui.make_text(state_text, 20, state_color, Rect2(10.0, 352.0, 460.0, 28.0), HORIZONTAL_ALIGNMENT_CENTER))
+	if can_buy:
+		buy_text = "ИЗУЧИТЬ  [ENTER]"
 	var buy: Button = ui.make_button(buy_text, Rect2(40.0, 384.0, 400.0, 60.0), GOLD if can_buy else Color("a39bb8"), 30)
 	buy.disabled = not can_buy
+	buy.name = "HeritageLearnButton"
 	buy.pressed.connect(_try_buy)
 	_detail.add_child(buy)
 	var msg: Label = ui.make_text(_message, 17, GREEN if _message_ok else RED, Rect2(20.0, 442.0, 440.0, 44.0), HORIZONTAL_ALIGNMENT_CENTER, true)
@@ -728,3 +731,16 @@ func _try_crown() -> void:
 		_message = err
 		_message_ok = false
 	_after_change()
+
+
+## V85: Enter в окне Наследия = «Изучить талант» (если кнопка доступна).
+func press_learn_if_possible() -> bool:
+	if _overlay == null or not is_instance_valid(_overlay) or not _overlay.is_visible_in_tree():
+		return false
+	if _detail == null or not is_instance_valid(_detail):
+		return false
+	var b: Button = _detail.get_node_or_null("HeritageLearnButton") as Button
+	if b == null or b.disabled or not b.is_visible_in_tree():
+		return false
+	b.emit_signal("pressed")
+	return true

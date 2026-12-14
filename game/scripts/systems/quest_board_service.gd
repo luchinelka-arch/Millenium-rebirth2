@@ -4,8 +4,8 @@ extends "res://scripts/core/game_module_base.gd"
 ## Предложения лежат в _game.available_quests, взятые поручения — в _game.active_quests.
 ## Прогресс обычного поручения считается от момента взятия: counter - start.
 
-const MAX_OFFERS := 4
-const MAX_ACTIVE_REGULAR := 4
+const MAX_OFFERS := 3
+const MAX_ACTIVE_REGULAR := 3
 const BOARD_W := 1400.0
 const BOARD_H := 820.0
 const CARD_W := 300.0
@@ -67,7 +67,7 @@ func _eligible_ids() -> Array[String]:
 	var out: Array[String] = []
 	for q in _game.QUESTS:
 		var qid: String = str(q["id"])
-		if qid.begins_with("cq_"):
+		if qid.begins_with("cq_") or q.has("companion"):
 			continue
 		if qid in _run_done() or _game.active_quests.has(qid) or qid in _game.available_quests:
 			continue
@@ -76,14 +76,43 @@ func _eligible_ids() -> Array[String]:
 		out.append(qid)
 	return out
 
-## Новый набор предложений (3–4 случайных). Вызывается при старте забега и при входе в новую лавку.
+## Новый набор предложений (ровно MAX_OFFERS = 3, если хватает пула). Вызывается при старте забега и в новой лавке.
+## V85: спутниковые поручения (cq_*) тоже висят на доске — они занимают место среди трёх.
 func roll_offers() -> void:
 	_game.available_quests.clear()
+	var companion_offer: String = _companion_offer_id()
+	if companion_offer != "":
+		_game.available_quests.append(companion_offer)
 	var pool: Array[String] = _eligible_ids()
 	pool.shuffle()
-	var count: int = mini(pool.size(), randi_range(3, MAX_OFFERS))
+	var count: int = mini(pool.size(), MAX_OFFERS - _game.available_quests.size())
 	for i in range(count):
 		_game.available_quests.append(pool[i])
+
+## V85: поручение-вербовка спутника. Одно на доске за раз, только для тех, кого ещё нет в отряде
+## и чьё поручение не взято/не выполнено. Шанс появления — 55% (гарантированно, если отряд пуст).
+func _companion_offer_id() -> String:
+	if _game.companions.size() >= 5:
+		return ""
+	for key in _game.active_quests.keys():
+		if str(find_def(str(key)).get("companion", "")) != "":
+			return ""
+	var pool: Array[String] = []
+	for q in _game.QUESTS:
+		var npc: String = str(q.get("companion", ""))
+		if npc == "" or npc in _game.companions or not _game.NPC_DEFS.has(npc):
+			continue
+		var qid: String = str(q["id"])
+		if qid in _run_done() or _game.active_quests.has(qid):
+			continue
+		if int(q.get("min_floor", 0)) > int(_game.floor_num):
+			continue
+		pool.append(qid)
+	if pool.is_empty():
+		return ""
+	if not _game.companions.is_empty() and randf() > 0.55:
+		return ""
+	return pool[randi() % pool.size()]
 
 ## Совместимость: добавляет одно бесплатное предложение, если на доске меньше MAX_OFFERS.
 func add_one_offer() -> void:
@@ -106,13 +135,13 @@ func sanitize() -> void:
 	var keep: Array[String] = []
 	for id_value in _game.available_quests:
 		var qid2: String = str(id_value)
-		if qid2.begins_with("cq_"):
-			continue
-		if find_def(qid2).is_empty() or qid2 in keep:
+		if find_def(qid2).is_empty() or qid2 in keep or _game.active_quests.has(qid2):
 			continue
 		keep.append(qid2)
 	_game.available_quests.clear()
 	for k in keep:
+		if _game.available_quests.size() >= MAX_OFFERS:
+			break
 		_game.available_quests.append(k)
 
 func take(qid: String) -> void:
@@ -226,7 +255,9 @@ func show_board(on_close: Callable, animate_in: bool = true) -> void:
 	Kit.ribbon(board, "ДОСКА ОБЪЯВЛЕНИЙ", BOARD_W * 0.5, -19.0, 380.0, Kit.GOLD_LIGHT, 20)
 	board.add_child(make_label("Бесплатные поручения лавки. Взятое появится во вкладке «Квесты» (Q).", Vector2(60, 34), Vector2(BOARD_W - 120.0, 26), 17, Kit.VIOLET_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false))
 	var counter_col: Color = Kit.BAD if active_n >= MAX_ACTIVE_REGULAR else Kit.GOLD
-	board.add_child(make_label("Активно поручений: %d из %d" % [active_n, MAX_ACTIVE_REGULAR], Vector2(60, 62), Vector2(BOARD_W - 120.0, 24), 16, counter_col, HORIZONTAL_ALIGNMENT_CENTER, false))
+	var counter_lbl: Label = make_label("Активно поручений: %d из %d" % [active_n, MAX_ACTIVE_REGULAR], Vector2(60, 62), Vector2(BOARD_W - 120.0, 24), 16, counter_col, HORIZONTAL_ALIGNMENT_CENTER, false)
+	counter_lbl.name = "QuestBoardCounter"
+	board.add_child(counter_lbl)
 	Kit.divider(board, 100.0, 620.0, "gold")
 
 	var offers: Array = _game.available_quests.duplicate()
@@ -242,6 +273,7 @@ func show_board(on_close: Callable, animate_in: bool = true) -> void:
 		var total: float = float(shown) * CARD_W + float(shown - 1) * CARD_GAP
 		var x0: float = (BOARD_W - total) / 2.0
 		var idx: int = 0
+		var holders: Array = []
 		for qid_value in offers:
 			var qid: String = str(qid_value)
 			var d: Dictionary = find_def(qid)
@@ -250,18 +282,15 @@ func show_board(on_close: Callable, animate_in: bool = true) -> void:
 			var target: Vector2 = Vector2(x0 + float(idx) * (CARD_W + CARD_GAP), CARD_Y + 14.0)
 			var take_cb: Callable = func(holder_ref: Control) -> void:
 				take(qid)
-				var rebuild: Callable = func() -> void:
-					if not is_instance_valid(overlay) or overlay.is_queued_for_deletion():
-						return
-					# Перерисовка без on_close: старое окно убираем тихо.
-					overlay.set_meta("board_closed", true)
-					if _game.settings_panel == overlay:
-						_game.settings_panel = null
-					overlay.queue_free()
-					show_board(on_close, false)
-				fly_away(holder_ref, rebuild)
-			_make_offer_card(board, d, target, 0.0, idx, active_n >= MAX_ACTIVE_REGULAR, animate_in, take_cb)
+				# V85: без перерисовки окна — взятый свиток уносится к журналу,
+				# соседние плавно съезжаются к центру, счётчик и кнопки обновляются на месте.
+				holders.erase(holder_ref)
+				fly_away(holder_ref, func() -> void: _after_take(board, holders))
+				_slide_remaining(holders)
+			var h: Control = _make_offer_card(board, d, target, 0.0, idx, active_n >= MAX_ACTIVE_REGULAR, animate_in, take_cb)
+			holders.append(h)
 			idx += 1
+		board.set_meta("offer_holders", holders)
 
 	var close_btn := Button.new()
 	close_btn.name = "QuestBoardCloseButton"
@@ -299,7 +328,9 @@ func _make_offer_card(parent: Control, d: Dictionary, target: Vector2, rot: floa
 
 	# Печать сверху: самоцвет и подпись сложности.
 	Kit.gem(holder, Vector2(CARD_W * 0.5, 2.0), 46.0, diff)
-	holder.add_child(make_label(DIFF_WORDS[diff], Vector2(0, 30), Vector2(CARD_W, 22), 13, accent, HORIZONTAL_ALIGNMENT_CENTER, false))
+	var companion_npc: String = str(d.get("companion", ""))
+	var diff_caption: String = ("СПУТНИК · %s" % companion_npc.to_upper()) if companion_npc != "" else DIFF_WORDS[diff]
+	holder.add_child(make_label(diff_caption, Vector2(0, 30), Vector2(CARD_W, 22), 13, Color("7fe0b0") if companion_npc != "" else accent, HORIZONTAL_ALIGNMENT_CENTER, false))
 	holder.add_child(make_label(str(d.get("name", "Поручение")), Vector2(22, 54), Vector2(CARD_W - 44.0, 58), 23, Kit.GOLD_LIGHT, HORIZONTAL_ALIGNMENT_CENTER))
 	Kit.divider(holder, 122.0, CARD_W - 70.0, "silver")
 	holder.add_child(make_label(str(d.get("desc", "")), Vector2(26, 138), Vector2(CARD_W - 52.0, 86), 16, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER))
@@ -318,6 +349,9 @@ func _make_offer_card(parent: Control, d: Dictionary, target: Vector2, rot: floa
 	holder.add_child(reward_box)
 	reward_box.add_child(make_label("НАГРАДА", Vector2(0, 8), Vector2(reward_box.size.x, 20), 13, Kit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, false))
 	var chips: Array = Kit.effect_chips(d.get("reward", {}))
+	if companion_npc != "":
+		reward_box.add_child(make_label("%s захочет присоединиться к отряду\n(можно отказаться)" % companion_npc, Vector2(8, 70), Vector2(reward_box.size.x - 16.0, 40), 13, Color("7fe0b0"), HORIZONTAL_ALIGNMENT_CENTER))
+		chips = chips.slice(0, 2)
 	if chips.is_empty():
 		reward_box.add_child(make_label(_reward_text(d), Vector2(8, 40), Vector2(reward_box.size.x - 16.0, 60), 16, Kit.GOOD, HORIZONTAL_ALIGNMENT_CENTER))
 	else:
@@ -359,14 +393,81 @@ func _make_offer_card(parent: Control, d: Dictionary, target: Vector2, rot: floa
 		tw.tween_property(holder, "modulate:a", 1.0, 0.30).set_delay(delay)
 	return holder
 
-## Взятый свиток вспыхивает и уходит вверх, затем окно перерисовывается.
+## Взятый свиток: сворачивается, вспыхивает золотом и улетает вверх-вправо — «в сумку к журналу».
 func fly_away(holder: Control, done_cb: Callable) -> void:
 	if holder == null or not is_instance_valid(holder):
 		done_cb.call()
 		return
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var parent_ctrl: Control = holder.get_parent() as Control
+	var stamp: Label = make_label("ВЗЯТО", Vector2(0, CARD_H * 0.42), Vector2(CARD_W, 60), 40, Kit.GOOD, HORIZONTAL_ALIGNMENT_CENTER, false)
+	stamp.pivot_offset = Vector2(CARD_W * 0.5, 30)
+	stamp.rotation = -0.22
+	stamp.scale = Vector2(2.2, 2.2)
+	stamp.modulate = Color(1, 1, 1, 0)
+	holder.add_child(stamp)
 	var tw: Tween = holder.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(holder, "position", holder.position + Vector2(0, -120), 0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(holder, "scale", Vector2(0.92, 0.92), 0.38)
-	tw.tween_property(holder, "modulate", Color(1.4, 1.25, 0.9, 0.0), 0.38)
-	tw.finished.connect(done_cb)
+	# 1) печать «ВЗЯТО» прихлопывается
+	tw.tween_property(stamp, "modulate:a", 1.0, 0.10)
+	tw.parallel().tween_property(stamp, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(holder, "scale", Vector2(0.96, 0.96), 0.10)
+	tw.tween_property(holder, "scale", Vector2(1.0, 1.0), 0.10)
+	tw.tween_interval(0.18)
+	# 2) свиток сворачивается по высоте и улетает к правому верхнему углу (кнопка «Квесты»)
+	var fly_to: Vector2 = Vector2(BOARD_W - CARD_W * 0.5, -CARD_H * 0.6)
+	if parent_ctrl != null:
+		fly_to = Vector2(parent_ctrl.size.x - CARD_W * 0.3, -CARD_H * 0.55)
+	tw.tween_property(holder, "scale", Vector2(0.9, 0.12), 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(holder, "position", fly_to, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(holder, "scale", Vector2(0.25, 0.05), 0.42)
+	tw.parallel().tween_property(holder, "modulate", Color(1.5, 1.3, 0.8, 0.0), 0.42)
+	tw.finished.connect(func() -> void:
+		if is_instance_valid(holder):
+			holder.queue_free()
+		done_cb.call())
+
+## Соседние свитки плавно съезжаются к центру на освободившееся место.
+func _slide_remaining(holders: Array) -> void:
+	var live: Array = []
+	for h in holders:
+		if h != null and is_instance_valid(h):
+			live.append(h)
+	if live.is_empty():
+		return
+	var total: float = float(live.size()) * CARD_W + float(live.size() - 1) * CARD_GAP
+	var x0: float = (BOARD_W - total) / 2.0
+	for i in live.size():
+		var hc: Control = live[i]
+		var tgt := Vector2(x0 + float(i) * (CARD_W + CARD_GAP), CARD_Y + 14.0)
+		var tw: Tween = hc.create_tween()
+		tw.tween_interval(0.35)
+		tw.tween_property(hc, "position", tgt, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+## После взятия: обновить счётчик, при достижении лимита — заблокировать остальные свитки,
+## если свитков не осталось — показать надпись «Все поручения разобраны».
+func _after_take(board: Control, holders: Array) -> void:
+	if board == null or not is_instance_valid(board):
+		return
+	var active_n: int = regular_active_count()
+	var counter: Label = board.get_node_or_null("QuestBoardCounter") as Label
+	if counter != null:
+		counter.text = "Активно поручений: %d из %d" % [active_n, MAX_ACTIVE_REGULAR]
+		counter.add_theme_color_override("font_color", Kit.BAD if active_n >= MAX_ACTIVE_REGULAR else Kit.GOLD)
+	var any_left := false
+	for h in holders:
+		if h == null or not is_instance_valid(h):
+			continue
+		any_left = true
+		if active_n >= MAX_ACTIVE_REGULAR:
+			var b: Button = h.get_node_or_null("TakeQuestButton") as Button
+			if b != null:
+				b.disabled = true
+				b.text = "ЛИМИТ ПОРУЧЕНИЙ"
+				b.tooltip_text = "Сначала заверши активные поручения (лимит %d)." % MAX_ACTIVE_REGULAR
+	if not any_left:
+		var a := make_label("Все поручения разобраны.", Vector2(40, 400), Vector2(BOARD_W - 80.0, 40), 28, Kit.GOLD_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false)
+		var b2 := make_label("Новые свитки появятся в следующей лавке.", Vector2(40, 446), Vector2(BOARD_W - 80.0, 30), 18, Kit.VIOLET_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false)
+		for lbl in [a, b2]:
+			lbl.modulate = Color(1, 1, 1, 0)
+			board.add_child(lbl)
+			lbl.create_tween().tween_property(lbl, "modulate:a", 1.0, 0.35)

@@ -77,6 +77,16 @@ func show_help() -> void:
 	_search.position = Vector2(24, 80)
 	_search.size = Vector2(SIDEBAR_W, 40)
 	_search.text_changed.connect(_on_search_changed)
+	var search_sb := StyleBoxFlat.new()
+	search_sb.bg_color = Color(0.06, 0.055, 0.10, 0.96)
+	search_sb.border_color = Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.7)
+	search_sb.set_border_width_all(1)
+	search_sb.set_corner_radius_all(7)
+	search_sb.content_margin_left = 12
+	_search.add_theme_stylebox_override("normal", search_sb)
+	var search_focus := search_sb.duplicate() as StyleBoxFlat
+	search_focus.border_color = GOLD
+	_search.add_theme_stylebox_override("focus", search_focus)
 	panel.add_child(_search)
 
 	_nav_box = VBoxContainer.new()
@@ -90,11 +100,16 @@ func show_help() -> void:
 		var sd: Dictionary = sec
 		var sid: String = str(sd["id"])
 		var btn: Button = Button.new()
-		btn.custom_minimum_size = Vector2(SIDEBAR_W, 40)
+		btn.name = "CodexTab_%s" % sid
+		btn.custom_minimum_size = Vector2(SIDEBAR_W, 42)
 		btn.add_theme_font_size_override("font_size", 14)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		btn.tooltip_text = str(sd["title"])
 		btn.pressed.connect(_select_section.bind(sid))
-		_game._style_clean_gothic_button(btn, ACCENT)
+		_style_tab(btn, false)
 		_nav_box.add_child(btn)
 		_nav_buttons[sid] = btn
 		_nav_titles[sid] = str(sd["title"])
@@ -103,8 +118,11 @@ func show_help() -> void:
 	close_btn.text = "ЗАКРЫТЬ"
 	close_btn.position = Vector2(24, 820)
 	close_btn.size = Vector2(SIDEBAR_W, 48)
-	close_btn.add_theme_font_size_override("font_size", 14)
-	_game._style_clean_gothic_button(close_btn, Color("9275bd"))
+	close_btn.add_theme_font_size_override("font_size", 16)
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style_tab(close_btn, false)
+	close_btn.add_theme_color_override("font_color", GOLD)
 	close_btn.pressed.connect(close_help)
 	panel.add_child(close_btn)
 
@@ -160,8 +178,9 @@ func _update_nav() -> void:
 	for sid in _nav_buttons.keys():
 		var btn: Button = _nav_buttons[sid]
 		var active: bool = str(sid) == _current
-		btn.text = ("◆  " if active else "    ") + str(_nav_titles[sid])
-		btn.modulate = GOLD if active else Color(1, 1, 1, 1)
+		btn.text = str(_nav_titles[sid])
+		btn.modulate = Color(1, 1, 1, 1)
+		_style_tab(btn, active)
 
 
 func _render(animate: bool) -> void:
@@ -311,10 +330,10 @@ func _build_sections() -> Array:
 
 	out.append(_sec("controls", "2. Управление и кнопки", [
 		_entry("Клавиши в бою", "Пробел — завершить ход. I — инвентарь, C — колода, P — зелья, L — реликвии, Q — квесты, T — древо талантов, K — спутники, B — бестиарий, O — достижения. Работают, когда открыта рука карт и не открыто другое окно.", null, ACCENT),
-		_entry("Esc", "Закрывает верхнее окно. В бою отменяет выбор цели.", null, ACCENT),
+		_entry("Esc и Enter", "Esc закрывает верхнее окно и в бою отменяет выбор цели. Enter в древе талантов изучает выбранный талант.", null, ACCENT),
 		_entry("Карты", "Карту можно перетащить на цель. Если энергии не хватает, подсказка карты сообщает об этом.", null, ACCENT),
 		_entry("Счётчики колод в бою", "«Колода добора», «Сброс», «Сожжено» — наведите курсор, чтобы увидеть число карт. Сожжённые карты не возвращаются в этом бою.", null, ACCENT),
-		_entry("Верхняя панель", "ЭНЕРГИЯ x/y, этаж, биом и золото.", null, ACCENT),
+		_entry("Верхняя панель", "ЭНЕРГИЯ x/y, этаж, биом и Я-коины. Зелёный кружок с цифрой на «Журнале» — столько поручений выполнено и ждут награды.", null, ACCENT),
 	]))
 
 	out.append(_sec("battle", "3. Бой", [
@@ -325,14 +344,15 @@ func _build_sections() -> Array:
 
 	out.append(_sec("effects", "4. Эффекты и статусы", [
 		_status("poison", "Яд", "Урон в конце хода. Счётчик убывает на 1 каждый ход."),
-		_status("burn", "Поджог", "Урон в конце хода. Масло усиливает поджог: +2 за каждую единицу масла; масло тратится по 1."),
-		_status("oil", "Масло", "Тратится на усиление поджога: +2 урона в тик за каждую единицу."),
+		_status("burn", "Поджог", "Урон в конце хода. Масло усиливает поджог: +3 за каждую единицу масла; масло тратится по 1. «Подрыв» мгновенно бьёт ×2 урона тика (улучшенный — ×3), половина поджога остаётся."),
+		_status("oil", "Масло", "Тратится на усиление поджога: +3 урона в тик за каждую единицу."),
+		_status("chill", "Иней", "Ставят ледяные карты и любая заморозка. Пока держится (2 хода) — враг получает +25% урона от ВСЕГО: атак, яда, поджога, спутников. Лёд — поддержка для любой колоды."),
 		_status("bleed", "Кровотечение", "Урон N в конце хода, затем счётчик −1."),
 		_status("weakness", "Слабость", "−25% урона, 2 хода."),
 		_status("vulnerability", "Уязвимость", "×1.5 входящего урона, 2 хода."),
 		_status("thorns", "Шипы", "Ответный урон атакующему."),
 		_status("block", "Блок", "Поглощает урон. Сгорает после хода врагов — кроме карты «Бастион», которая сохраняет блок."),
-		_status("frozen", "Заморозка", "Враг пропускает следующий ход."),
+		_status("frozen", "Заморозка", "Враг пропускает следующий ход и получает Иней. Даже если враг сопротивляется заморозке, Иней всё равно ложится."),
 		_status("regeneration", "Регенерация", "+HP каждый ход."),
 		_status("battle_strength", "Сила боя", "+урон каждой атаки до конца боя."),
 		_status("exhaust_pile", "Сожжение («Сжигается»)", "Карта уходит в Пепел до конца боя. После боя все карты возвращаются в колоду."),
@@ -342,36 +362,36 @@ func _build_sections() -> Array:
 
 	out.append(_sec("groups", "5. Группы карт", _group_entries()))
 	out.append(_sec("races", "6. Расы", _race_entries()))
-	out.append(_sec("items", "7. Реликвии, зелья, снаряжение", _item_entries()))
+	out.append(_sec("items", "7. Реликвии и снаряжение", _item_entries()))
 
 	out.append(_sec("shops", "8. Магазины", [
 		_entry("Обычная лавка", "Карты, реликвии, снаряжение, полка из 3 зелий, лечение, удаление проклятия и доска объявлений.", null, ACCENT),
-		_entry("Доска объявлений", "Бесплатные поручения-свитки, до 4 активных одновременно. Прогресс и награда — во вкладке «Квесты» (Q). У части поручений есть срок в этажах.", null, ACCENT),
-		_entry("Тёмный Магазинчик", "Открывается из лавки при 3+ проклятиях в колоде. Продаёт только проклятые карты, реликвии, зелья и снаряжение. Оплата на выбор: золото со скидкой 20% или здоровье (цена не ниже 4 HP). Проклятое снаряжение добавляет проклятие в колоду.", null, Color("6fcf4a")),
+		_entry("Доска объявлений", "Бесплатные поручения-свитки: на доске не больше 3, активных — тоже до 3. Прогресс и награда — во вкладке «Квесты» (Q). У части поручений есть срок в этажах. Свиток с зелёной печатью «СПУТНИК» — поручение будущего союзника.", null, ACCENT),
+		_entry("Тёмный Магазинчик", "Открывается из лавки при 3+ проклятиях в колоде. Продаёт только проклятые карты, реликвии, зелья и снаряжение. Оплата на выбор: Я-коины со скидкой 20% или здоровье «кровью». Проклятое снаряжение добавляет проклятие в колоду.", null, Color("6fcf4a")),
 	]))
 
 	out.append(_sec("curses", "9. Проклятия", [
-		_entry("Что это", "Проклятия — карты-помехи в колоде. Виды: боль (−HP каждый ход), слабость (−сила), тьма (−энергия), урон при доборе, хаос.", null, Color("c58bff")),
-		_entry("Снятие", "Снимаются в лавке (удаление проклятия) и в некоторых событиях.", null, Color("c58bff")),
+		_entry("Что это", "Проклятия — карты-помехи в колоде. Попавшее в колоду проклятие остаётся НАВСЕГДА, пока его не снимут (костёр, лавка, события). Виды: боль (−HP каждый ход), слабость (−сила), тьма (−энергия), урон при доборе, хаос.", null, Color("c58bff")),
+		_entry("Снятие", "Снимаются у костра («Очищение» — видно саму карту проклятия), в лавке и в некоторых событиях.", null, Color("c58bff")),
 		_entry("Демон", "Игрок с 3+ проклятиями или расой-демоном считается демоном: добор проклятия даёт +1 энергию вместо вреда.", null, Color("c58bff")),
 		_entry("Скверна", "Карты Скверны усиливаются за каждое проклятие в колоде.", null, Color("c58bff")),
 	]))
 
 	out.append(_sec("events", "10. События и кубик судьбы", [
 		_entry("Выбор в событии", "Варианты показаны с подсказкой цены и риска. Читайте текст перед выбором.", null, ACCENT),
-		_entry("Испытание судьбы (d20)", "Бросок кубика d20. Таблица исходов видна заранее. 1 — критический провал, 20 — критический успех. В тёмных событиях каждое проклятие добавляет +1 к броску.", null, ACCENT),
+		_entry("Испытание судьбы (d20)", "Большинство событий решается броском d20. Таблица исходов видна заранее. 1 — критический провал, 20 — критический успех. В тёмных событиях каждое проклятие добавляет +1 к броску.", null, ACCENT),
 		_entry("Сделки", "Иногда ценой выбора становится проклятие.", null, ACCENT),
 	]))
 
 	out.append(_sec("quests", "11. Квесты и спутники", [
-		_entry("Квесты", "Вкладка «Квесты» (клавиша Q в бою): активные поручения, прогресс и награды. Поручения берутся на доске объявлений в лавке.", null, ACCENT),
-		_entry("Спутники", "Панель спутников — клавиша K в бою.", null, ACCENT),
-		_entry("Древо талантов", "Клавиша T в бою открывает древо талантов.", null, ACCENT),
+		_entry("Квесты", "Вкладка «Квесты» (клавиша Q в бою): активные поручения, прогресс и награды. Поручения берутся на доске объявлений в лавке. Если наградой выпала карта, реликвия или зелье — предложат 3 на выбор, от награды можно отказаться.", null, ACCENT),
+		_entry("Спутники", "Спутники не приходят сами: сначала выполни их поручение с доски объявлений (зелёная печать «СПУТНИК»). После этого спутник предложит присоединиться — можно принять или отказаться. Панель спутников — клавиша K в бою.", null, ACCENT),
+		_entry("Древо талантов", "Клавиша T в бою открывает древо талантов. Выбери узел и нажми Enter, чтобы изучить.", null, ACCENT),
 		_entry("Древо наследия", "Открывается из главного меню.", null, ACCENT),
 	]))
 
 	var ach_n: int = int(_game.ACHIEVEMENTS.size())
-	out.append(_sec("records", "12. Достижения, Архив карт, Статистика", [
+	out.append(_sec("records", "12. Достижения и архив", [
 		_entry("Летопись достижений", "Всего достижений: %d. Открывается из главного меню или клавишей O в бою." % ach_n, null, ACCENT),
 		_entry("Архив карт", "Карта открывается, когда вы её встретили: в руке, в награде или на витрине. Ненайденные карты — «???». Сверху — фильтр по группам.", null, ACCENT),
 		_entry("Статистика", "Сводка по забегам и боям — кнопка «СТАТИСТИКА» в главном меню.", null, ACCENT),
@@ -421,3 +441,33 @@ func _item_entries() -> Array:
 	out.append(_entry("Зелья", "Всего в игре: %d. Одновременно можно носить до %d. Открыть — клавиша P в бою." % [int(_game.POTION_DEFS.size()), int(_game.MAX_POTIONS)], null, ACCENT))
 	out.append(_entry("Снаряжение", "Всего предметов снаряжения: %d. Подробности — в инвентаре (I)." % int(_game.EQUIP_DEFS.size()), null, ACCENT))
 	return out
+
+
+## V85: вкладки разделов кодекса — в стиле карточек справа (тёмная плашка с цветной
+## полосой слева), вместо старых «шипастых» кнопок. Активная — золотая полоса и подсветка.
+func _style_tab(btn: Button, active: bool) -> void:
+	var base := StyleBoxFlat.new()
+	base.bg_color = Color(0.085, 0.075, 0.13, 0.96) if not active else Color(0.17, 0.12, 0.25, 0.98)
+	base.border_color = GOLD if active else Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.55)
+	base.border_width_left = 4
+	base.border_width_top = 0 if not active else 1
+	base.border_width_right = 0 if not active else 1
+	base.border_width_bottom = 0 if not active else 1
+	base.set_corner_radius_all(7)
+	base.content_margin_left = 16
+	base.content_margin_right = 10
+	if active:
+		base.shadow_color = Color(GOLD.r, GOLD.g, GOLD.b, 0.22)
+		base.shadow_size = 6
+	var hover := base.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.15, 0.11, 0.22, 0.99)
+	hover.border_color = GOLD
+	var pressed := hover.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.20, 0.14, 0.29, 1.0)
+	btn.add_theme_stylebox_override("normal", base)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", pressed)
+	btn.add_theme_stylebox_override("focus", base)
+	btn.add_theme_color_override("font_color", Color("f1d49a") if active else Color("d9cdea"))
+	btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	btn.add_theme_color_override("font_pressed_color", Color("f1d49a"))

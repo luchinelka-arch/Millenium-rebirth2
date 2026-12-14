@@ -478,7 +478,8 @@ func _enemy_status_badges(e: Dictionary) -> Array:
 	var entries: Array = []
 	if int(e.get("poison", 0)) > 0: entries.append({"key":"poison", "value":int(e["poison"]), "hint":"ЯД: %d" % int(e["poison"])})
 	if int(e.get("burn", 0)) > 0: entries.append({"key":"burn", "value":int(e["burn"]), "hint":"ОЖОГ: %d" % int(e["burn"])})
-	if int(e.get("oil", 0)) > 0: entries.append({"key":"oil", "value":int(e["oil"]), "hint":"МАСЛО: %d — каждый тик поджога сильнее на 2 за заряд; «Вспышка» подрывает поджог + масло." % int(e["oil"])})
+	if int(e.get("oil", 0)) > 0: entries.append({"key":"oil", "value":int(e["oil"]), "hint":"МАСЛО: %d — каждый тик поджога сильнее на 3 за заряд; подрыв («Вспышка») бьёт ×2 от тика." % int(e["oil"])})
+	if int(e.get("chill", 0)) > 0: entries.append({"key":"chill", "value":int(e["chill"]), "hint":"ИНЕЙ: %d хода — получает +25%% урона от всего: атак, яда, поджога, спутников." % int(e["chill"])})
 	if int(e.get("bleed", 0)) > 0: entries.append({"key":"bleed", "value":int(e["bleed"]), "hint":"КРОВОТЕЧЕНИЕ: %d" % int(e["bleed"])})
 	if int(e.get("frozen", 0)) > 0: entries.append({"key":"frozen", "value":int(e["frozen"]), "hint":"ЗАМОРОЖЕН"})
 	if int(e.get("freeze_resist_turns", 0)) > 0: entries.append({"key":"freeze_resistance", "value":int(e["freeze_resist_turns"]), "hint":"СОПРОТИВЛЕНИЕ ЛЬДУ: %d хода" % int(e["freeze_resist_turns"])})
@@ -570,9 +571,13 @@ func _apply_freeze_to_enemy(enemy_index: int) -> String:
 	if enemy_index < 0 or enemy_index >= _game.enemies.size(): return "invalid"
 	var target: Dictionary = _game.enemies[enemy_index]
 	if int(target.get("hp", 0)) <= 0: return "dead"
+	# V85: любая попытка заморозки оставляет «Иней» на 2 хода (+25% входящего урона),
+	# даже если враг сопротивляется — лёд всегда помогает остальной колоде.
+	target["chill"] = maxi(int(target.get("chill", 0)), 2)
+	_game.enemies[enemy_index] = target
 	if int(target.get("frozen", 0)) > 0 or int(target.get("freeze_resist_turns", 0)) > 0:
 		if target.has("visual") and is_instance_valid(target.get("visual")):
-			_game.float_text(target["visual"].position + Vector2(-40, -135), "Сопротивление заморозке", Color(0.65, 0.86, 1.0))
+			_game.float_text(target["visual"].position + Vector2(-40, -135), "Сопротивление · Иней +25% урона", Color(0.65, 0.86, 1.0))
 		return "resisted"
 	target["freeze_resist_turns"] = _game.FREEZE_RESISTANCE_TURNS
 	target["freeze_resist_pending"] = true
@@ -829,6 +834,8 @@ func deal_damage_to(e_idx: int, dmg: int, ignore_block := false) -> void:
 	var real = maxi(0, dmg)
 	real = int(_game._architecture_modules["mobs"].modify_incoming(e, real))
 	if int(e.get("vuln", 0)) > 0: real = int(ceil(real * 1.5))
+	# V85 Лёд-поддержка: «Иней» — враг получает +25% урона от ВСЕХ источников (атаки, яд, поджог, спутники).
+	if int(e.get("chill", 0)) > 0 and real > 0: real = int(ceil(real * 1.25))
 	if not ignore_block and int(e.get("block", 0)) > 0:
 		var absorbed = mini(int(e["block"]), real)
 		e["block"] = int(e["block"]) - absorbed
@@ -878,6 +885,7 @@ func _on_end_turn() -> void:
 		if int(e.get("burn", 0)) > 0:
 			# V80: масло усиливает каждый тик поджога (+2 за каждый заряд масла).
 			var burn_tick: int = tick_synergy.burn_tick_damage(e) if tick_synergy != null else int(e["burn"])
+			if int(e.get("chill", 0)) > 0: burn_tick = int(ceil(burn_tick * 1.25))
 			e["hp"] = int(e["hp"]) - burn_tick
 			e["burn"] = maxi(0, int(e["burn"]) - 1)
 			if tick_synergy != null: e = tick_synergy.after_burn_tick(e)
@@ -885,10 +893,12 @@ func _on_end_turn() -> void:
 				_game.float_text(_game._enemy_text_pos(e, Vector2(-40, -140)), "Поджог+масло -%d" % burn_tick, Color("ffb347"))
 		if int(e.get("poison", 0)) > 0:
 			var poison_tick: int = tick_synergy.poison_tick_damage(e) if tick_synergy != null else int(e["poison"])
+			if int(e.get("chill", 0)) > 0: poison_tick = int(ceil(poison_tick * 1.25))
 			e["hp"] = int(e["hp"]) - poison_tick
 			e["poison"] = maxi(0, int(e.get("poison", 0)) - 1)
 		if int(e.get("bleed", 0)) > 0: e["hp"] = int(e["hp"]) - int(e["bleed"]); e["bleed"] = maxi(0, int(e.get("bleed", 0)) - 1)
 		if int(e.get("vuln", 0)) > 0: e["vuln"] = maxi(0, int(e["vuln"]) - 1)
+		if int(e.get("chill", 0)) > 0: e["chill"] = maxi(0, int(e["chill"]) - 1)
 		_game.enemies[idx] = e
 	_game._architecture_modules["mobs"].after_damage()
 	_game.update_ui()

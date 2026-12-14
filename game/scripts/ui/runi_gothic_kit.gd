@@ -222,7 +222,7 @@ static func effect_chips(eff: Dictionary) -> Array:
 	if eff.has("energy_per_turn") or eff.has("max_energy"): out.append({"key": "max_energy", "text": "+энергия", "good": true})
 	if eff.has("draw_per_turn"): out.append({"key": "draw_per_turn", "text": "+добор", "good": true})
 	if eff.has("poison_player"): out.append({"key": "poison_player", "text": "отравление", "good": false})
-	if eff.has("curse") or eff.has("curse_count"): out.append({"key": "curse", "text": "проклятие", "good": false})
+	if eff.has("curse") or eff.has("curse_count"): out.append({"key": "curse", "text": "проклятие навсегда", "good": false})
 	if eff.has("stone"): out.append({"key": "stone", "text": "камень", "good": true})
 	if eff.has("quest"): out.append({"key": "quest", "text": "поручение", "good": true})
 	if eff.has("start_battle"): out.append({"key": "start_battle", "text": "бой", "good": false})

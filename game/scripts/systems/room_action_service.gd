@@ -993,25 +993,32 @@ func _build_shop_potion_shelf(overlay: Control, shop_content: Control, content_w
 		card.add_theme_stylebox_override("panel", RuniKit.surface(Color(0.040, 0.032, 0.070, 0.96), tint, 10, 2))
 		card.tooltip_text = "%s\n%s\nЦена: %d" % [pname, str(info.get("desc", "")), price]
 		shop_content.add_child(card)
-		# Мягкое свечение под бутылочкой — круглая плашка вместо квадрата.
+		# V85: бутылочка в круглом слоте-медальоне. Иконка 60 px строго внутри круга 88 px,
+		# clip_contents у слота не даёт крупным спрайтам вылезать на текст.
 		var glow = Panel.new()
-		glow.position = Vector2(slot_w * 0.5 - 48.0, 12.0)
-		glow.size = Vector2(96.0, 96.0)
+		glow.name = "PotionSlot"
+		glow.position = Vector2(slot_w * 0.5 - 44.0, 14.0)
+		glow.size = Vector2(88.0, 88.0)
+		glow.clip_contents = true
 		var glow_sb := StyleBoxFlat.new()
-		glow_sb.bg_color = Color(tint.r, tint.g, tint.b, 0.16)
-		glow_sb.set_corner_radius_all(48)
+		glow_sb.bg_color = Color(tint.r * 0.25, tint.g * 0.25, tint.b * 0.25, 0.92)
+		glow_sb.border_color = Color(tint.r, tint.g, tint.b, 0.85)
+		glow_sb.set_border_width_all(2)
+		glow_sb.set_corner_radius_all(44)
+		glow_sb.shadow_color = Color(tint.r, tint.g, tint.b, 0.35)
+		glow_sb.shadow_size = 8
 		glow.add_theme_stylebox_override("panel", glow_sb)
 		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(glow)
 		var icon = TextureRect.new()
 		icon.texture = _potion_texture(pname)
-		icon.position = Vector2(slot_w * 0.5 - 42.0, 18.0)
+		icon.position = Vector2(14.0, 14.0)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.size = Vector2(84.0, 84.0)
+		icon.size = Vector2(60.0, 60.0)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(icon)
+		glow.add_child(icon)
 		RuniKit.divider(card, 112.0, slot_w - 60.0, "silver")
 		var name_lbl = Label.new()
 		name_lbl.text = pname
@@ -1152,20 +1159,7 @@ func show_event_room() -> void:
 	_game.busy = true
 	if _game.end_btn != null and is_instance_valid(_game.end_btn):
 		_game.end_btn.disabled = true
-	var companion_event_chance = 0.42 if _game.companions.is_empty() else (0.28 if _game.companions.size() < 3 else 0.16)
-	if _game.companions.size() < 5 and randf() < companion_event_chance:
-		var avail: Array = []
-		for n in _game.NPC_DEFS:
-			if not n in _game.companions:
-				avail.append(n)
-		if not avail.is_empty():
-			var ev0 = ColorRect.new()
-			ev0.size = Vector2(_game.VW, _game.VH)
-			ev0.color = Color(0.05, 0.04, 0.08, 0.70)
-			ev0.mouse_filter = Control.MOUSE_FILTER_STOP
-			_game.add_child(ev0)
-			_game._show_companion_event(avail[randi() % avail.size()], ev0)
-			return
+	# V85: спутники больше не встречаются в событиях — их приводят поручения доски объявлений.
 	if randf() < 0.24 and not _game.WANDERERS.is_empty():
 		_game._show_wanderer(_game.WANDERERS[randi() % _game.WANDERERS.size()])
 		return
@@ -1329,6 +1323,9 @@ func event_resolve(eff: Dictionary, overlay: Control, event_type: String = "neut
 	var ev_biome: float = float(_game.biome_index())
 	var reward_scale: float = (1.35 + ev_biome * 0.18) * (1.15 if is_bad_event else 1.0)
 	eff = eff.duplicate(true)
+	# V85: исход броска d20 — честный: при неудаче награды нет, компенсаций не добавляем.
+	var from_dice: bool = bool(eff.get("_dice", false))
+	eff.erase("_dice")
 	if eff.has("gold") and int(eff["gold"]) > 0:
 		eff["gold"] = maxi(12, int(ceil(float(eff["gold"]) * reward_scale)))
 	if eff.has("heal") and int(eff["heal"]) > 0:
@@ -1340,9 +1337,9 @@ func event_resolve(eff: Dictionary, overlay: Control, event_type: String = "neut
 	if eff.has("self_damage"):
 		eff["self_damage"] = int(ceil(float(eff["self_damage"]) * (1.0 + ev_biome * 0.08)))
 		# Заплатил здоровьем и ничего не получил? Добавляем плату золотом.
-		if not eff.has("gold") and not eff.has("card_random") and not eff.has("heal") and not eff.has("strength") and not eff.has("regen") and not eff.has("max_hp") and not eff.has("equip_random") and not eff.has("relic_random") and not eff.has("energy_per_turn") and not eff.has("max_energy") and not eff.has("draw_per_turn") and not eff.has("draw") and not eff.has("upgrade_random_card") and not eff.has("flat_dmg") and is_bad_event and not eff.has("start_battle"):
+		if not from_dice and not eff.has("gold") and not eff.has("card_random") and not eff.has("heal") and not eff.has("strength") and not eff.has("regen") and not eff.has("max_hp") and not eff.has("equip_random") and not eff.has("relic_random") and not eff.has("energy_per_turn") and not eff.has("max_energy") and not eff.has("draw_per_turn") and not eff.has("draw") and not eff.has("upgrade_random_card") and not eff.has("flat_dmg") and is_bad_event and not eff.has("start_battle"):
 			eff["gold"] = int(ceil(18.0 * reward_scale))
-	if eff.has("curse"):
+	if eff.has("curse") and not from_dice:
 		# Проклятие — самая дорогая цена: оно должно окупаться.
 		if not eff.has("card_random") and not eff.has("strength") and not eff.has("equip_random") and not eff.has("energy_per_turn"):
 			eff["relic_random"] = true
@@ -1352,7 +1349,7 @@ func event_resolve(eff: Dictionary, overlay: Control, event_type: String = "neut
 		# Засада — рискованный выбор: за согласие на бой игрок сразу получает золото и зелье.
 		eff["gold"] = int(ceil(25.0 * reward_scale))
 		eff["potion_random"] = true
-	if eff.has("poison_player") and not eff.has("gold"):
+	if eff.has("poison_player") and not eff.has("gold") and not from_dice:
 		eff["gold"] = int(ceil(15.0 * reward_scale))
 
 	if eff.has("start_battle"): start_battle = true
@@ -1429,7 +1426,7 @@ func event_resolve(eff: Dictionary, overlay: Control, event_type: String = "neut
 		var c: String = curses[randi() % curses.size()] if not curses.is_empty() else "Проклятие"
 		_game.deck.append(c)
 		_game.unlock_achievement("cursed")
-		lines.append("В вашу колоду добавлено: " + c)
+		lines.append("В колоду навсегда добавлено проклятие: " + c)
 	if eff.has("curse_count"):
 		var curse_total: int = maxi(0, int(eff["curse_count"]))
 		var curse_pool = _game._curse_card_pool()
@@ -1439,7 +1436,7 @@ func event_resolve(eff: Dictionary, overlay: Control, event_type: String = "neut
 			_game.deck.append(cc)
 		if curse_total > 0:
 			_game.unlock_achievement("cursed")
-			lines.append("В вашу колоду добавлено проклятий: %d" % curse_total)
+			lines.append("В колоду навсегда добавлено проклятий: %d" % curse_total)
 	if eff.has("card_random"):
 		var card_rarity = str(eff["card_random"])
 		var card_pool: Array = []
@@ -1504,7 +1501,9 @@ func event_resolve(eff: Dictionary, overlay: Control, event_type: String = "neut
 			_game.player_strength += 1
 			lines.append("+1 сила.")
 
-	if event_roll >= 0.62 and event_roll < 0.92:
+	if from_dice:
+		pass # судьбу уже решил кубик — скрытых бросков нет
+	elif event_roll >= 0.62 and event_roll < 0.92:
 		var event_bonus = int(round(float(randi_range(10, 18)) * (1.0 + ev_biome * 0.22)))
 		_game.gold += event_bonus
 		lines.append("Скрытая удача: найдено ещё %d Я-коинов." % event_bonus)
@@ -2311,24 +2310,68 @@ func _show_curse_removal_chooser(return_to_shop: bool = false) -> void:
 				if _game.settings_panel == overlay: _game.settings_panel = null)
 		else:
 			_bind_room_escape_action(overlay, true)
-	var head = Label.new()
-	head.text = "ОЧИЩЕНИЕ КОЛОДЫ · ВЫБЕРИ ПРОКЛЯТИЕ"
-	head.position = Vector2(_game.VW * 0.5 - 360, 150)
-	head.size = Vector2(720, 42)
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.add_theme_font_size_override("font_size", 22)
-	head.add_theme_color_override("font_color", Color("f0c36a"))
-	overlay.add_child(head)
+	# V85: проклятия показываются НАСТОЯЩИМИ картами (рамка, арт, текст эффекта),
+	# чтобы было видно, что именно удаляется. Под картой — число копий в колоде.
+	overlay.color = Color(0, 0, 0, 0)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.z_index = 200
+	overlay.z_as_relative = false
+	_game._add_scene_backdrop(overlay, _game.CAMPFIRE_REFUGE_ART if not return_to_shop else _game.SHOP_BACKGROUND_ART, 0.80)
+	RuniKit.ribbon(overlay, "ОЧИЩЕНИЕ КОЛОДЫ", float(_game.VW) * 0.5, 70.0, 460.0, RuniKit.GOLD_LIGHT, 22)
+	overlay.add_child(RuniKit.label("Выбери проклятие — одна копия этой карты навсегда уйдёт из колоды.", Vector2(float(_game.VW) * 0.5 - 600.0, 126.0), Vector2(1200, 30), 18, RuniKit.VIOLET_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false))
+	var copies: Dictionary = {}
+	for pile2 in [_game.deck, _game.discard, _game.hand, _game.exhaust_pile]:
+		for cn in pile2:
+			if curse_names.has(str(cn)):
+				copies[str(cn)] = int(copies.get(str(cn), 0)) + 1
+	var per_row: int = mini(5, curse_names.size())
+	var rows: int = int(ceil(float(curse_names.size()) / float(per_row)))
+	var cw: float = 200.0 if rows <= 1 else 170.0
+	var ch: float = cw * 1.4
+	var gap: float = 34.0
+	var row_h: float = ch + 64.0
+	var top: float = 190.0 if rows <= 1 else 172.0
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_PASS
+	holder.size = Vector2(_game.VW, row_h * float(rows))
+	holder.position = Vector2(0, top)
+	if rows > 2:
+		var sc := ScrollContainer.new()
+		sc.position = Vector2(0, top)
+		sc.size = Vector2(_game.VW, float(_game.VH) - top - 150.0)
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		overlay.add_child(sc)
+		holder.position = Vector2.ZERO
+		holder.custom_minimum_size = holder.size
+		sc.add_child(holder)
+	else:
+		overlay.add_child(holder)
 	for i in range(curse_names.size()):
-		var curse_name = curse_names[i]
-		var remove_btn = Button.new()
-		remove_btn.text = curse_name + " · удалить"
-		remove_btn.position = Vector2(_game.VW * 0.5 - 190, 220 + i * 58)
-		remove_btn.size = Vector2(380, 48)
-		_game.style_button(remove_btn, Color("9b5260"))
-		remove_btn.pressed.connect(func() -> void:
-			# За один визит костра удаляется ровно одна физическая карта.
-			# Не вызываем erase для остальных стопок после первого совпадения.
+		var curse_name: String = curse_names[i]
+		var r: int = int(i / per_row)
+		var in_row: int = mini(per_row, curse_names.size() - r * per_row)
+		var row_w: float = float(in_row) * cw + float(in_row - 1) * gap
+		var cx: float = (float(_game.VW) - row_w) * 0.5 + float(i % per_row) * (cw + gap)
+		var cy: float = float(r) * row_h
+		var card_btn: Button = _game.make_card_frame(_game.card_info(curse_name), curse_name, false, Vector2(cw, ch))
+		card_btn.name = "CurseRemoveCard%d" % i
+		card_btn.position = Vector2(cx, cy)
+		card_btn.tooltip_text = "%s\n%s\n\nНажми, чтобы удалить одну копию." % [curse_name, str(_game.CARDS[curse_name].get("desc", ""))]
+		holder.add_child(card_btn)
+		_game._pack_reveal(card_btn, 0.05 + 0.06 * float(i))
+		var n_copies: int = int(copies.get(curse_name, 1))
+		holder.add_child(RuniKit.label(("В колоде: %d шт." % n_copies) if n_copies > 1 else "В колоде: 1 шт.", Vector2(cx - 10.0, cy + ch + 6.0), Vector2(cw + 20.0, 22), 14, Color("e0a6c8"), HORIZONTAL_ALIGNMENT_CENTER, false))
+		var del_btn := Button.new()
+		del_btn.text = "УДАЛИТЬ"
+		del_btn.position = Vector2(cx + cw * 0.5 - 70.0, cy + ch + 30.0)
+		del_btn.size = Vector2(140, 30)
+		del_btn.add_theme_font_size_override("font_size", 13)
+		_game._style_clean_gothic_button(del_btn, Color("c26a8a"))
+		holder.add_child(del_btn)
+		var do_remove := func() -> void:
+			if overlay.has_meta("curse_removed"):
+				return
+			# За один визит удаляется ровно одна физическая карта.
 			var removed_one = false
 			for pile in [_game.deck, _game.discard, _game.hand, _game.exhaust_pile]:
 				if not removed_one and pile.has(curse_name):
@@ -2338,17 +2381,30 @@ func _show_curse_removal_chooser(return_to_shop: bool = false) -> void:
 			if not removed_one:
 				_game._show_dialogue("Эта карта уже не находится в колоде.", 2.0, Color("e8bd7d"))
 				return
+			overlay.set_meta("curse_removed", true)
 			_game.quest_counters["curses_removed"] = int(_game.quest_counters.get("curses_removed", 0)) + 1
-			overlay.queue_free()
-			_game.save_run_file()
-			if return_to_shop: _game.show_shop_room(true)
-			else: _game.show_map())
-		overlay.add_child(remove_btn)
+			_game._show_dialogue("Проклятие «%s» сгорело в пламени." % curse_name, 2.4, Color("9bd8aa"))
+			# Карта сгорает: вспышка и растворение, затем возврат.
+			card_btn.pivot_offset = card_btn.size * 0.5
+			var tw: Tween = card_btn.create_tween()
+			tw.set_parallel(true)
+			tw.tween_property(card_btn, "modulate", Color(2.2, 1.4, 0.6, 0.0), 0.45)
+			tw.tween_property(card_btn, "scale", Vector2(0.75, 0.75), 0.45)
+			tw.tween_property(card_btn, "position:y", card_btn.position.y - 40.0, 0.45)
+			tw.chain().tween_callback(func() -> void:
+				if is_instance_valid(overlay):
+					overlay.queue_free()
+				_game.save_run_file()
+				if return_to_shop: _game.show_shop_room(true)
+				else: _game.show_map())
+		card_btn.pressed.connect(do_remove)
+		del_btn.pressed.connect(do_remove)
 	var cancel = Button.new()
-	cancel.text = "Не удалять"
-	cancel.position = Vector2(_game.VW * 0.5 - 100, 220 + curse_names.size() * 58 + 28)
-	cancel.size = Vector2(200, 44)
-	_game.style_button(cancel, Color("68708b"))
+	cancel.text = "НЕ УДАЛЯТЬ"
+	cancel.position = Vector2(_game.VW * 0.5 - 140, float(_game.VH) - 110.0)
+	cancel.size = Vector2(280, 52)
+	cancel.add_theme_font_size_override("font_size", 17)
+	_game._style_clean_gothic_button(cancel, Color("8d86a6"))
 	cancel.pressed.connect(func() -> void:
 		overlay.queue_free()
 		if return_to_shop: _game.show_shop_room(true)
@@ -2416,6 +2472,9 @@ func show_rest_room() -> void:
 	_game.add_child(overlay)
 	_bind_room_escape_action(overlay, true)
 	_game._add_scene_backdrop(overlay, _game.CAMPFIRE_REFUGE_ART, 0.68)
+	# V85: искры, дым и тёплое мерцание костра (сразу над фоном, под текстом и кнопками).
+	var amb_fx = _game._architecture_modules.get("ambient_fx")
+	if amb_fx != null: amb_fx.decorate_campfire(overlay)
 
 	# Title and vitals float over the camp artwork; the fire remains the visual centre.
 	var title = Label.new()
