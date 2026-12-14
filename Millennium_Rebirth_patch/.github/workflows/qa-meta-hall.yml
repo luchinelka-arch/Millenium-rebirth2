@@ -1,0 +1,272 @@
+name: Godot 4.7.2 - QA (Зал предков, d6, золото + смоук-тесты)
+
+on:
+  push:
+    branches:
+      - architecture/v55.3-modular
+      - fix/escape-race-cancel-softlock
+      - fix/ui-revisions-from-screenshots
+    paths:
+      - "game/**"
+      - "tools/**"
+      - ".github/workflows/qa-meta-hall.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "game/**"
+      - "tools/**"
+      - ".github/workflows/qa-meta-hall.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout without automatic LFS downloads
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Check generated data is up to date (heritage and meta content)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPYCACHEPREFIX="$RUNNER_TEMP/pycache"
+          python3 tools/gen_heritage.py --check
+          python3 tools/gen_meta_content.py --check
+
+      - name: Static GDScript check (brackets, indents, unknown _game names)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPYCACHEPREFIX="$RUNNER_TEMP/pycache"
+          python3 tools/check_gd.py --root game \
+            scripts/systems/meta_hall_service.gd scripts/ui/hall_ui.gd scripts/ui/d6_die.gd \
+            scripts/data/meta_content_data.gd scripts/data/heritage_data.gd tools/tests/meta_hall_smoke.gd
+
+      - name: Verify hooks are installed (apply_hooks must change nothing)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPYCACHEPREFIX="$RUNNER_TEMP/pycache"
+          python3 tools/apply_hooks.py --root game --check | tee "$RUNNER_TEMP/hooks.log"
+          grep -F "файлов к изменению — 0 из" "$RUNNER_TEMP/hooks.log"
+
+      - name: Download the pinned Godot 4.7.2 runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          git lfs install
+          git lfs fetch origin "$GITHUB_SHA" --include="Godot_v4.7.2-stable_linux.x86_64 (1).zip"
+          git lfs checkout
+          test "$(stat -c%s "Godot_v4.7.2-stable_linux.x86_64 (1).zip")" -gt 50000000
+          mkdir -p "$RUNNER_TEMP/godot"
+          unzip -q "Godot_v4.7.2-stable_linux.x86_64 (1).zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" --version
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Import project and check GDScript
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/godot-home"
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --editor --path game --quit 2>&1 | tee "$RUNNER_TEMP/editor-import.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" "$RUNNER_TEMP/editor-import.log"; then
+            echo "Godot editor import found a script error."
+            exit 1
+          fi
+
+      - name: Verify the cleared-node checkmark asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/v60_checkmark_smoke.gd 2>&1 | tee "$RUNNER_TEMP/v60-checkmark.log"
+          grep -F "V60_CHECKMARK_SUMMARY passed=1 failed=0" "$RUNNER_TEMP/v60-checkmark.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/v60-checkmark.log"; then
+            echo "Cleared-node checkmark smoke test encountered a Godot script/type error."
+            exit 1
+          fi
+
+      - name: Check V60 UI pack validator syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPYCACHEPREFIX="$RUNNER_TEMP/pycache"
+          python3 -m py_compile game/tools/validate_v60_ui_pack.py
+          python3 game/tools/validate_v60_ui_pack.py --help >/dev/null
+
+      - name: Validate V60 UI art pack when available
+        if: ${{ hashFiles('game/assets/ui/v60/v60_ui_pack.zip') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 game/tools/validate_v60_ui_pack.py --archive game/assets/ui/v60/v60_ui_pack.zip --catalog game/scripts/data/game_catalog.gd
+
+      - name: Validate V60 inventory and achievement art in Godot when available
+        if: ${{ hashFiles('game/assets/ui/v60/inventory_v60/inventory_background.png') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/v60_ui_pack_smoke.gd 2>&1 | tee "$RUNNER_TEMP/v60-ui-smoke.log"
+          grep -F "V60_UI_PACK_SMOKE_SUMMARY passed=1 achievement_ids=44 unique_icons=43 empty_slots=5 decorations=12" "$RUNNER_TEMP/v60-ui-smoke.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/v60-ui-smoke.log"; then
+            echo "V60 UI runtime asset smoke test encountered a Godot script/type error."
+            exit 1
+          fi
+
+      - name: Create read-only asset size audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 game/tools/asset_audit.py --output "$RUNNER_TEMP/asset-audit"
+          test -s "$RUNNER_TEMP/asset-audit/asset_audit.md"
+          test -s "$RUNNER_TEMP/asset-audit/asset_inventory.csv"
+
+      - name: Upload read-only asset audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Millenium-Rebirth-Asset-Audit
+          path: ${{ runner.temp }}/asset-audit/
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Test Hall of Ancestors, vows, d6 dice and gold archetype
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/meta_hall_smoke.gd 2>&1 | tee "$RUNNER_TEMP/meta-hall.log"
+          grep -E "META_HALL_SUMMARY passed=[0-9]+ failed=0" "$RUNNER_TEMP/meta-hall.log"
+          if grep -E "META_HALL_FAIL|SCRIPT ERROR|Parse Error|Invalid assignment of property|Invalid access to property|Invalid call" "$RUNNER_TEMP/meta-hall.log"; then
+            echo "Hall of Ancestors test failed or hit a Godot script/type error."
+            exit 1
+          fi
+
+      - name: Run five fresh map-to-combat smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/five_run_smoke.gd 2>&1 | tee "$RUNNER_TEMP/five-runs.log"
+          grep -F "FIVE_RUN_SUMMARY passed=5 failed=0" "$RUNNER_TEMP/five-runs.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/five-runs.log"; then
+            echo "Five-run smoke test encountered a Godot script/type error."
+            exit 1
+          fi
+
+      - name: Test V77 combat softlocks and battle layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/v77_combat_softlock_smoke.gd 2>&1 | tee "$RUNNER_TEMP/v77-combat.log"
+          grep -E "V77_COMBAT_SUMMARY passed=[0-9]+ failed=0" "$RUNNER_TEMP/v77-combat.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property|Invalid access to property" "$RUNNER_TEMP/v77-combat.log"; then
+            echo "V77 combat test encountered a Godot script/type error."
+            exit 1
+          fi
+
+      - name: Test V79 forge, potion bag and shop heal
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/v79_forge_bag_smoke.gd 2>&1 | tee "$RUNNER_TEMP/v79-forge.log"
+          grep -E "V79_FORGE_SUMMARY passed=[0-9]+ failed=0" "$RUNNER_TEMP/v79-forge.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property|Invalid access to property|Invalid call" "$RUNNER_TEMP/v79-forge.log"; then
+            echo "V79 forge/bag test encountered a Godot script/type error."
+            exit 1
+          fi
+
+      - name: Test Escape navigation across screens
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/escape_navigation_smoke.gd 2>&1 | tee "$RUNNER_TEMP/escape-navigation.log"
+          grep -F "ESC_NAV_SUMMARY passed=40 failed=0" "$RUNNER_TEMP/escape-navigation.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/escape-navigation.log"; then
+            echo "Escape navigation test encountered a Godot script/type error."
+            exit 1
+          fi
+
+      - name: Test room, reward and nested Escape navigation
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          "$GODOT" --headless --path game --script res://tools/tests/escape_extended_navigation_smoke.gd 2>&1 | tee "$RUNNER_TEMP/escape-extended.log"
+          grep -F "ESC_EXT_SUMMARY passed=96 failed=0" "$RUNNER_TEMP/escape-extended.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/escape-extended.log"; then
+            echo "Extended Escape navigation test encountered a Godot script/type error."
+            exit 1
+          fi
+      - name: Capture UI review screenshots at Full HD and QHD
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          mkdir -p "$RUNNER_TEMP/ui-screenshots"
+          export HOME="$RUNNER_TEMP/godot-home"
+          export GODOT_SILENCE_ROOT_WARNING=1
+          for resolution in "1920 1080" "2560 1440"; do
+            read -r width height <<< "$resolution"
+            size="${width}x${height}"
+            export UI_SCREENSHOT_DIR="$RUNNER_TEMP/ui-screenshots/$size"
+            export UI_SCREENSHOT_WIDTH="$width"
+            export UI_SCREENSHOT_HEIGHT="$height"
+            mkdir -p "$UI_SCREENSHOT_DIR"
+            xvfb-run -a -s "-screen 0 ${size}x24" "$GODOT" --path game --rendering-method gl_compatibility --resolution "$size" --script res://tools/tests/ui_visual_snapshot.gd 2>&1 | tee "$RUNNER_TEMP/ui-screenshots-$size.log"
+            grep -F "UI_SNAPSHOT_SUMMARY captured=15 failed=0" "$RUNNER_TEMP/ui-screenshots-$size.log"
+            if grep -E "SCRIPT ERROR|Parse Error|Invalid assignment of property" "$RUNNER_TEMP/ui-screenshots-$size.log"; then
+              echo "UI screenshot smoke test encountered a Godot script/type error at $size."
+              exit 1
+            fi
+            test -s "$UI_SCREENSHOT_DIR/01_title.png"
+            test -s "$UI_SCREENSHOT_DIR/13_battle_hud.png"
+          done
+
+      - name: Upload UI review screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Millenium-Rebirth-UI-Screenshots
+          path: ${{ runner.temp }}/ui-screenshots/
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Verify the tested game folder
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f game/project.godot
+          test -f game/node_2d.gd
+          test -d game/assets
+          echo "Godot project files verified for artifact packaging."
+      - name: Upload tested game folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: Millenium-Rebirth-V55_3-meta-hall
+          path: game/
+          if-no-files-found: error
+          retention-days: 1
