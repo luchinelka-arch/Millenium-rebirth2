@@ -12,6 +12,23 @@ var value_text := "?"
 
 var _label: Label = null
 var _time := 0.0
+var _tex: Texture2D = null
+
+## V87: готовая картинка кубика (аметист и золото, пустая грань под число).
+const FACE_PATH := "res://assets/ui/d20/d20_face.png"
+## Центр пустой грани в долях картинки (x, y) — сюда ставится число.
+const FACE_CENTER := Vector2(0.502, 0.545)
+
+func _load_face() -> Texture2D:
+	if ResourceLoader.exists(FACE_PATH):
+		var res: Resource = load(FACE_PATH)
+		if res is Texture2D:
+			return res as Texture2D
+	# Запуск из папки проекта без импорта: читаем файл напрямую.
+	var img: Image = Image.new()
+	if img.load(FACE_PATH) == OK:
+		return ImageTexture.create_from_image(img)
+	return null
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -26,7 +43,25 @@ func _ready() -> void:
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.text = value_text
 	add_child(_label)
+	_tex = _load_face()
+	if _tex != null:
+		_place_label_on_face()
 	set_process(true)
+
+## Рамка картинки внутри контрола (картинка вписана по центру с сохранением пропорций).
+func _tex_rect() -> Rect2:
+	if _tex == null:
+		return Rect2(Vector2.ZERO, size)
+	var k: float = minf(size.x / float(_tex.get_width()), size.y / float(_tex.get_height()))
+	var sz: Vector2 = Vector2(float(_tex.get_width()), float(_tex.get_height())) * k
+	return Rect2((size - sz) * 0.5, sz)
+
+func _place_label_on_face() -> void:
+	var r: Rect2 = _tex_rect()
+	var center: Vector2 = r.position + Vector2(r.size.x * FACE_CENTER.x, r.size.y * FACE_CENTER.y)
+	_label.size = Vector2(120.0, 60.0)
+	_label.position = center - _label.size * 0.5
+	_label.pivot_offset = _label.size * 0.5
 
 func _process(delta: float) -> void:
 	_time += delta
@@ -51,6 +86,40 @@ func _hex_point(center: Vector2, radius: float, angle_deg: float) -> Vector2:
 	return center + Vector2(cos(a), sin(a)) * radius
 
 func _draw() -> void:
+	if _tex != null:
+		_draw_textured()
+		return
+	_draw_vector()
+
+func _draw_textured() -> void:
+	var r: Rect2 = _tex_rect()
+	var c: Vector2 = r.position + r.size * 0.5
+	var pulse: float = 0.6 + 0.4 * sin(_time * 2.4)
+	# Мягкая тень под кубиком.
+	for i in range(5):
+		var k: float = float(i) / 4.0
+		draw_colored_polygon(_ellipse(Vector2(c.x, r.end.y + 4.0), r.size.x * (0.40 - 0.05 * k), 9.0 - 1.4 * k), Color(0, 0, 0, 0.12))
+	# Свечение вокруг (цвет рамки: золото / крит-успех / крит-провал).
+	for i in range(6):
+		var rad: float = r.size.x * (0.50 + 0.035 * float(i))
+		draw_colored_polygon(_hexagon(c, rad), Color(rim_color.r, rim_color.g, rim_color.b, glow * 0.06 * pulse * float(6 - i) / 6.0))
+	draw_texture_rect(_tex, r, false)
+	# Живой блик, скользящий по кубику.
+	var sh: float = fmod(_time * 0.35, 1.6) - 0.3
+	if sh > 0.0 and sh < 1.0:
+		var bx: float = r.position.x + r.size.x * sh
+		draw_line(Vector2(bx, r.position.y + r.size.y * 0.12), Vector2(bx - r.size.x * 0.12, r.position.y + r.size.y * 0.55), Color(1, 1, 1, 0.16), 5.0, true)
+	# Яркая кромка при критическом броске.
+	if rim_width > 4.0:
+		draw_polyline(_close(_hexagon(c, r.size.x * 0.50)), rim_color, rim_width * 0.5, true)
+
+func _close(poly: PackedVector2Array) -> PackedVector2Array:
+	var out: PackedVector2Array = poly.duplicate()
+	if poly.size() > 0:
+		out.append(poly[0])
+	return out
+
+func _draw_vector() -> void:
 	var c := size * 0.5
 	var R := minf(size.x, size.y) * 0.46
 	# Тень под кубиком.
@@ -79,7 +148,7 @@ func _draw() -> void:
 	var light := Vector2(-0.55, -0.83).normalized()
 	for idx in range(faces.size()):
 		var f: Array = faces[idx]
-		var centroid := (f[0] + f[1] + f[2]) / 3.0
+		var centroid: Vector2 = ((f[0] as Vector2) + (f[1] as Vector2) + (f[2] as Vector2)) / 3.0
 		var dir := (centroid - c)
 		var lit := 0.5
 		if dir.length() > 0.01:

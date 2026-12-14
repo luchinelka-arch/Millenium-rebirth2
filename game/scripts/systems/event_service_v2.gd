@@ -397,13 +397,37 @@ func _roll_animation(layer: Control, die: Control, num: Label, flash: ColorRect,
 		_on_roll_finished(layer, die, num, flash, rows, res_lbl, raw, sides, total, outcomes, win, accept_btn, roll_btn))
 
 func _on_roll_finished(layer: Control, die: Control, num: Label, flash: ColorRect, rows: Array, res_lbl: Label, raw: int, sides: int, total: int, outcomes: Array, win: Panel, accept_btn: Button, roll_btn: Button) -> void:
-	# Вспышка на кубике.
-	die.call("set_glow", 1.0)
-	var tf: Tween = layer.create_tween()
-	tf.tween_method(func(v: float) -> void: die.call("set_glow", v), 1.0, 0.3, 0.7)
+	# V87: сначала открываем кнопку «Принять судьбу» и пишем исход — что бы ни случилось с украшениями ниже,
+	# игрок не останется в тупике (раньше падение в скрипте кубика оставляло экран без кнопки).
+	var found: Dictionary = {}
+	for oc0 in outcomes:
+		if total >= int(oc0.get("min", 1)) and total <= int(oc0.get("max", sides)):
+			found = oc0
+			break
+	var text: String = ""
+	if raw == sides:
+		text = "КРИТИЧЕСКИЙ УСПЕХ!"
+	elif raw == 1:
+		text = "КРИТИЧЕСКИЙ ПРОВАЛ"
+	var outcome_text: String = str(found.get("text", ""))
+	res_lbl.text = (text + "\n" if text != "" else "") + outcome_text
+	res_lbl.modulate.a = 1.0
+	roll_btn.visible = false
+	accept_btn.visible = true
+	accept_btn.disabled = false
+	accept_btn.modulate.a = 1.0
 
-	# Подсветка строки исхода.
-	for i in range(rows.size()):
+	var ach = _game._architecture_modules.get("achievements_v2")
+	if ach != null:
+		ach.on_dice(raw, sides)
+
+	# Украшения: подсветка кубика и строки исхода, критические эффекты.
+	if is_instance_valid(die) and die.has_method("set_glow"):
+		die.call("set_glow", 1.0)
+		var tf: Tween = layer.create_tween()
+		tf.tween_method(func(v: float) -> void:
+			if is_instance_valid(die): die.call("set_glow", v), 1.0, 0.3, 0.7)
+	for i in range(mini(rows.size(), outcomes.size())):
 		var oc: Dictionary = outcomes[i]
 		var row: Panel = rows[i]
 		if total >= int(oc.get("min", 1)) and total <= int(oc.get("max", sides)):
@@ -412,41 +436,16 @@ func _on_roll_finished(layer: Control, die: Control, num: Label, flash: ColorRec
 			tp.set_loops(3)
 			tp.tween_property(row, "scale", Vector2(1.04, 1.04), 0.25)
 			tp.tween_property(row, "scale", Vector2.ONE, 0.25)
-
-	var text: String = ""
 	if raw == sides:
-		die.call("set_rim", COL_GOLD_LIGHT, 6.0)
-		text = "КРИТИЧЕСКИЙ УСПЕХ!"
+		if die.has_method("set_rim"): die.call("set_rim", COL_GOLD_LIGHT, 6.0)
 		_spawn_burst(win, Vector2(win.size.x * 0.5, win.size.y * 0.5), 24)
 	elif raw == 1:
-		die.call("set_rim", COL_BAD, 6.0)
-		text = "КРИТИЧЕСКИЙ ПРОВАЛ"
+		if die.has_method("set_rim"): die.call("set_rim", COL_BAD, 6.0)
 		var tsh: Tween = layer.create_tween()
 		var base_x: float = die.position.x
 		for k in range(8):
 			tsh.tween_property(die, "position:x", base_x + (8.0 if k % 2 == 0 else -8.0), 0.05)
 		tsh.tween_property(die, "position:x", base_x, 0.05)
-
-	var found: Dictionary = {}
-	for oc in outcomes:
-		if total >= int(oc.get("min", 1)) and total <= int(oc.get("max", sides)):
-			found = oc
-			break
-	var outcome_text: String = str(found.get("text", ""))
-	res_lbl.text = (text + "\n" if text != "" else "") + outcome_text
-	res_lbl.modulate.a = 0.0
-	var tr: Tween = layer.create_tween()
-	tr.tween_property(res_lbl, "modulate:a", 1.0, 0.3)
-
-	roll_btn.visible = false
-	accept_btn.visible = true
-	accept_btn.modulate.a = 0.0
-	var ta: Tween = layer.create_tween()
-	ta.tween_property(accept_btn, "modulate:a", 1.0, 0.3)
-
-	var ach = _game._architecture_modules.get("achievements_v2")
-	if ach != null:
-		ach.on_dice(raw, sides)
 
 func _spawn_burst(parent: Control, center: Vector2, count: int) -> void:
 	for i in range(count):
