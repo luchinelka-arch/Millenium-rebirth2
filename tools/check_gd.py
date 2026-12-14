@@ -56,6 +56,7 @@ def check_file(path: Path, known: set) -> list:
     lines = text.split("\n")
     stack = []
     funcs = {}
+    dict_keys = {}  # строка открытия словаря -> {ключ: строка}
     has_tabs = any(l.startswith("\t") for l in lines)
     for no, raw in enumerate(lines, 1):
         if raw.strip() == "" or raw.lstrip().startswith("#"):
@@ -68,6 +69,14 @@ def check_file(path: Path, known: set) -> list:
         ml: list = []
         code = strip_code(raw, ml)
         depth_before = len(stack)
+        if stack and stack[-1][0] == "{":
+            km = re.match(r'\s*("(?:[^"\\]|\\.)*"|\w+)\s*:', raw)
+            if km and (len(stack) == 1 or stack[-2][0] in "({["):
+                seen = dict_keys.setdefault(stack[-1][1], {})
+                if km.group(1) in seen:
+                    problems.append("%s:%d: ключ %s уже есть в этом словаре (строка %d) — Godot не откроет файл" % (path.name, no, km.group(1), seen[km.group(1)]))
+                else:
+                    seen[km.group(1)] = no
         if ml:
             problems.append("%s:%d: незакрытая кавычка" % (path.name, no))
         for ch in code:
