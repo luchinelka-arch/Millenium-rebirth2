@@ -613,6 +613,7 @@ func _build_battle_atmosphere() -> void:
 		amb_holder.name = "BattleAmbientHolder"
 		amb_holder.add_to_group("battle_scene_backdrop")
 		_game.add_child(amb_holder)
+		amb_holder.set_meta("fx_biome", int(_game.biome_index()))
 		amb.decorate_battle(amb_holder)
 	# тема зоны: лёгкая цветовая вуаль цвета биома
 	_game.zone_tint = ColorRect.new()

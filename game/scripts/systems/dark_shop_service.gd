@@ -118,8 +118,8 @@ func show_dark_shop() -> void:
 	if ResourceLoader.exists(BACKGROUND_PATH): bg_texture = load(BACKGROUND_PATH) as Texture2D
 	if bg_texture != null:
 		var bg = TextureRect.new()
-		bg.texture = bg_texture
 		bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg.texture = bg_texture
 		bg.size = Vector2(_game.VW, _game.VH)
 		bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -196,8 +196,8 @@ func show_dark_shop() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	overlay.add_child(scroll)
 	var content = VBoxContainer.new()
-	content.custom_minimum_size = Vector2(panel_w - 16.0, 0)
-	content.add_theme_constant_override("separation", 10)
+	content.custom_minimum_size = Vector2(panel_w - 24.0, 0)
+	content.add_theme_constant_override("separation", 14)
 	scroll.add_child(content)
 	_add_section(content, "ПРОКЛЯТЫЕ КАРТЫ", "cards", panel_w)
 	_add_section(content, "ТЁМНЫЕ РЕЛИКВИИ", "relics", panel_w)
@@ -275,6 +275,7 @@ func _add_section(content: VBoxContainer, caption: String, kind: String, panel_w
 	var row = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
+	row.custom_minimum_size = Vector2(panel_w - 24.0, 0.0)
 	content.add_child(row)
 	var shown := 0
 	for idx in items.size():
@@ -295,6 +296,8 @@ func _make_slot(kind: String, idx: int, item_name: String, panel_w: float) -> Co
 	var is_card := kind == "cards"
 	var slot_h := 392.0 if is_card else 262.0
 	var slot = Panel.new()
+	slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	slot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	slot.custom_minimum_size = Vector2(slot_w, slot_h)
 	slot.size = Vector2(slot_w, slot_h)
 	slot.clip_contents = true
@@ -315,6 +318,9 @@ func _make_slot(kind: String, idx: int, item_name: String, panel_w: float) -> Co
 		note.text = "Проклятая карта · навсегда в колоду"
 		note.position = Vector2(8.0, y)
 		note.size = Vector2(slot_w - 16.0, 20.0)
+		note.custom_minimum_size = Vector2(0.0, 20.0)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.clip_text = true
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		note.add_theme_font_size_override("font_size", 11)
 		note.add_theme_color_override("font_color", Color("c99ae8"))
@@ -341,11 +347,12 @@ func _make_slot(kind: String, idx: int, item_name: String, panel_w: float) -> Co
 		aura_tw.tween_property(medal, "modulate", Color(1.18, 0.95, 1.25, 1.0), 1.6).set_trans(Tween.TRANS_SINE)
 		aura_tw.tween_property(medal, "modulate", Color(1, 1, 1, 1), 1.6).set_trans(Tween.TRANS_SINE)
 		var icon = TextureRect.new()
-		icon.texture = _item_texture(kind, item_name)
-		icon.position = Vector2(14.0, 14.0)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.size = Vector2(64.0, 64.0)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(60.0, 60.0)
+		icon.texture = _item_texture(kind, item_name)
+		icon.position = Vector2(16.0, 16.0)
+		icon.size = Vector2(60.0, 60.0)
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		medal.add_child(icon)
@@ -354,6 +361,8 @@ func _make_slot(kind: String, idx: int, item_name: String, panel_w: float) -> Co
 		name_lbl.text = item_name
 		name_lbl.position = Vector2(10.0, y)
 		name_lbl.size = Vector2(slot_w - 20.0, 22.0)
+		name_lbl.custom_minimum_size = Vector2(0.0, 22.0)
+		name_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_lbl.clip_text = true
@@ -366,6 +375,7 @@ func _make_slot(kind: String, idx: int, item_name: String, panel_w: float) -> Co
 		desc.text = _item_desc(kind, item_name)
 		desc.position = Vector2(12.0, y)
 		desc.size = Vector2(slot_w - 24.0, 64.0)
+		desc.custom_minimum_size = Vector2(0.0, 64.0)
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		desc.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -472,16 +482,23 @@ func _style_price_button(btn: Button, accent: Color) -> void:
 	btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.45, 0.55))
 	btn.focus_mode = Control.FOCUS_NONE
 
-func _buy(kind: String, idx: int, method: String) -> void:
+func _buy(kind: String, idx: int, method: String, replace_slot: int = -1) -> void:
 	var items: Array = _game.dark_shop_stock.get(kind, [])
 	if idx < 0 or idx >= items.size(): return
 	var item_name := str(items[idx])
 	if item_name == "" or not _item_exists(kind, item_name): return
-	if kind == "potions" and _game.potions.size() >= _game.MAX_POTIONS:
-		_game._show_dialogue("Сумка зелий полна.", 2.4, Color("f0c08a"))
-		return
 	var gold_cost := gold_price(kind, item_name)
 	var blood_cost := blood_price(kind, item_name)
+	if kind == "potions" and _game.potions.size() >= _game.MAX_POTIONS and replace_slot < 0:
+		# Сумка полна: сначала проверяем, хватает ли платы, потом предлагаем заменить зелье.
+		if method == "gold" and _game.gold < gold_cost:
+			_game._shop_need_more_gold()
+			return
+		if method != "gold" and _game.player_hp <= blood_cost:
+			_game._show_dialogue("Тень качает головой: у тебя не хватит крови.", 2.4, Color("e58aa8"))
+			return
+		_game.show_potion_replace_dialog(item_name, func(slot: int) -> void: _buy(kind, idx, method, slot))
+		return
 	if method == "gold":
 		if _game.gold < gold_cost:
 			_game._shop_need_more_gold()
@@ -495,7 +512,11 @@ func _buy(kind: String, idx: int, method: String) -> void:
 	match kind:
 		"cards": _game.deck.append(item_name)
 		"relics": _game._obtain_relic(item_name)
-		"potions": _game.potions.append(item_name)
+		"potions":
+			if replace_slot >= 0 and replace_slot < _game.potions.size():
+				_game.potions[replace_slot] = item_name
+			else:
+				_game.potions.append(item_name)
 		"gear":
 			# Проклятое снаряжение верно своему описанию: приносит ещё одно проклятие в колоду.
 			var curse_pool: Array = _game._curse_card_pool()

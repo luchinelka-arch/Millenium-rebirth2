@@ -56,6 +56,10 @@ func unlock_achievement(id: String) -> void:
 	if not _game.ACHIEVEMENTS.has(id) or _game.has_achievement(id): return
 	_game.meta["achievements"].append(id)
 	_game.save_meta()
+	# V86: некоторые достижения открывают облики Руни.
+	var skins_hook = _game._architecture_modules.get("runi_skins")
+	if skins_hook != null and skins_hook.has_method("on_achievement"):
+		skins_hook.on_achievement(id)
 	if _game.player_visual and is_instance_valid(_game.player_visual):
 		_game.float_text(Vector2(_game.VW/2 - 130, _game.VH*0.22), "Достижение: " + str(_game.ACHIEVEMENTS[id]["name"]), Color(1, 0.9, 0.4))
 func _is_mid_battle_checkpoint() -> bool:

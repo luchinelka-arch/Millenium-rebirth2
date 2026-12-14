@@ -4,6 +4,7 @@ extends "res://scripts/core/game_module_base.gd"
 ## Модуль не хранит состояния: все эффекты выполняет _game.event_resolve().
 
 const Kit = preload("res://scripts/ui/runi_gothic_kit.gd")
+const D20Die = preload("res://scripts/ui/d20_die.gd")
 const COL_BG := Color(0.025, 0.020, 0.045, 0.97)
 const COL_GOLD := Color("e0bd79")
 const COL_GOLD_LIGHT := Color("f0d7a4")
@@ -271,25 +272,21 @@ func _show_dice(ev: Dictionary, dice: Dictionary, overlay: Control) -> void:
 	head.add_theme_color_override("font_color", COL_GOLD)
 	win.add_child(head)
 
-	# Кубик слева.
-	var die: Panel = Panel.new()
-	die.size = Vector2(200, 200)
-	die.position = Vector2(90, 150)
-	die.pivot_offset = Vector2(100, 100)
-	var die_sb: StyleBoxFlat = _panel_style(Color(0.10, 0.07, 0.16), COL_GOLD, 3, 30, true)
-	die.add_theme_stylebox_override("panel", die_sb)
+	# Кубик слева: детализированный d20 (scripts/ui/d20_die.gd).
+	var die: Control = Control.new()
+	die.set_script(D20Die)
+	die.size = Vector2(220, 240)
+	die.position = Vector2(80, 130)
+	die.pivot_offset = Vector2(110, 120)
 	win.add_child(die)
-	var num: Label = Label.new()
-	num.text = "?"
-	num.size = Vector2(200, 200)
-	num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	num.add_theme_font_size_override("font_size", 72)
-	num.add_theme_color_override("font_color", COL_GOLD_LIGHT)
-	die.add_child(num)
+	var num: Label = die.get("_label") as Label
+	if num == null:
+		num = Label.new()
+		die.add_child(num)
+	# Вспышка при остановке — теперь через свечение кубика, а не квадрат поверх него.
 	var flash: ColorRect = ColorRect.new()
+	flash.size = Vector2.ZERO
 	flash.color = Color(1, 1, 1, 0.0)
-	flash.size = Vector2(200, 200)
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	die.add_child(flash)
 
@@ -381,7 +378,7 @@ func _show_dice(ev: Dictionary, dice: Dictionary, overlay: Control) -> void:
 			eff_out["_dice"] = true
 		_game.event_resolve(eff_out, overlay, cur_ev_type))
 
-func _roll_animation(layer: Control, die: Panel, num: Label, flash: ColorRect, rows: Array, res_lbl: Label, raw: int, sides: int, total: int, outcomes: Array, win: Panel, accept_btn: Button, roll_btn: Button, state: Dictionary) -> void:
+func _roll_animation(layer: Control, die: Control, num: Label, flash: ColorRect, rows: Array, res_lbl: Label, raw: int, sides: int, total: int, outcomes: Array, win: Panel, accept_btn: Button, roll_btn: Button, state: Dictionary) -> void:
 	var t: Tween = layer.create_tween()
 	var steps: int = 20
 	for i in range(steps):
@@ -399,11 +396,11 @@ func _roll_animation(layer: Control, die: Panel, num: Label, flash: ColorRect, r
 		num.text = str(raw)
 		_on_roll_finished(layer, die, num, flash, rows, res_lbl, raw, sides, total, outcomes, win, accept_btn, roll_btn))
 
-func _on_roll_finished(layer: Control, die: Panel, num: Label, flash: ColorRect, rows: Array, res_lbl: Label, raw: int, sides: int, total: int, outcomes: Array, win: Panel, accept_btn: Button, roll_btn: Button) -> void:
+func _on_roll_finished(layer: Control, die: Control, num: Label, flash: ColorRect, rows: Array, res_lbl: Label, raw: int, sides: int, total: int, outcomes: Array, win: Panel, accept_btn: Button, roll_btn: Button) -> void:
 	# Вспышка на кубике.
+	die.call("set_glow", 1.0)
 	var tf: Tween = layer.create_tween()
-	flash.color = Color(1, 1, 1, 1.0)
-	tf.tween_property(flash, "color:a", 0.0, 0.45)
+	tf.tween_method(func(v: float) -> void: die.call("set_glow", v), 1.0, 0.3, 0.7)
 
 	# Подсветка строки исхода.
 	for i in range(rows.size()):
@@ -416,23 +413,19 @@ func _on_roll_finished(layer: Control, die: Panel, num: Label, flash: ColorRect,
 			tp.tween_property(row, "scale", Vector2(1.04, 1.04), 0.25)
 			tp.tween_property(row, "scale", Vector2.ONE, 0.25)
 
-	var sb_die: StyleBoxFlat = _panel_style(Color(0.10, 0.07, 0.16), COL_GOLD, 3, 30, true)
 	var text: String = ""
 	if raw == sides:
-		sb_die.border_color = COL_GOLD_LIGHT
-		sb_die.set_border_width_all(6)
+		die.call("set_rim", COL_GOLD_LIGHT, 6.0)
 		text = "КРИТИЧЕСКИЙ УСПЕХ!"
 		_spawn_burst(win, Vector2(win.size.x * 0.5, win.size.y * 0.5), 24)
 	elif raw == 1:
-		sb_die.border_color = COL_BAD
-		sb_die.set_border_width_all(6)
+		die.call("set_rim", COL_BAD, 6.0)
 		text = "КРИТИЧЕСКИЙ ПРОВАЛ"
 		var tsh: Tween = layer.create_tween()
 		var base_x: float = die.position.x
 		for k in range(8):
 			tsh.tween_property(die, "position:x", base_x + (8.0 if k % 2 == 0 else -8.0), 0.05)
 		tsh.tween_property(die, "position:x", base_x, 0.05)
-	die.add_theme_stylebox_override("panel", sb_die)
 
 	var found: Dictionary = {}
 	for oc in outcomes:

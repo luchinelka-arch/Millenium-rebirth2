@@ -68,17 +68,93 @@ func show_quests_panel() -> void:
 			var row: Button = _game._make_quest_row(cqd, true)
 			row.custom_minimum_size = Vector2(minf(440.0, (strip.size.x - 60.0) / float(companion.size())), 84)
 			hb.add_child(row)
+	_add_quest_close_buttons(dim, board, bw, bh)
+	_game._animate_modal_entrance(board)
+
+## Кнопки закрытия журнала: большая «ЗАКРЫТЬ» снизу и крестик в правом верхнем углу.
+func _add_quest_close_buttons(dim: Control, board: Control, bw: float, bh: float) -> void:
+	var close_fn := func() -> void:
+		if is_instance_valid(dim):
+			dim.queue_free()
+		if _game.settings_panel == dim:
+			_game.settings_panel = null
 	var close := Button.new()
+	close.name = "QuestPanelCloseButton"
 	close.text = "ЗАКРЫТЬ"
 	close.position = Vector2((bw - 260.0) / 2.0, bh - 70.0)
 	close.size = Vector2(260, 52)
 	close.add_theme_font_size_override("font_size", 18)
 	_game._style_clean_gothic_button(close, Kit.GOLD)
-	close.pressed.connect(func() -> void:
-		dim.queue_free()
-		_game.settings_panel = null)
+	close.pressed.connect(close_fn)
 	board.add_child(close)
-	_game._animate_modal_entrance(board)
+	var cross := Button.new()
+	cross.name = "QuestPanelCrossButton"
+	cross.text = "✕"
+	cross.tooltip_text = "Закрыть журнал (Esc)"
+	cross.position = Vector2(bw - 58.0, 12.0)
+	cross.size = Vector2(44, 44)
+	cross.add_theme_font_size_override("font_size", 22)
+	_game._style_clean_gothic_button(cross, Kit.BAD)
+	cross.z_index = 20
+	cross.pressed.connect(close_fn)
+	board.add_child(cross)
+
+## Строка квеста спутника в ленте «Истории спутников». Выполненный — по клику забирается награда.
+func _make_quest_row(q: Dictionary, _active: bool) -> Button:
+	var board_mod = _game._architecture_modules.get("quest_board")
+	var qid: String = str(q.get("id", ""))
+	var st: Dictionary = _game.active_quests.get(qid, {})
+	var done: bool = bool(st.get("done", false))
+	var goal: int = maxi(1, int(q.get("goal", 1)))
+	var prog: int = mini(goal, int(st.get("progress", 0)))
+	var row := Button.new()
+	row.name = "CompanionQuestRow"
+	row.custom_minimum_size = Vector2(380, 84)
+	row.focus_mode = Control.FOCUS_NONE
+	row.clip_contents = true
+	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var edge: Color = Kit.GOOD if done else Color("9874c8")
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var bg := Color(0.10, 0.20, 0.12, 0.96) if done else Color(0.09, 0.06, 0.15, 0.96)
+		if state == "hover":
+			bg = bg.lightened(0.12)
+		row.add_theme_stylebox_override(state, board_mod.box(bg, edge, 2 if state == "hover" else 1, 8))
+	var title: Label = board_mod.make_label(str(q.get("name", "Поручение спутника")), Vector2(12, 6), Vector2(300, 22), 16, Kit.GOLD_LIGHT, HORIZONTAL_ALIGNMENT_LEFT, false)
+	title.clip_text = true
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(title)
+	var desc: Label = board_mod.make_label(str(q.get("desc", "")), Vector2(12, 30), Vector2(356, 26), 12, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_LEFT, false)
+	desc.clip_text = true
+	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(desc)
+	var foot_text: String = "ЗАБРАТЬ НАГРАДУ" if done else "Этаж %d / %d" % [prog, goal]
+	var foot: Label = board_mod.make_label(foot_text, Vector2(12, 58), Vector2(356, 20), 13, Kit.GOOD if done else Kit.VIOLET_LIGHT, HORIZONTAL_ALIGNMENT_LEFT, false)
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(foot)
+	if done:
+		row.pressed.connect(func() -> void:
+			row.disabled = true
+			_game._claim_quest_reward(q))
+	else:
+		row.tooltip_text = "Поручение спутника: идёт, пока ты поднимаешься по этажам."
+	return row
+
+## Отказ от взятого поручения: свиток снимается с журнала, доска подбирает вместо него новое.
+## Отказанное поручение до конца забега на доске не появится.
+func abandon_quest(qid: String) -> bool:
+	var board_mod = _game._architecture_modules.get("quest_board")
+	if board_mod == null or qid.begins_with("cq_") or not _game.active_quests.has(qid):
+		return false
+	var st: Dictionary = _game.active_quests[qid]
+	if bool(st.get("done", false)):
+		return false
+	return bool(board_mod.abandon(qid))
+
+func show_quests_panel_refresh() -> void:
+	if _game.settings_panel != null and is_instance_valid(_game.settings_panel):
+		_game.settings_panel.queue_free()
+		_game.settings_panel = null
+	show_quests_panel()
 
 func _make_taken_scroll(parent: Control, d: Dictionary, pos: Vector2, w: float, rot: float, idx: int) -> void:
 	var board_mod = _game._architecture_modules.get("quest_board")
@@ -167,6 +243,30 @@ func _make_taken_scroll(parent: Control, d: Dictionary, pos: Vector2, w: float, 
 			ftw.tween_property(holder, "modulate:a", 0.0, 0.45)
 			ftw.chain().tween_callback(func() -> void: _game._claim_quest_reward(d)))
 		holder.add_child(btn)
+	if not done and not qid.begins_with("cq_"):
+		var drop := Button.new()
+		drop.name = "AbandonQuestButton"
+		drop.text = "ОТКАЗАТЬСЯ"
+		drop.tooltip_text = "Отказаться от поручения — на доске появится новое."
+		drop.position = Vector2(30, 438)
+		drop.size = Vector2(w - 60.0, 50)
+		drop.add_theme_font_size_override("font_size", 16)
+		_game._style_clean_gothic_button(drop, Kit.BAD)
+		var armed := [false]
+		drop.pressed.connect(func() -> void:
+			if not armed[0]:
+				armed[0] = true
+				drop.text = "ТОЧНО ОТКАЗАТЬСЯ?"
+				drop.create_tween().tween_interval(3.0).finished.connect(func() -> void:
+					if is_instance_valid(drop) and armed[0]:
+						armed[0] = false
+						drop.text = "ОТКАЗАТЬСЯ")
+				return
+			drop.disabled = true
+			if abandon_quest(qid):
+				_game.play_sfx(_game.sfx_hit)
+				_game.show_quests_panel_refresh())
+		holder.add_child(drop)
 	var tw: Tween = holder.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(holder, "position", pos, 0.42).set_delay(0.07 * float(idx)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -497,7 +597,7 @@ func show_bestiary_panel() -> void:
 	_game._style_fantasy_panel(panel, Color("101624"), Color("657ba5"), 16)
 	dim.add_child(panel)
 	var title = Label.new()
-	title.text = "БЕСТИАРИЙ ЗАМКА ЯНДЕКСА"
+	title.text = "БЕСТИАРИЙ ЗАМКА ТЫСЯЧЕЛЕТИЯ"
 	title.position = Vector2(64, 20)
 	title.size = Vector2(860, 30)
 	title.add_theme_font_size_override("font_size", 23)

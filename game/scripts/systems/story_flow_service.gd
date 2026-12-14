@@ -173,9 +173,9 @@ func _add_story_book_page(root: Control, page_path: String, accent: Color, top_o
 	root.add_child(scroll)
 	var page = TextureRect.new()
 	page.name = "StoryBookPageTexture"
-	page.texture = texture
 	page.custom_minimum_size = Vector2(page_width, page_height)
 	page.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	page.texture = texture
 	page.size = Vector2(page_width, page_height)
 	page.stretch_mode = TextureRect.STRETCH_SCALE
 	page.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR

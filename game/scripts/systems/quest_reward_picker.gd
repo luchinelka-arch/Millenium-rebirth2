@@ -183,10 +183,6 @@ func _show_relic_pick(title: String, then: Callable) -> void:
 # ---------- зелья ----------
 
 func _show_potion_pick(title: String, then: Callable) -> void:
-	if _game.potions.size() >= _game.MAX_POTIONS:
-		_game._show_dialogue("Сумка для зелий полна — зелье из награды пропало.", 3.0, Color(1, 0.8, 0.5))
-		then.call()
-		return
 	var pk: Array = _game._architecture_modules["relic_fx"].reward_potion_pool().duplicate()
 	pk.shuffle()
 	var offered: int = mini(3, pk.size())
@@ -211,8 +207,15 @@ func _show_potion_pick(title: String, then: Callable) -> void:
 				return
 			if _game.potions.size() < _game.MAX_POTIONS:
 				_game.potions.append(pname)
-			_game.save_run_file()
-			_close(overlay, then))
+				_game.save_run_file()
+				_close(overlay, then)
+			else:
+				# Сумка полна: игрок решает, какое зелье заменить, или оставляет всё как есть.
+				_game.show_potion_replace_dialog(pname, func(slot: int) -> void:
+					if slot >= 0 and slot < _game.potions.size():
+						_game.potions[slot] = pname
+					_game.save_run_file()
+					_close(overlay, then)))
 	_decline_button(overlay, then, 230.0 + ch + 70.0)
 
 # ---------- спутник ----------
@@ -234,8 +237,8 @@ func _show_companion_offer(npc: String, then: Callable) -> void:
 	var portrait_tex: Texture2D = _game._load_pixel_png(str(_game.COMPANION_SPRITES.get(npc, "")))
 	if portrait_tex != null:
 		var pic := TextureRect.new()
-		pic.texture = portrait_tex
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.texture = portrait_tex
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE

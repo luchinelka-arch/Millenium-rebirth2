@@ -282,6 +282,8 @@ func show_shop_room(is_reroll := false) -> void:
 			_game.settings_panel = null)
 	_bind_room_escape_action(overlay)
 	_game._add_scene_backdrop(overlay, _game.SHOP_BACKGROUND_ART, 0.68)
+	var amb_shop = _game._architecture_modules.get("ambient_fx")
+	if amb_shop != null: amb_shop.decorate_shop(overlay)
 
 	# The merchant is painted into the scene art. No duplicate merchant card or oversized black window.
 	var shop_x = _game.VW * 0.46
@@ -587,10 +589,10 @@ func show_shop_room(is_reroll := false) -> void:
 		ebtn.add_child(gear_inner_backing)
 		var gear_art = TextureRect.new()
 		gear_art.name = "GearArt"
-		gear_art.texture = _game._fit_ui_icon_texture(_game._equipment_art_texture(ename, slot), Vector2i(64, 64))
-		gear_art.position = Vector2((equip_w - 64.0) * 0.5, 25.0)
+		gear_art.position = Vector2((equip_w - 56.0) * 0.5, 16.0)
 		gear_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		gear_art.size = Vector2(64, 64)
+		gear_art.texture = _game._fit_ui_icon_texture(_game._equipment_art_texture(ename, slot), Vector2i(56, 56))
+		gear_art.size = Vector2(56, 56)
 		gear_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		gear_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		gear_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -599,8 +601,8 @@ func show_shop_room(is_reroll := false) -> void:
 			var curse_badge = Label.new()
 			curse_badge.name = "ShopEquipmentCurseBadge"
 			curse_badge.text = "ПРОКЛЯТИЕ"
-			curse_badge.position = Vector2(22, 89)
-			curse_badge.size = Vector2(equip_w - 44.0, 13)
+			curse_badge.position = Vector2(30, 72)
+			curse_badge.size = Vector2(equip_w - 60.0, 13)
 			curse_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			curse_badge.add_theme_font_size_override("font_size", 9)
 			curse_badge.add_theme_color_override("font_color", Color("f08bb8"))
@@ -609,8 +611,8 @@ func show_shop_room(is_reroll := false) -> void:
 		var ename_lbl = Label.new()
 		ename_lbl.name = "ShopEquipmentTitle"
 		ename_lbl.text = ename
-		ename_lbl.position = Vector2(22, 104)
-		ename_lbl.size = Vector2(equip_w - 44.0, 29)
+		ename_lbl.position = Vector2(30, 74)
+		ename_lbl.size = Vector2(equip_w - 60.0, 26)
 		var equip_name_font = 14 if ename.length() <= 18 else (12 if ename.length() <= 25 else 11)
 		ename_lbl.add_theme_font_size_override("font_size", equip_name_font)
 		ename_lbl.add_theme_color_override("font_color", Color("f0e5d4"))
@@ -623,8 +625,8 @@ func show_shop_room(is_reroll := false) -> void:
 		var rarity_lbl = Label.new()
 		rarity_lbl.name = "ShopEquipmentRarity"
 		rarity_lbl.text = str(_game.RARITY_NAMES.get(rarity, rarity)).to_upper()
-		rarity_lbl.position = Vector2(22, 134)
-		rarity_lbl.size = Vector2(equip_w - 44.0, 15)
+		rarity_lbl.position = Vector2(30, 100)
+		rarity_lbl.size = Vector2(equip_w - 60.0, 14)
 		rarity_lbl.add_theme_font_size_override("font_size", 11)
 		rarity_lbl.add_theme_color_override("font_color", rarity_tint)
 		rarity_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -634,8 +636,8 @@ func show_shop_room(is_reroll := false) -> void:
 		# длинные эффекты больше не выходят за рамку карточки.
 		var compare_scroll = ScrollContainer.new()
 		compare_scroll.name = "ShopEquipmentDescriptionViewport"
-		compare_scroll.position = Vector2(22, 156)
-		compare_scroll.size = Vector2(equip_w - 44.0, 54)
+		compare_scroll.position = Vector2(30, 116)
+		compare_scroll.size = Vector2(equip_w - 60.0, 52)
 		compare_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		# Shop effects are deliberately wrapped into the card; no intrusive scrollbar on the frame.
 		compare_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -643,7 +645,7 @@ func show_shop_room(is_reroll := false) -> void:
 		compare_scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ebtn.add_child(compare_scroll)
 		var compare_content = VBoxContainer.new()
-		compare_content.custom_minimum_size = Vector2(equip_w - 48.0, 0)
+		compare_content.custom_minimum_size = Vector2(equip_w - 64.0, 0)
 		compare_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		compare_content.add_theme_constant_override("separation", 5)
 		compare_scroll.add_child(compare_content)
@@ -665,7 +667,7 @@ func show_shop_room(is_reroll := false) -> void:
 			var shop_line = ""
 			for shop_word in shop_paragraph.split(" ", false):
 				var candidate_line = str(shop_word) if shop_line.is_empty() else shop_line + " " + str(shop_word)
-				if not shop_line.is_empty() and candidate_line.length() > 20:
+				if not shop_line.is_empty() and candidate_line.length() > 17:
 					wrapped_shop_description.append(shop_line)
 					shop_line = str(shop_word)
 				else:
@@ -674,7 +676,7 @@ func show_shop_room(is_reroll := false) -> void:
 				wrapped_shop_description.append(shop_line)
 		shop_equipment_description = "\n".join(wrapped_shop_description)
 		edesc_lbl.text = "ЭФФЕКТ\n" + shop_equipment_description
-		edesc_lbl.custom_minimum_size = Vector2(equip_w - 48.0, 0)
+		edesc_lbl.custom_minimum_size = Vector2(equip_w - 64.0, 0)
 		edesc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var description_line_count = shop_equipment_description.split("\n").size() + 1
 		var equipment_desc_font = 12 if description_line_count <= 2 else (11 if description_line_count <= 3 else 10)
@@ -704,11 +706,11 @@ func show_shop_room(is_reroll := false) -> void:
 		# Вместо серой строки — цветное сравнение: что надето и как изменятся показатели.
 		var compare_clip = Control.new()
 		compare_clip.name = "ShopEquipmentCompare"
-		compare_clip.position = Vector2(20, 214)
-		compare_clip.size = Vector2(equip_w - 40.0, 50)
+		compare_clip.position = Vector2(30, 170)
+		compare_clip.size = Vector2(equip_w - 60.0, 60)
 		compare_clip.clip_contents = true
 		compare_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		compare_clip.add_child(build_compare_box(ename, equip_w - 40.0, 10))
+		compare_clip.add_child(build_compare_box(ename, equip_w - 60.0, 10))
 		ebtn.add_child(compare_clip)
 		_game._add_runi_card_frame(ebtn, rarity_tint, rarity)
 		ebtn.tooltip_text = "%s\nРедкость: %s\nЭффект: %s\nСейчас надето: %s\nТекущий эффект: %s\nЦена: %d" % [ename, str(_game.RARITY_NAMES.get(rarity, rarity)), str(_game.EQUIP_DEFS[ename]["desc"]), cur if cur != "—" else "ничего", current_effect_text, price]
@@ -852,16 +854,43 @@ func show_shop_room(is_reroll := false) -> void:
 	var quest_btn = Button.new()
 	quest_btn.name = "ShopQuestBoardButton"
 	var board_offers: int = int(_game._architecture_modules["quest_board"].offer_count())
-	quest_btn.text = "ДОСКА ОБЪЯВЛЕНИЙ · %d" % board_offers if board_offers > 0 else "ДОСКА ОБЪЯВЛЕНИЙ"
-	quest_btn.tooltip_text = "Бесплатные поручения: возьми свиток — квест появится во вкладке «Квесты»."
+	# Надпись в две строки внутри кнопки (раньше длинное имя вылезало на соседние тексты);
+	# число свитков — отдельный значок в углу.
+	quest_btn.text = "ДОСКА\nОБЪЯВЛЕНИЙ"
+	quest_btn.clip_text = true
+	quest_btn.tooltip_text = "Бесплатные поручения: возьми свиток — квест появится в журнале (Q)."
 	quest_btn.position = Vector2(action_x, action_y)
 	quest_btn.size = Vector2(action_w, 56)
-	quest_btn.add_theme_font_size_override("font_size", 14)
+	quest_btn.add_theme_font_size_override("font_size", 13)
+	quest_btn.add_theme_constant_override("line_spacing", -2)
 	_game._style_clean_gothic_button(quest_btn, Color("c79a52"))
 	quest_btn.pressed.connect(func() -> void:
 		_game._architecture_modules["quest_board"].show_board(func() -> void:
 			if is_instance_valid(overlay): overlay.queue_free()
 			_game.show_shop_room(true)))
+	if board_offers > 0:
+		var offer_badge := Panel.new()
+		offer_badge.name = "BoardOffersBadge"
+		offer_badge.size = Vector2(24, 24)
+		offer_badge.position = Vector2(action_w - 16.0, -9.0)
+		offer_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		offer_badge.z_index = 5
+		var obs := StyleBoxFlat.new()
+		obs.bg_color = Color("c79a52")
+		obs.border_color = Color("3a2610")
+		obs.set_border_width_all(2)
+		obs.set_corner_radius_all(12)
+		offer_badge.add_theme_stylebox_override("panel", obs)
+		var ob_lbl := Label.new()
+		ob_lbl.text = str(board_offers)
+		ob_lbl.size = Vector2(24, 24)
+		ob_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ob_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		ob_lbl.add_theme_font_size_override("font_size", 14)
+		ob_lbl.add_theme_color_override("font_color", Color("1a1008"))
+		ob_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		offer_badge.add_child(ob_lbl)
+		quest_btn.add_child(offer_badge)
 	overlay.add_child(quest_btn)
 
 	var heal_btn = Button.new()
@@ -1011,9 +1040,9 @@ func _build_shop_potion_shelf(overlay: Control, shop_content: Control, content_w
 		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(glow)
 		var icon = TextureRect.new()
-		icon.texture = _potion_texture(pname)
 		icon.position = Vector2(14.0, 14.0)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.texture = _potion_texture(pname)
 		icon.size = Vector2(60.0, 60.0)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1049,20 +1078,23 @@ func _build_shop_potion_shelf(overlay: Control, shop_content: Control, content_w
 		buy.size = Vector2(slot_w - 28.0, 34.0)
 		buy.add_theme_font_size_override("font_size", 14)
 		var bag_full: bool = _game.potions.size() >= _game.MAX_POTIONS
-		_game._style_clean_gothic_button(buy, Color("d45a62") if (_game.gold < price or bag_full) else Color("55bd78"))
-		if bag_full: buy.tooltip_text = "Сумка зелий полна"
+		_game._style_clean_gothic_button(buy, Color("d45a62") if _game.gold < price else (Color("d8a24a") if bag_full else Color("55bd78")))
+		if bag_full: buy.tooltip_text = "Сумка полна: при покупке можно заменить одно из зелий"
 		var pi := i
-		buy.pressed.connect(func() -> void:
-			if _game.potions.size() >= _game.MAX_POTIONS:
-				_game._show_dialogue("Сумка зелий полна — выпейте или выбросьте одно.", 2.4, Color("f0c08a"))
-				return
+		var finish_buy := func(replace_slot: int) -> void:
+			if pi >= _game.shop_potions.size() or str(_game.shop_potions[pi]) == "": return
 			if _game.gold < price:
 				_game._shop_need_more_gold()
 				return
-			if pi >= _game.shop_potions.size() or str(_game.shop_potions[pi]) == "": return
 			_game.gold -= price
 			_game._play_shop_purchase_sound()
-			_game.potions.append(str(_game.shop_potions[pi]))
+			if replace_slot >= 0 and replace_slot < _game.potions.size():
+				_game.potions[replace_slot] = str(_game.shop_potions[pi])
+			elif _game.potions.size() < _game.MAX_POTIONS:
+				_game.potions.append(str(_game.shop_potions[pi]))
+			else:
+				_game.gold += price
+				return
 			_game.shop_potions[pi] = ""
 			_game.quest_counters["purchases"] = int(_game.quest_counters.get("purchases", 0)) + 1
 			var heritage = _game._architecture_modules.get("heritage")
@@ -1072,7 +1104,16 @@ func _build_shop_potion_shelf(overlay: Control, shop_content: Control, content_w
 			_game.check_quests()
 			_game.save_run_file()
 			overlay.queue_free()
-			_game.show_shop_room(true))
+			_game.show_shop_room(true)
+		buy.pressed.connect(func() -> void:
+			if pi >= _game.shop_potions.size() or str(_game.shop_potions[pi]) == "": return
+			if _game.gold < price:
+				_game._shop_need_more_gold()
+				return
+			if _game.potions.size() >= _game.MAX_POTIONS:
+				_game.show_potion_replace_dialog(str(_game.shop_potions[pi]), func(slot: int) -> void: finish_buy.call(slot))
+				return
+			finish_buy.call(-1))
 		card.add_child(buy)
 
 func _build_dark_shop_door(overlay: Control) -> void:
@@ -1177,6 +1218,8 @@ func show_event_room() -> void:
 			_game.settings_panel = null)
 	_bind_room_escape_action(overlay)
 	_game._add_scene_backdrop(overlay, _game._event_scene_texture(ev), 0.62)
+	var amb_ev = _game._architecture_modules.get("ambient_fx")
+	if amb_ev != null: amb_ev.decorate_event(overlay)
 
 	var ev2 = _game._architecture_modules.get("events_v2")
 	if ev2 != null:
@@ -1595,9 +1638,9 @@ func _show_optional_event_rewards(rewards: Array, reward_index: int, outcome_lin
 	head.add_theme_color_override("font_color", Color("b99ae9"))
 	overlay.add_child(head)
 	var item_art = TextureRect.new()
-	item_art.texture = _game._fit_ui_icon_texture(art_texture, Vector2i(190, 190))
 	item_art.position = Vector2(content_x + 24.0, 232)
 	item_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	item_art.texture = _game._fit_ui_icon_texture(art_texture, Vector2i(190, 190))
 	item_art.size = Vector2(190, 190)
 	item_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	item_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1640,7 +1683,7 @@ func _show_optional_event_rewards(rewards: Array, reward_index: int, outcome_lin
 		var current_equip_name = str(_game.equipment.get(reward_slot_compare, "—"))
 		var current_equip_desc = "Пусто" if current_equip_name == "—" else str(_game.EQUIP_DEFS.get(current_equip_name, {}).get("desc", "—"))
 		var compare_panel = Panel.new()
-		compare_panel.position = Vector2(content_x + 18.0, 470.0)
+		compare_panel.position = Vector2(content_x + 18.0, 456.0)
 		compare_panel.size = Vector2(content_w - 36.0, 112.0)
 		_game._style_fantasy_panel(compare_panel, Color(0.025, 0.032, 0.065, 0.94), Color("6786af"), 8)
 		compare_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2006,9 +2049,9 @@ func _build_chest_equipment_card(item_name: String, overlay: Control, card_size:
 	# The old 92x92 image starting at y=10 crossed the top inner ornament;
 	# the outer Button clip could not constrain it to the frame's inner opening.
 	const REWARD_ART_SIZE := 64.0
-	art.texture = _game._fit_ui_icon_texture(_game._equipment_art_texture(item_name, slot), Vector2i(60, 60))
 	art.position = Vector2((card_size.x - REWARD_ART_SIZE) * 0.5, 32.0)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.texture = _game._fit_ui_icon_texture(_game._equipment_art_texture(item_name, slot), Vector2i(60, 60))
 	art.size = Vector2(REWARD_ART_SIZE, REWARD_ART_SIZE)
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -2110,6 +2153,8 @@ func show_chest_room() -> void:
 		if _game.settings_panel == overlay: _game.settings_panel = null)
 	_bind_room_escape_action(overlay)
 	_game._add_scene_backdrop(overlay, _game.CUSTOM_CHEST_BACKGROUND_ART, 0.25)
+	var amb_chest = _game._architecture_modules.get("ambient_fx")
+	if amb_chest != null: amb_chest.decorate_chest(overlay)
 	var header = Panel.new()
 	header.position = Vector2(_game.VW * 0.5 - 300.0, 44.0)
 	header.size = Vector2(600.0, 88.0)
@@ -2208,9 +2253,9 @@ func show_chest_room() -> void:
 		# Match equipment rewards: the relic illustration must stay within the
 		# inner opening and not overlap the rarity frame's upper ornament.
 		const RELIC_REWARD_ART_SIZE := 64.0
-		art.texture = _game._fit_ui_icon_texture(_game._relic_art_texture(chest_relic_name, relic_rarity), Vector2i(60, 60))
 		art.position = Vector2((card_width - RELIC_REWARD_ART_SIZE) * 0.5, 32.0)
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.texture = _game._fit_ui_icon_texture(_game._relic_art_texture(chest_relic_name, relic_rarity), Vector2i(60, 60))
 		art.size = Vector2(RELIC_REWARD_ART_SIZE, RELIC_REWARD_ART_SIZE)
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -2422,9 +2467,9 @@ func _make_campfire_action_button(parent: Control, pos: Vector2, button_size: Ve
 	_game.style_button(btn, accent, false)
 	if icon_texture != null:
 		var icon = TextureRect.new()
-		icon.texture = _game._fit_ui_icon_texture(icon_texture, Vector2i(48, 48))
 		icon.position = Vector2(12, 11)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.texture = _game._fit_ui_icon_texture(icon_texture, Vector2i(48, 48))
 		icon.size = Vector2(48, 48)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR

@@ -408,9 +408,9 @@ func show_talent_tree(race_override: String = "", read_only_preview: bool = fals
 		_game.race_talent_preview_layer = dim
 		var tree_backdrop = TextureRect.new()
 		tree_backdrop.name = "TalentTreeCastleBackdrop"
-		tree_backdrop.texture = _game.TALENT_TREE_BACKDROP_ART
 		tree_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		tree_backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tree_backdrop.texture = _game.TALENT_TREE_BACKDROP_ART
 		tree_backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		tree_backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		tree_backdrop.modulate = Color(0.56, 0.48, 0.72, 1.0)
@@ -459,9 +459,9 @@ func show_talent_tree(race_override: String = "", read_only_preview: bool = fals
 	tree_canvas.add_child(panel)
 	var panel_velvet = TextureRect.new()
 	panel_velvet.name = "TalentTreeVelvetTexture"
-	panel_velvet.texture = _game.TALENT_TREE_DETAIL_SURFACE
 	panel_velvet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panel_velvet.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	panel_velvet.texture = _game.TALENT_TREE_DETAIL_SURFACE
 	panel_velvet.stretch_mode = TextureRect.STRETCH_SCALE
 	panel_velvet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	panel_velvet.modulate = Color(0.76, 0.70, 0.90, 0.18)
@@ -470,9 +470,9 @@ func show_talent_tree(race_override: String = "", read_only_preview: bool = fals
 	# Keep decoration subordinate to the content: one narrow, low-contrast divider.
 	var top_filigree = TextureRect.new()
 	top_filigree.name = "TalentTreeHeaderRule"
-	top_filigree.texture = _game.TALENT_TREE_MINI_DIVIDER
 	top_filigree.position = Vector2(560, 57)
 	top_filigree.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	top_filigree.texture = _game.TALENT_TREE_MINI_DIVIDER
 	top_filigree.size = Vector2(650, 22)
 	top_filigree.stretch_mode = TextureRect.STRETCH_SCALE
 	top_filigree.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -631,9 +631,9 @@ func show_talent_tree(race_override: String = "", read_only_preview: bool = fals
 	panel.add_child(detail)
 	var detail_velvet = TextureRect.new()
 	detail_velvet.name = "TalentDetailVelvetTexture"
-	detail_velvet.texture = _game.TALENT_TREE_DETAIL_SURFACE
 	detail_velvet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	detail_velvet.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	detail_velvet.texture = _game.TALENT_TREE_DETAIL_SURFACE
 	detail_velvet.stretch_mode = TextureRect.STRETCH_SCALE
 	detail_velvet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	detail_velvet.modulate = Color(0.84, 0.76, 0.96, 0.18)
@@ -649,9 +649,9 @@ func show_talent_tree(race_override: String = "", read_only_preview: bool = fals
 	detail.add_child(detail_head)
 	var detail_divider = TextureRect.new()
 	detail_divider.name = "TalentInspectorFiligree"
-	detail_divider.texture = _game.TALENT_TREE_MINI_DIVIDER
 	detail_divider.position = Vector2(92, 31)
 	detail_divider.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	detail_divider.texture = _game.TALENT_TREE_MINI_DIVIDER
 	detail_divider.size = Vector2(180, 18)
 	detail_divider.stretch_mode = TextureRect.STRETCH_SCALE
 	detail_divider.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -1344,10 +1344,10 @@ func show_race_chooser_legacy() -> void:
 		card.add_child(portrait_well)
 
 		var portrait = TextureRect.new()
-		portrait.texture = _game._race_art_texture(rname)
 		portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		portrait.position = Vector2(141, 108)
 		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.texture = _game._race_art_texture(rname)
 		portrait.size = Vector2(168, 252)
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE

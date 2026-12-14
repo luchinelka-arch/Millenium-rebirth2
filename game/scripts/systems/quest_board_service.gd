@@ -129,9 +129,16 @@ func sanitize() -> void:
 	for key in _game.active_quests.keys():
 		var qid: String = str(key)
 		if qid.begins_with("cq_"):
+			# Поручение спутника без описания показать нельзя — не держим «призрачную» награду.
+			if not _game.NPC_QUESTS.has(qid.substr(3)):
+				_game.active_quests.erase(key)
+				if _game.meta.has("pending_quest_rewards"):
+					_game.meta["pending_quest_rewards"].erase(qid)
 			continue
 		if find_def(qid).is_empty():
 			_game.active_quests.erase(key)
+			if _game.meta.has("pending_quest_rewards"):
+				_game.meta["pending_quest_rewards"].erase(qid)
 	var keep: Array[String] = []
 	for id_value in _game.available_quests:
 		var qid2: String = str(id_value)
@@ -143,6 +150,23 @@ func sanitize() -> void:
 		if _game.available_quests.size() >= MAX_OFFERS:
 			break
 		_game.available_quests.append(k)
+
+## Отказ от взятого поручения. Прогресс сбрасывается, свиток уходит в «выполнено/отклонено в этом забеге»,
+## а на доску добавляется новое предложение вместо него.
+func abandon(qid: String) -> bool:
+	if not _game.active_quests.has(qid):
+		return false
+	_game.active_quests.erase(qid)
+	# Обычное поручение до конца забега не вернётся; вербовка спутника может появиться снова.
+	if str(find_def(qid).get("companion", "")) == "":
+		var arr: Array = _run_done()
+		if not qid in arr:
+			arr.append(qid)
+	if _game.meta.has("pending_quest_rewards"):
+		_game.meta["pending_quest_rewards"].erase(qid)
+	add_one_offer()
+	_game.save_run_file()
+	return true
 
 func take(qid: String) -> void:
 	if not qid in _game.available_quests:

@@ -220,6 +220,14 @@ func new_enemy() -> void:
 		_game.bg_rect.texture = _game._battle_background_texture()
 		_game.bg_rect.modulate = _game._battle_background_modulate()
 	_game._refresh_zone_theme()
+	# V86: у каждого биома свои эффекты арены (сосульки, лава, споры…): при смене биома пересобираем слой.
+	var amb_arena = _game._architecture_modules.get("ambient_fx")
+	if amb_arena != null:
+		for holder in _game.get_tree().get_nodes_in_group("battle_scene_backdrop"):
+			if holder is Node2D and holder.name.begins_with("BattleAmbientHolder"):
+				if int(holder.get_meta("fx_biome", -1)) != int(_game.biome_index()):
+					holder.set_meta("fx_biome", int(_game.biome_index()))
+					amb_arena.decorate_battle(holder)
 	_game.refresh_companions_visual()
 	if is_boss or was_elite: # ПУНКТ 12: боевая тема + реплика Руни на элите/боссе
 		_game.switch_music("battle")

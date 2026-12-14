@@ -395,8 +395,8 @@ func _rebuild_enemy_rail(alive: Array) -> void:
 		if mark_tex != null:
 			var mark := TextureRect.new()
 			mark.position = Vector2(4, 24)
-			mark.texture = mark_tex
 			mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			mark.texture = mark_tex
 			mark.size = Vector2(INTENT_TILE / 8.0, INTENT_TILE / 8.0)
 			mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -460,8 +460,8 @@ func _bar_shield_badge() -> Dictionary:
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.add_theme_stylebox_override("panel", _bar_style(Color("0f1b2e"), 6, Color("63b9ff")))
 	var crest := TextureRect.new()
-	crest.texture = HUD_SHIELD_ART
 	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crest.texture = HUD_SHIELD_ART
 	crest.position = Vector2(3, 3)
 	crest.size = Vector2(14, 14)
 	crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -682,8 +682,8 @@ func _fill_status_strip(strip: HBoxContainer, entries: Array) -> void:
 		disc.shadow_size = 3
 		cell.add_theme_stylebox_override("panel", disc)
 		var icon := TextureRect.new()
-		icon.texture = tex
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.texture = tex
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -895,9 +895,9 @@ func _rewire_piles() -> void:
 			continue
 		var pile_rect := TextureRect.new()
 		pile_rect.name = "PileIconV80"
-		pile_rect.texture = pile_tex
 		pile_rect.position = Vector2(4, 26)
 		pile_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pile_rect.texture = pile_tex
 		pile_rect.size = Vector2(32, 32)
 		pile_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pile_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

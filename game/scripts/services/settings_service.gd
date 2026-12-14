@@ -39,9 +39,9 @@ func _ensure_global_settings_button() -> void:
 	_game.global_settings_button.add_theme_stylebox_override("focus", gear_hover)
 	var gear_icon = TextureRect.new()
 	gear_icon.name = "SettingsGearPixelIcon"
-	gear_icon.texture = _game.MAP_SETTINGS_GEAR_ART
 	gear_icon.custom_minimum_size = Vector2.ZERO
 	gear_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	gear_icon.texture = _game.MAP_SETTINGS_GEAR_ART
 	gear_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	gear_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	gear_icon.modulate = Color("e3c4f4")
@@ -443,8 +443,8 @@ func _settings_make_category_button(key: String, title_text: String, group: Butt
 	}
 	var icon_rect = TextureRect.new()
 	icon_rect.name = "SettingsTabIcon"
-	icon_rect.texture = load(str(icon_paths.get(key, ""))) as Texture2D
 	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon_rect.texture = load(str(icon_paths.get(key, ""))) as Texture2D
 	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon_rect.custom_minimum_size = Vector2(22, 22)
 	icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -830,8 +830,8 @@ func _settings_build_game_page(content: VBoxContainer) -> void:
 		icon_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var halo = TextureRect.new()
 		halo.name = "DifficultyHalo"
-		halo.texture = difficulty_halo
 		halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		halo.texture = difficulty_halo
 		halo.stretch_mode = TextureRect.STRETCH_SCALE
 		halo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		halo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -840,8 +840,8 @@ func _settings_build_game_page(content: VBoxContainer) -> void:
 		icon_holder.add_child(halo)
 		var difficulty_frame = TextureRect.new()
 		difficulty_frame.name = "DifficultyFrame"
-		difficulty_frame.texture = _game._settings_texture_difficulty_frame("selected" if difficulty_button.button_pressed else "normal")
 		difficulty_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		difficulty_frame.texture = _game._settings_texture_difficulty_frame("selected" if difficulty_button.button_pressed else "normal")
 		difficulty_frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		difficulty_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		difficulty_frame.set_anchors_preset(Control.PRESET_CENTER)
@@ -854,8 +854,8 @@ func _settings_build_game_page(content: VBoxContainer) -> void:
 		icon_holder.add_child(difficulty_frame)
 		var icon_rect = TextureRect.new()
 		icon_rect.name = "DifficultyEmblem"
-		icon_rect.texture = load(str(difficulty_def["icon"])) as Texture2D
 		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_rect.texture = load(str(difficulty_def["icon"])) as Texture2D
 		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon_rect.custom_minimum_size = Vector2(70, 70)
@@ -981,7 +981,7 @@ func _settings_build_progress_page(content: VBoxContainer) -> void:
 		_game._show_settings_confirmation("Удалить весь прогресс?", "Будут удалены все достижения, открытия, рекорды и сохранённая история. Вернуть их будет невозможно.", "УДАЛИТЬ ВСЁ", func() -> void:
 			if FileAccess.file_exists(_game.META_PATH):
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(_game.META_PATH))
-			_game.meta = {"boss_kills":0,"achievements":[],"best_floor":0,"runs":0,"bonus":"","talents":[],"talent_points":0,"relics_seen":[],"cards_seen":[],"companions_seen":[],"quests_done":[],"pending_quest_rewards":[],"enemies_seen":[],"enemy_mutations_seen":{},"ending":""}
+			_game.meta = {"boss_kills":0,"achievements":[],"best_floor":0,"runs":0,"bonus":"","talents":[],"talent_points":0,"relics_seen":[],"cards_seen":[],"companions_seen":[],"quests_done":[],"pending_quest_rewards":[],"enemies_seen":[],"enemy_mutations_seen":{},"ending":"","endings_seen":[],"runi_skins":[],"runi_skin":"default","runi_skin_new":[]}
 			_game.save_meta()
 			_game.full_restart()))
 
@@ -1147,8 +1147,8 @@ func toggle_settings() -> void:
 	panel.add_child(workspace_surface)
 	var sheen = TextureRect.new()
 	sheen.name = "SettingsGlassSheen"
-	sheen.texture = load("res://assets/ui/settings_archive/settings_glass_sheen.png") as Texture2D
 	sheen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sheen.texture = load("res://assets/ui/settings_archive/settings_glass_sheen.png") as Texture2D
 	sheen.stretch_mode = TextureRect.STRETCH_SCALE
 	sheen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sheen.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -1159,8 +1159,8 @@ func toggle_settings() -> void:
 	# Official game logo, scaled to the left navigation rail.
 	var brand_logo = TextureRect.new()
 	brand_logo.name = "SettingsBrandLogo"
-	brand_logo.texture = load("res://assets/ui/logo_millenium_rebirth.png") as Texture2D
 	brand_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	brand_logo.texture = load("res://assets/ui/logo_millenium_rebirth.png") as Texture2D
 	brand_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	brand_logo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	brand_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE

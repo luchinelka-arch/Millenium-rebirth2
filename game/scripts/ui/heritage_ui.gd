@@ -122,9 +122,9 @@ func show_tree(race_override: String = "", preview: bool = false, preview_parent
 	ov.tree_exited.connect(_on_overlay_gone.bind(ov))
 
 	var backdrop := TextureRect.new()
-	backdrop.texture = _game.TALENT_TREE_BACKDROP_ART
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	backdrop.texture = _game.TALENT_TREE_BACKDROP_ART
 	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	backdrop.modulate = Color(0.50, 0.42, 0.66, 1.0)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -446,8 +446,8 @@ func _make_root(n: Dictionary, tree: Dictionary) -> Control:
 	var emblem_tex: Texture2D = _icon_tex(str(HeritageIcons.EMBLEMS.get(_heritage, "")))
 	if emblem_tex != null:
 		var emblem := TextureRect.new()
-		emblem.texture = emblem_tex
 		emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		emblem.texture = emblem_tex
 		emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		emblem.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		emblem.position = Vector2(s * 0.5 - s * 0.66, s * 0.5 - s * 0.66)
@@ -508,8 +508,8 @@ func _make_node(n: Dictionary, st: String, bc: Color) -> Control:
 	btn.add_child(frame)
 
 	var art := TextureRect.new()
-	art.texture = _art_for(n, bc)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.texture = _art_for(n, bc)
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	art.position = Vector2(8.0, 8.0)
@@ -524,7 +524,7 @@ func _make_node(n: Dictionary, st: String, bc: Color) -> Control:
 	btn.add_child(art)
 
 	var badge := Label.new()
-	badge.text = "✓" if st == "owned" else str(int(n["c"]))
+	badge.text = "✓" if st == "owned" else str(_hs().node_cost(n))
 	badge.position = Vector2(s - 36.0, s - 22.0)
 	badge.size = Vector2(34.0, 20.0)
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -555,7 +555,7 @@ func _make_node(n: Dictionary, st: String, bc: Color) -> Control:
 		ring.add_theme_stylebox_override("panel", rs)
 		btn.add_child(ring)
 
-	btn.tooltip_text = "%s\n%s\nЦена: %d Эха" % [str(n["n"]), str(n["d"]), int(n["c"])]
+	btn.tooltip_text = "%s\n%s\nЦена: %d Эха" % [str(n["n"]), str(n["d"]), _hs().node_cost(n)]
 	btn.pressed.connect(_select.bind(str(n["id"])))
 	btn.gui_input.connect(_on_node_input.bind(str(n["id"])))
 	return btn
@@ -596,8 +596,8 @@ func _refresh_detail() -> void:
 
 	if st != "root":
 		var art := TextureRect.new()
-		art.texture = _art_for(node, col)
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.texture = _art_for(node, col)
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		art.position = Vector2(190.0, 20.0)
@@ -614,7 +614,7 @@ func _refresh_detail() -> void:
 	var buy_text: String = "ИЗУЧИТЬ ТАЛАНТ"
 	var can_buy: bool = false
 	var echo_now: int = hs.echo()
-	var cost: int = int(node["c"])
+	var cost: int = _hs().node_cost(node)
 	match st:
 		"root":
 			state_text = "Выбери узел, чтобы прочитать его описание"

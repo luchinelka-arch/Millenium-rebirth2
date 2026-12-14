@@ -356,9 +356,9 @@ func _map_start_runi_idle() -> void:
 func _map_add_texture_rect(parent: Control, node_name: String, texture: Texture2D, rect_position: Vector2, rect_size: Vector2, filter: CanvasItem.TextureFilter = CanvasItem.TEXTURE_FILTER_NEAREST) -> TextureRect:
 	var rect = TextureRect.new()
 	rect.name = node_name
-	rect.texture = texture
 	rect.custom_minimum_size = Vector2.ZERO
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.texture = texture
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	rect.texture_filter = filter
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -412,14 +412,16 @@ func show_map() -> void:
 	_game.map_layer.z_as_relative = false
 	_game.map_layer.clip_contents = true
 	_game.add_child(_game.map_layer)
+	var amb_map = _game._architecture_modules.get("ambient_fx")
+	if amb_map != null: amb_map.call_deferred("decorate_map", _game.map_layer)
 
 	# New biome background: gothic ruins above, clear parchment in the center,
 	# and a stone platform below for Runi. No text or nodes are baked into it.
 	var bg = TextureRect.new()
 	bg.name = "V40_7_GothicVerticalMapBackground"
-	bg.texture = _game.V40_7_VERTICAL_MAP_BACKGROUND_ART
 	bg.position = Vector2.ZERO
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.texture = _game.V40_7_VERTICAL_MAP_BACKGROUND_ART
 	bg.size = Vector2(_game.VW, _game.VH)
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -506,8 +508,8 @@ func show_map() -> void:
 				node.disabled = true
 				node.modulate = Color("f5d69c", 1.0)
 				var cleared_badge = TextureRect.new()
-				cleared_badge.texture = _game.MAP_PROGRESS_CHECK_ART
 				cleared_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				cleared_badge.texture = _game.MAP_PROGRESS_CHECK_ART
 				cleared_badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				cleared_badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 				cleared_badge.position = Vector2(node_size.x * 0.62, node_size.y * 0.62)
@@ -525,9 +527,9 @@ func show_map() -> void:
 			if available:
 				var available_aura = TextureRect.new()
 				available_aura.name = "AvailableRoomAura_%02d_%d" % [tier_i + 1, node_i]
-				available_aura.texture = _game.V40_19_MAP_NODE_AURA_ART
 				available_aura.position = pos - node_size * 0.92
 				available_aura.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				available_aura.texture = _game.V40_19_MAP_NODE_AURA_ART
 				available_aura.size = node_size * 1.84
 				available_aura.stretch_mode = TextureRect.STRETCH_SCALE
 				available_aura.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -584,8 +586,8 @@ func show_map() -> void:
 	var runi_center = _game._map_current_runi_center(cur_tier)
 	var runi_glow = TextureRect.new()
 	runi_glow.name = "MapRuniStartGlow"
-	runi_glow.texture = _game.V40_19_MAP_NODE_AURA_ART
 	runi_glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	runi_glow.texture = _game.V40_19_MAP_NODE_AURA_ART
 	runi_glow.size = node_size * 2.45
 	runi_glow.position = runi_center - runi_glow.size * 0.5
 	runi_glow.stretch_mode = TextureRect.STRETCH_SCALE
@@ -630,9 +632,9 @@ func show_map() -> void:
 	_game.map_layer.add_child(side_panel)
 	var side_surface = TextureRect.new()
 	side_surface.name = "MapGuideVelvetSurface"
-	side_surface.texture = _game.V40_19_MAP_SIDEBAR_ART
 	side_surface.position = Vector2.ZERO
 	side_surface.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	side_surface.texture = _game.V40_19_MAP_SIDEBAR_ART
 	side_surface.size = side_panel.size
 	side_surface.stretch_mode = TextureRect.STRETCH_SCALE
 	side_surface.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -763,7 +765,6 @@ func show_map() -> void:
 	# uses the same purple/gold fantasy button art as the rest of the game.
 	var menu_items: Array = [
 		["Колода", Callable(_game, "show_deck_panel"), _game.NAV_ICON_ART["deck"]],
-		["Зелья", Callable(_game, "show_potions_panel"), _game.NAV_ICON_ART["potions"]],
 		["Реликвии", Callable(_game, "show_relics_panel"), _game.NAV_ICON_ART["relics"]],
 		["Квесты", Callable(_game, "show_quests_panel"), _game.NAV_ICON_ART["journal"]],
 		["Инвентарь", Callable(_game, "show_inventory"), _game.NAV_ICON_ART["inventory"]],
@@ -1028,8 +1029,8 @@ func make_map_node(kind: String) -> Button:
 		btn.add_theme_stylebox_override(state, empty_style)
 	var medallion = TextureRect.new()
 	medallion.name = "RoomMedallion"
-	medallion.texture = _game.V40_21_MAP_NODE_MEDALLION_ART
 	medallion.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	medallion.texture = _game.V40_21_MAP_NODE_MEDALLION_ART
 	medallion.stretch_mode = TextureRect.STRETCH_SCALE
 	medallion.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	medallion.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1038,9 +1039,9 @@ func make_map_node(kind: String) -> Button:
 	medallion.size = Vector2(72, 72)
 	var glyph = TextureRect.new()
 	glyph.name = "RoomGlyph"
-	glyph.texture = _game._map_node_texture(kind)
 	glyph.custom_minimum_size = Vector2.ZERO
 	glyph.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glyph.texture = _game._map_node_texture(kind)
 	glyph.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	glyph.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE

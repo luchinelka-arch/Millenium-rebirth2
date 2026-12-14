@@ -12,6 +12,12 @@ const SKINS := [
 	{"id": "frost_wanderer", "name": "Морозная странница", "desc": "Ледяная синева и холодный взгляд. Путь, пройденный без победы и без поражения.", "ending": "neutral", "unlock": "Нейтральная концовка", "color": Color("8fd8ff")},
 	{"id": "wayfarer", "name": "Путница пепелищ", "desc": "Выцветший зелёный плащ павших. Помнит каждое падение.", "ending": "bad", "unlock": "Плохая концовка (гибель Руни)", "color": Color("9fd08a")},
 	{"id": "shadow_queen", "name": "Владычица теней", "desc": "Рога, багровая корона и алые глаза. Тьма приняла Руни как свою королеву.", "ending": "dark", "unlock": "Тёмная концовка (5+ проклятий в колоде)", "color": Color("e0384e")},
+	# V86: облики за достижения (открываются сразу при получении достижения).
+	{"id": "ember_slayer", "name": "Палач углей", "desc": "Плащ цвета тлеющей меди. Носит тот, чей удар слышно через весь замок.", "ending": "", "achievement": "hit_100", "unlock": "Достижение «Удар титана»: 100 урона одним ударом", "color": Color("e8803a")},
+	{"id": "emerald_alchemist", "name": "Изумрудная алхимица", "desc": "Зелёный плащ, пропитанный парами зелий. Знак мастера флаконов.", "ending": "", "achievement": "potion_25", "unlock": "Достижение «Алхимик»: выпить 25 зелий", "color": Color("4fd08a")},
+	{"id": "silver_unscathed", "name": "Серебряная невредимая", "desc": "Холодное серебро без единой царапины. Босс не оставил на Руни ни следа.", "ending": "", "achievement": "full_hp_boss", "unlock": "Достижение «Ни царапины»: победить босса без потери HP", "color": Color("d6dbe8")},
+	{"id": "rose_brotherhood", "name": "Роза братства", "desc": "Розовый плащ отряда. Руни больше никогда не идёт одна.", "ending": "", "achievement": "companion_5", "unlock": "Достижение «Братство»: собрать всех 5 спутников", "color": Color("ff7fb5")},
+	{"id": "gilded_treasurer", "name": "Златой казначей", "desc": "Плащ с жёлтым отливом золота. Тысяча Я-коинов за один забег.", "ending": "", "achievement": "gold_1000", "unlock": "Достижение «Казначей»: накопить 1000 Я-коинов за забег", "color": Color("f0c040")},
 ]
 ## Какие облики открывает каждая концовка («истинная» дарит и рассвет).
 const ENDING_UNLOCKS := {
@@ -77,6 +83,30 @@ func on_ending(ending: String) -> Array:
 		_game.meta["runi_skin_new"] = fresh
 		_game.save_meta()
 	return fresh
+
+## V86: достижение может открывать облик. Вызывается из unlock_achievement().
+func on_achievement(achievement_id: String) -> void:
+	for sd in SKINS:
+		if str(sd.get("achievement", "")) != achievement_id:
+			continue
+		var sid := str(sd["id"])
+		if is_unlocked(sid):
+			return
+		var store: Array = []
+		var raw: Variant = _game.meta.get("runi_skins", [])
+		if raw is Array:
+			for v in raw:
+				store.append(str(v))
+		store.append(sid)
+		_game.meta["runi_skins"] = store
+		var fresh: Array = _game.meta.get("runi_skin_new", []) if _game.meta.get("runi_skin_new", []) is Array else []
+		fresh.append(sid)
+		_game.meta["runi_skin_new"] = fresh
+		_game.save_meta()
+		var notices = _game._architecture_modules.get("ui_notices")
+		if notices != null and notices.has_method("show_banner"):
+			notices.show_banner("Новый облик Руни: %s — загляните в гардероб" % str(sd["name"]))
+		return
 
 func select(skin_id: String) -> void:
 	if not is_unlocked(skin_id):
@@ -153,19 +183,30 @@ func show_wardrobe() -> void:
 	Kit.ribbon(win, "ГАРДЕРОБ РУНИ", pw * 0.5, -19.0, 360.0, Kit.GOLD_LIGHT, 18)
 	var have: Array = unlocked()
 	var sel: String = current()
-	win.add_child(Kit.label("Облики открываются за концовки. Открыто: %d из %d" % [have.size(), SKINS.size()], Vector2(40, 34), Vector2(pw - 80.0, 30), 18, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER, false))
+	win.add_child(Kit.label("Облики открываются за концовки и достижения. Открыто: %d из %d  ·  листайте колесом мыши или ← →" % [have.size(), SKINS.size()], Vector2(40, 34), Vector2(pw - 80.0, 30), 18, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER, false))
 	var fresh: Array = _game.meta.get("runi_skin_new", []) if _game.meta.get("runi_skin_new", []) is Array else []
 	var card_w := 262.0
 	var gap := 22.0
 	var total := float(SKINS.size()) * card_w + float(SKINS.size() - 1) * gap
-	var x0 := (pw - total) * 0.5
+	var x0 := 14.0
+	# Облик выбран один раз — он остаётся в meta и подхватывается каждым новым забегом.
+	var hscroll := ScrollContainer.new()
+	hscroll.name = "WardrobeScroll"
+	hscroll.position = Vector2(30.0, 74.0)
+	hscroll.size = Vector2(pw - 60.0, 660.0)
+	hscroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	hscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	win.add_child(hscroll)
+	var strip := Control.new()
+	strip.custom_minimum_size = Vector2(maxf(pw - 60.0, total + 28.0), 650.0)
+	hscroll.add_child(strip)
 	for i in SKINS.size():
 		var sd: Dictionary = SKINS[i]
 		var sid := str(sd["id"])
 		var open := have.has(sid)
 		var col: Color = sd["color"]
 		var card := Panel.new()
-		card.position = Vector2(x0 + float(i) * (card_w + gap), 90.0)
+		card.position = Vector2(x0 + float(i) * (card_w + gap), 14.0)
 		card.size = Vector2(card_w, 640.0)
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.05, 0.03, 0.08, 0.96)
@@ -175,13 +216,13 @@ func show_wardrobe() -> void:
 		sb.shadow_color = Color(col.r, col.g, col.b, 0.45 if sid == sel else 0.0)
 		sb.shadow_size = 18
 		card.add_theme_stylebox_override("panel", sb)
-		win.add_child(card)
+		strip.add_child(card)
 		# Портрет облика (тёмный силуэт, если закрыт).
 		var pic := TextureRect.new()
-		pic.texture = preview_texture(sid)
 		pic.position = Vector2(-70.0, 18.0)
 		pic.size = Vector2(card_w + 140.0, 380.0)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.texture = preview_texture(sid)
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
