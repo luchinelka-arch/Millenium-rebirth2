@@ -109,6 +109,12 @@ func _build_runi_v68_sprite_frames() -> SpriteFrames:
 	return frames
 
 func _build_runi_pixel_sprite_frames() -> SpriteFrames:
+	# V85: выбранный облик Руни (гардероб) — кадры той же раскладки V68.
+	var skins_mod = _game._architecture_modules.get("runi_skins")
+	if skins_mod != null:
+		var skin_frames: SpriteFrames = skins_mod.sprite_frames_for(skins_mod.current())
+		if skin_frames != null:
+			return skin_frames
 	var v68_frames: SpriteFrames = _build_runi_v68_sprite_frames()
 	if v68_frames != null:
 		return v68_frames
@@ -600,6 +606,14 @@ func _build_battle_atmosphere() -> void:
 	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vig.add_to_group("battle_scene_backdrop")
 	_game.add_child(vig)
+	# V85: живой эмбиент боя — пепел/пылинки и туман у пола (под врагами и интерфейсом).
+	var amb = _game._architecture_modules.get("ambient_fx")
+	if amb != null:
+		var amb_holder := Node2D.new()
+		amb_holder.name = "BattleAmbientHolder"
+		amb_holder.add_to_group("battle_scene_backdrop")
+		_game.add_child(amb_holder)
+		amb.decorate_battle(amb_holder)
 	# тема зоны: лёгкая цветовая вуаль цвета биома
 	_game.zone_tint = ColorRect.new()
 	_game.zone_tint.add_to_group("battle_scene_backdrop")

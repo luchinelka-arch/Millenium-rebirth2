@@ -57,7 +57,7 @@ func show_quests_panel() -> void:
 	board.add_child(strip)
 	strip.add_child(board_mod.make_label("ИСТОРИИ СПУТНИКОВ", Vector2(18, 8), Vector2(400, 24), 16, Color("c4a4ef"), HORIZONTAL_ALIGNMENT_LEFT, false))
 	if companion.is_empty():
-		strip.add_child(board_mod.make_label("Спутники ещё не доверили тебе свои истории. Их встречают в странных комнатах подземелья.", Vector2(18, 44), Vector2(strip.size.x - 36.0, 60), 15, Color("b9aed0")))
+		strip.add_child(board_mod.make_label("Спутники ещё не доверили тебе свои истории. Ищи их поручения на доске объявлений в лавке (зелёная печать «СПУТНИК»).", Vector2(18, 44), Vector2(strip.size.x - 36.0, 60), 15, Color("b9aed0")))
 	else:
 		var hb := HBoxContainer.new()
 		hb.position = Vector2(18, 38)
@@ -207,7 +207,7 @@ func _track_quest(qid: String) -> void:
 	if board_mod != null: board_mod.take(qid)
 func _quest_reward_str(r: Dictionary) -> String:
 	var parts: Array = []
-	if r.has("gold"): parts.append("+%d золота" % int(r["gold"]))
+	if r.has("gold"): parts.append("+%d Я-коинов" % int(r["gold"]))
 	if r.has("card_random"): parts.append("карта (%s)" % str(r["card_random"]))
 	if r.has("relic_random"): parts.append("реликвия")
 	if r.has("potion_random"): parts.append("зелье")
@@ -250,7 +250,10 @@ func check_quests() -> void:
 			if not qid in _game.meta["pending_quest_rewards"]: _game.meta["pending_quest_rewards"].append(qid)
 			_game.save_meta()
 			_game.save_run_file()
-			if _game.player_visual and is_instance_valid(_game.player_visual):
+			var notices = _game._architecture_modules.get("ui_notices")
+			if notices != null:
+				notices.quest_done_banner(str(q["name"]))
+			elif _game.player_visual and is_instance_valid(_game.player_visual):
 				_game._show_dialogue("Поручение выполнено: «%s» — забери награду во вкладке «Квесты»!" % str(q["name"]), 4.5, Color(1, 0.9, 0.4))
 			continue
 		var left: int = int(board_mod.deadline_left(q, st))
@@ -262,8 +265,10 @@ func check_quests() -> void:
 		else:
 			_game.active_quests[key] = st
 func _grant_quest_reward(q: Dictionary) -> String:
+	# V85: сразу начисляются только монеты, HP, энергия и таланты.
+	# Карта, реликвия и зелье выдаются через окно выбора (3 варианта + «Отказаться») —
+	# см. quest_reward_picker.gd; запуск — в _claim_quest_reward.
 	var r: Dictionary = q["reward"]
-	var relic_reward_name = ""
 	if r.has("gold"): _game.gold += int(r["gold"])
 	if r.has("heal"):
 		var quest_heal = int(r["heal"])
@@ -274,23 +279,9 @@ func _grant_quest_reward(q: Dictionary) -> String:
 		_game.player_hp = mini(_game.player_max_hp, _game.player_hp + quest_max_hp)
 	if r.has("energy"):
 		_game.max_energy = mini(10, _game.max_energy + int(r["energy"]))
-	if r.has("card_random"):
-		var pool: Array = []
-		for k in _game.CARDS:
-			if str(_game.CARDS[k].get("rarity", "common")) == str(r["card_random"]) and not _game.CARDS[k].get("curse", false) and _game._card_allowed_for_selected_heritage(str(k)):
-				pool.append(k)
-		if not pool.is_empty(): _game.deck.append(pool[randi() % pool.size()])
-	if r.has("relic_random"):
-		var pool2: Array = _game._architecture_modules["relic_fx"].reward_relic_pool()
-		if not pool2.is_empty():
-			relic_reward_name = str(pool2[randi() % pool2.size()])
-	if r.has("potion_random"):
-		if _game.potions.size() < _game.MAX_POTIONS:
-			var pk: Array = _game._architecture_modules["relic_fx"].reward_potion_pool()
-			_game.potions.append(str(pk[randi() % pk.size()]))
 	if r.has("talent_points"):
 		_game._grant_race_talent_points(int(r["talent_points"]), "награда за квест")
-	return relic_reward_name
+	return ""
 func _update_companion_quests() -> void:
 	for npc in _game.companions:
 		var qid = "cq_" + str(npc)
@@ -307,7 +298,11 @@ func _update_companion_quests() -> void:
 			if not qid in _game.meta["pending_quest_rewards"]: _game.meta["pending_quest_rewards"].append(qid)
 			_game.companion_quests_done[npc] = true
 			_game.save_meta()
-			_game._show_dialogue("История спутника завершена: «%s». Забери награду в панели квестов." % str(qdef["name"]), 5.0, Color(0.7, 1.0, 0.85))
+			var notices_c = _game._architecture_modules.get("ui_notices")
+			if notices_c != null:
+				notices_c.quest_done_banner(str(qdef["name"]))
+			else:
+				_game._show_dialogue("История спутника завершена: «%s». Забери награду в панели квестов." % str(qdef["name"]), 5.0, Color(0.7, 1.0, 0.85))
 			_game.save_run_file()
 
 func _claim_quest_reward(q: Dictionary) -> void:
@@ -317,7 +312,7 @@ func _claim_quest_reward(q: Dictionary) -> void:
 	if not bool(st.get("done", false)) or bool(st.get("claimed", false)): return
 	st["claimed"] = true
 	_game.active_quests.erase(qid)
-	var quest_relic_reward = _game._grant_quest_reward(q)
+	_game._grant_quest_reward(q)
 	var companion_story = ""
 	if qid.begins_with("cq_"):
 		var companion_name = qid.substr(3)
@@ -350,9 +345,17 @@ func _claim_quest_reward(q: Dictionary) -> void:
 		_game._show_dialogue(reward_message, 6.0 if companion_story != "" else 3.0, Color(0.6, 1.0, 0.6))
 	if _game.settings_panel and is_instance_valid(_game.settings_panel):
 		_game.settings_panel.queue_free(); _game.settings_panel = null
-	_game.show_quests_panel()
-	if quest_relic_reward != "":
-		_game._show_relic_acquired(quest_relic_reward, func() -> void: _game.show_quests_panel(), func() -> void: _game.show_quests_panel())
+	var picker = _game._architecture_modules.get("quest_rewards")
+	var steps: Array = picker.steps_from_reward(q.get("reward", {})) if picker != null else []
+	var recruit_npc: String = str(q.get("companion", ""))
+	if recruit_npc != "" and picker != null and not recruit_npc in _game.companions:
+		steps.insert(0, {"kind": "companion", "npc": recruit_npc})
+	if steps.is_empty():
+		_game.show_quests_panel()
+	else:
+		picker.run(str(q.get("name", "Поручение")), steps, func() -> void:
+			_game.save_run_file()
+			_game.show_quests_panel())
 func _mark_enemy_seen(enemy_name_value: String) -> void:
 	var clean_name = enemy_name_value.replace("Элитный ", "").replace("Мутировавший ", "")
 	if not _game.meta.has("enemies_seen") or not (_game.meta["enemies_seen"] is Array): _game.meta["enemies_seen"] = []

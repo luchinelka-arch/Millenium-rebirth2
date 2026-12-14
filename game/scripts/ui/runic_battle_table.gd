@@ -645,7 +645,7 @@ const STATUS_TINTS := {
 	"frozen": Color("7fd4ff"), "freeze_resistance": Color("9fc8e8"), "boss_frost_weakening": Color("7fb6ff"),
 	"vulnerability": Color("ffb347"), "weakness": Color("b08cff"), "battle_strength": Color("ff6a5e"),
 	"regeneration": Color("63e0a0"), "thorns": Color("c9a26b"), "next_turn_block": Color("63b9ff"),
-	"oil": Color("d8b25a"),
+	"oil": Color("d8b25a"), "chill": Color("bfefff"),
 }
 
 func _fill_status_strip(strip: HBoxContainer, entries: Array) -> void:

@@ -13,14 +13,14 @@ extends "res://scripts/core/game_module_base.gd"
 ## в мета-полях GameRoot, которые обнуляются в начале каждого боя (reset_battle).
 
 const ARCHETYPES := {
-	"fire": {"title": "Пламя и масло", "color": Color("ff8a3d"), "hint": "Поджог тикает каждый ход. Масло усиливает каждый тик, Вспышка подрывает весь поджог разом."},
+	"fire": {"title": "Пламя и масло", "color": Color("ff8a3d"), "hint": "Поджог тикает каждый ход (по 4–6 стаков за карту). Масло: +3 к каждому тику. Подрыв мгновенно бьёт ×2 урона тика (улучшенный ×3)."},
 	"poison": {"title": "Яды", "color": Color("6fcf4a"), "hint": "Яд бьёт в конце хода и убывает на 1. Катализаторы удваивают яд и вызывают внеочередной тик."},
 	"guard": {"title": "Страж", "color": Color("63b9ff"), "hint": "Копи блок: карты Стража бьют уроном, равным блоку, а Бастион сохраняет блок между ходами."},
 	"curse": {"title": "Скверна (демон)", "color": Color("b44ad8"), "hint": "Каждое проклятие в колоде усиливает карты Скверны. Демон получает силу и вампиризм за проклятия."},
 	"burn": {"title": "Пепел (сожжение)", "color": Color("ffb347"), "hint": "Сожжённая карта уходит в Пепел до конца боя. Карты Пепла сильнее с каждой сожжённой картой."},
 	"discard": {"title": "Отголоски (сброс)", "color": Color("9fc8e8"), "hint": "Сбрасывай карты эффектами. Отголоски срабатывают, когда их сбрасывают, а карты Сброса бьют за каждую сброшенную карту."},
 	"blood": {"title": "Кровь", "color": Color("d8405e"), "hint": "Кровотечение бьёт врага каждый ход. Карты крови платят здоровьем за мощь и лечат за каждого кровоточащего врага."},
-	"ice": {"title": "Лёд", "color": Color("8fd0ff"), "hint": "Заморозка лишает врага хода. Карты льда сильнее против замороженных и дают блок за холод."},
+	"ice": {"title": "Лёд", "color": Color("8fd0ff"), "hint": "Поддержка для любой колоды: Иней даёт +25% ко ВСЕМУ урону по цели (атаки, яд, поджог). Заморозка лишает хода, «Термический шок» и «Ледяной яд» добавляют поджог и яд по Инею."},
 	"strength": {"title": "Сила и комбо", "color": Color("ff9a5a"), "hint": "Сила усиливает каждую атаку. Многоударные карты получают бонус силы за каждый удар."},
 }
 
@@ -112,7 +112,7 @@ func frozen_count() -> int:
 	var n := 0
 	if not ("enemies" in _game): return 0
 	for foe in _game.enemies:
-		if foe is Dictionary and int(foe.get("hp", 0)) > 0 and int(foe.get("frozen", 0)) > 0: n += 1
+		if foe is Dictionary and int(foe.get("hp", 0)) > 0 and (int(foe.get("frozen", 0)) > 0 or int(foe.get("chill", 0)) > 0): n += 1
 	return n
 
 func bleeding_count() -> int:
@@ -142,10 +142,12 @@ func preview_damage(info: Dictionary) -> int:
 		var t: Dictionary = target
 		if int(info.get("scaling", 0)) > 0 and int(t.get("hp", 0)) < int(t.get("max_hp", 1)) / 2:
 			dmg += int(info["scaling"])
-		if int(info.get("dmg_vs_frozen", 0)) > 0 and int(t.get("frozen", 0)) > 0:
+		if int(info.get("dmg_vs_frozen", 0)) > 0 and (int(t.get("frozen", 0)) > 0 or int(t.get("chill", 0)) > 0):
 			dmg += int(info["dmg_vs_frozen"])
 		if int(t.get("vuln", 0)) > 0:
 			dmg = int(ceil(float(dmg) * 1.5))
+		if int(t.get("chill", 0)) > 0:
+			dmg = int(ceil(float(dmg) * 1.25))
 	return maxi(0, dmg)
 
 ## Итоговый блок карты (с учётом проклятий, сожжённых карт и пассивки «Клятва стража»).
@@ -243,7 +245,7 @@ func apply_card_extras(info: Dictionary, targets: Array, played_card: String) ->
 	if int(info.get("shatter", 0)) > 0:
 		for idx in _targets_or_all(info, targets):
 			var fe: Dictionary = _game.enemies[idx]
-			if int(fe.get("frozen", 0)) > 0 and int(fe.get("hp", 0)) > 0:
+			if (int(fe.get("frozen", 0)) > 0 or int(fe.get("chill", 0)) > 0) and int(fe.get("hp", 0)) > 0:
 				_game.deal_damage_to(idx, int(info["shatter"]), true)
 				_game.float_text(pos, "Раскол льда!", Color("bfe8ff"))
 	if bool(info.get("freeze_all", false)):
@@ -262,12 +264,16 @@ func apply_card_extras(info: Dictionary, targets: Array, played_card: String) ->
 			var e2: Dictionary = _game.enemies[idx]
 			var burn := int(e2.get("burn", 0))
 			if burn <= 0: continue
-			var burst := int(ceil(float(burn + int(e2.get("oil", 0))) * float(info["ignite_burst"])))
+			# V85: подрыв = ПОЛНЫЙ тик поджога (поджог + масло×2 + ауры) × множитель (×2, улучшенный ×3).
+			# Раньше считалось «поджог + масло» ×1 — меньше обычного тика, поэтому карта была бесполезна.
+			var tick_now: int = burn_tick_damage(e2)
+			var burst := int(ceil(float(tick_now) * float(info["ignite_burst"])))
 			_game.deal_damage_to(idx, burst, true)
-			_game.float_text(_game._enemy_text_pos(_game.enemies[idx], Vector2(-40, -150)), "Вспышка -%d" % burst, Color("ffb347"))
+			_game.float_text(_game._enemy_text_pos(_game.enemies[idx], Vector2(-40, -150)), "Подрыв ×%s -%d" % [str(info["ignite_burst"]).trim_suffix(".0"), burst], Color("ffb347"))
 			if not bool(info.get("keep_burn", false)):
+				# Подрыв больше не стирает поджог целиком: половина углей тлеет дальше.
 				var e3: Dictionary = _game.enemies[idx]
-				e3["burn"] = 0
+				e3["burn"] = int(floor(float(int(e3.get("burn", 0))) * 0.5))
 				_game.enemies[idx] = e3
 	if int(info.get("burn_mult", 0)) > 1:
 		for idx in _targets_or_all(info, targets):
@@ -326,7 +332,7 @@ func apply_card_extras(info: Dictionary, targets: Array, played_card: String) ->
 		if not pool.is_empty():
 			for _c in int(info["add_curse"]):
 				_game.discard.append(str(pool[randi() % pool.size()]))
-			_game.float_text(pos, "+%d проклятие в сброс" % int(info["add_curse"]), Color("c07ae8"))
+			_game.float_text(pos, "+%d проклятие в колоду (навсегда)" % int(info["add_curse"]), Color("c07ae8"))
 	if int(info.get("energy_per_curse", 0)) > 0:
 		var gain := mini(4, int(curse_count() / maxi(1, int(info.get("curses_per_energy", 2)))) * int(info["energy_per_curse"]))
 		if gain > 0:
@@ -578,7 +584,8 @@ func burn_tick_damage(e: Dictionary) -> int:
 	var aura: int = int(_game.get_meta("v80_oil_aura", 0)) if _game.has_meta("v80_oil_aura") else 0
 	var relic_fx = _game._architecture_modules.get("relic_fx")
 	if relic_fx != null: aura += int(relic_fx.burn_tick_bonus())
-	return burn + oil * 2 + aura
+	# V85: масло +3 за заряд (было +2) — поджог-архетип раньше отставал от яда.
+	return burn + oil * 3 + aura
 
 func after_burn_tick(e: Dictionary) -> Dictionary:
 	if int(e.get("oil", 0)) > 0:

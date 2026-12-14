@@ -3,7 +3,7 @@ extends "res://scripts/core/game_module_base.gd"
 ## V81 «Тёмный Магазинчик». Отдельное окно поверх обычной лавки.
 ## Вход — только если в колоде не меньше REQUIRED_CURSES проклятий.
 ## Продаёт ТОЛЬКО проклятое: карты проклятой колоды, проклятые реликвии, зелья и снаряжение.
-## Оплата на выбор: золото со скидкой 20% или здоровье («кровью»).
+## Оплата на выбор: Я-коины со скидкой 20% или здоровье («кровью»).
 
 const REQUIRED_CURSES := 3
 const GOLD_DISCOUNT := 0.8
@@ -13,7 +13,7 @@ const RELIC_PRICES := {"common": 100, "uncommon": 110, "rare": 120, "epic": 160,
 const KEEPER_LINES := [
 	"Тише... Здесь торгуют тем, что светлые лавки прячут под прилавком.",
 	"Три метки на твоей колоде. Значит, тьма уже знает тебя по имени.",
-	"Платишь золотом — я делаю скидку. Платишь кровью — я делаю вид, что не заметил.",
+	"Платишь Я-коинами — я делаю скидку. Платишь кровью — я делаю вид, что не заметил.",
 	"Каждая вещь здесь берёт плату дважды. Второй раз — потом.",
 	"Не бойся проклятий. Бойся тех, кто ими не пользуется.",
 	"Свечи гаснут, когда покупатель передумывает. Не передумывай.",
@@ -132,7 +132,12 @@ func show_dark_shop() -> void:
 	var breath: Tween = shade.create_tween().set_loops()
 	breath.tween_property(shade, "color", Color(0.06, 0.0, 0.10, 0.40), 2.4)
 	breath.tween_property(shade, "color", Color(0.03, 0.0, 0.06, 0.24), 2.4)
-	_add_candles(overlay)
+	# V85: настоящий дым, туман и мерцание свечей вместо квадратных вспышек.
+	var amb_fx = _game._architecture_modules.get("ambient_fx")
+	if amb_fx != null:
+		amb_fx.decorate_dark_shop(overlay)
+	else:
+		_add_candles(overlay)
 
 	var panel_x: float = float(_game.VW) * 0.44
 	var panel_w: float = _game.VW - panel_x - 30.0
@@ -152,7 +157,7 @@ func show_dark_shop() -> void:
 
 	var status = Label.new()
 	status.name = "DarkShopStatus"
-	status.text = "Золото: %d     HP: %d / %d     Проклятий в колоде: %d" % [_game.gold, _game.player_hp, _game.player_max_hp, curse_count()]
+	status.text = "Я-коины: %d     HP: %d / %d     Проклятий в колоде: %d" % [_game.gold, _game.player_hp, _game.player_max_hp, curse_count()]
 	status.position = Vector2(panel_x, 70.0)
 	status.size = Vector2(panel_w, 26.0)
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -233,7 +238,12 @@ func _item_texture(kind: String, item_name: String) -> Texture2D:
 			if _game.POTION_ICON_TEXTURES.has(key): return _game.POTION_ICON_TEXTURES[key]
 			return _game.make_game_icon_art(item_name, "potion", info.get("color", Color("9a4ad8")), key)
 		"gear":
-			return _game.make_game_icon_art(item_name, "equipment", Color("b04ad8"), str(_game.EQUIP_DEFS[item_name].get("slot", "")))
+			# V85: своя иконка проклятого предмета из атласа (кинжал, клинок шёпота, доспех пепла…).
+			# Раньше лавка рисовала общий процедурный меч для всего снаряжения.
+			var slot_key := str(_game.EQUIP_DEFS[item_name].get("slot", ""))
+			var supplied: Texture2D = _game.EquipmentIconLibrary.get_equipment_icon(item_name)
+			if supplied != null: return supplied
+			return _game._equipment_art_texture(item_name, slot_key)
 	return null
 
 func _item_desc(kind: String, item_name: String) -> String:
@@ -279,83 +289,188 @@ func _add_section(content: VBoxContainer, caption: String, kind: String, panel_w
 		row.add_child(empty)
 
 func _make_slot(kind: String, idx: int, item_name: String, panel_w: float) -> Control:
+	# V85: вёрстка слота переписана. Все размеры фиксированы, иконка — в круглом медальоне
+	# с обрезкой, кнопки цены — плоские плашки без «шипов» (старая рамка съедала текст «HP кровью»).
 	var slot_w := minf(250.0, (panel_w - 60.0) / 3.0)
 	var is_card := kind == "cards"
-	var slot_h := 380.0 if is_card else 250.0
+	var slot_h := 392.0 if is_card else 262.0
 	var slot = Panel.new()
 	slot.custom_minimum_size = Vector2(slot_w, slot_h)
-	var style = StyleBoxFlat.new()
-	style.bg_color = Color("140a20", 0.94)
-	style.border_color = Color("9a4ad8", 0.85)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(12)
-	style.shadow_color = Color(0.45, 0.10, 0.70, 0.35)
-	style.shadow_size = 10
-	slot.add_theme_stylebox_override("panel", style)
+	slot.size = Vector2(slot_w, slot_h)
+	slot.clip_contents = true
+	slot.add_theme_stylebox_override("panel", _dark_frame_style(kind))
 	slot.tooltip_text = "%s\n%s" % [item_name, _item_desc(kind, item_name)]
-	var y := 10.0
+	_add_frame_ornaments(slot, Vector2(slot_w, slot_h))
+	var y := 12.0
 	if is_card:
 		_game._architecture_modules["heritage"].mark_card_seen(item_name)
-		var card_frame = _game.make_card_frame(_game.card_info(item_name), item_name, false, Vector2(slot_w - 30.0, 262.0))
-		card_frame.position = Vector2(15.0, y)
+		var frame_w: float = slot_w - 34.0
+		var frame_h: float = minf(268.0, frame_w * 1.42)
+		var card_frame = _game.make_card_frame(_game.card_info(item_name), item_name, false, Vector2(frame_w, frame_h))
+		card_frame.position = Vector2((slot_w - frame_w) * 0.5, y)
 		card_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(card_frame)
-		y += 270.0
+		y += frame_h + 10.0
+		var note = Label.new()
+		note.text = "Проклятая карта · навсегда в колоду"
+		note.position = Vector2(8.0, y)
+		note.size = Vector2(slot_w - 16.0, 20.0)
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		note.add_theme_font_size_override("font_size", 11)
+		note.add_theme_color_override("font_color", Color("c99ae8"))
+		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(note)
 	else:
+		var medal = Panel.new()
+		medal.name = "Medallion"
+		medal.position = Vector2(slot_w * 0.5 - 46.0, y)
+		medal.size = Vector2(92.0, 92.0)
+		medal.clip_contents = true
+		var msb := StyleBoxFlat.new()
+		msb.bg_color = Color(0.10, 0.03, 0.16, 0.95)
+		msb.border_color = Color("b46ae8")
+		msb.set_border_width_all(2)
+		msb.set_corner_radius_all(46)
+		msb.shadow_color = Color(0.55, 0.15, 0.85, 0.45)
+		msb.shadow_size = 10
+		medal.add_theme_stylebox_override("panel", msb)
+		medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(medal)
+		# Пульсирующая проклятая аура медальона.
+		var aura_tw: Tween = medal.create_tween().set_loops()
+		aura_tw.tween_property(medal, "modulate", Color(1.18, 0.95, 1.25, 1.0), 1.6).set_trans(Tween.TRANS_SINE)
+		aura_tw.tween_property(medal, "modulate", Color(1, 1, 1, 1), 1.6).set_trans(Tween.TRANS_SINE)
 		var icon = TextureRect.new()
 		icon.texture = _item_texture(kind, item_name)
-		icon.position = Vector2(slot_w * 0.5 - 44.0, y)
+		icon.position = Vector2(14.0, 14.0)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.size = Vector2(88.0, 88.0)
+		icon.size = Vector2(64.0, 64.0)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.add_child(icon)
-		y += 92.0
+		medal.add_child(icon)
+		y += 100.0
 		var name_lbl = Label.new()
 		name_lbl.text = item_name
-		name_lbl.position = Vector2(8.0, y)
-		name_lbl.size = Vector2(slot_w - 16.0, 22.0)
+		name_lbl.position = Vector2(10.0, y)
+		name_lbl.size = Vector2(slot_w - 20.0, 22.0)
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_lbl.add_theme_font_size_override("font_size", 14)
+		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_lbl.clip_text = true
+		name_lbl.add_theme_font_size_override("font_size", 15)
 		name_lbl.add_theme_color_override("font_color", Color("f1d49a"))
+		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(name_lbl)
 		y += 24.0
 		var desc = Label.new()
 		desc.text = _item_desc(kind, item_name)
-		desc.position = Vector2(10.0, y)
-		desc.size = Vector2(slot_w - 20.0, 54.0)
+		desc.position = Vector2(12.0, y)
+		desc.size = Vector2(slot_w - 24.0, 64.0)
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		desc.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		desc.max_lines_visible = 4
 		desc.clip_text = true
-		desc.add_theme_font_size_override("font_size", 11)
+		desc.add_theme_font_size_override("font_size", 12)
 		desc.add_theme_color_override("font_color", Color("d6c8e8"))
+		desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(desc)
-		y += 58.0
 	var gold_cost := gold_price(kind, item_name)
 	var blood_cost := blood_price(kind, item_name)
-	var half := (slot_w - 30.0) * 0.5
+	var gap := 8.0
+	var half := (slot_w - 24.0 - gap) * 0.5
 	var pay_gold = Button.new()
 	pay_gold.name = "DarkShopGold_%s_%d" % [kind, idx]
-	pay_gold.text = "%d золота" % gold_cost
-	pay_gold.position = Vector2(10.0, slot_h - 46.0)
+	pay_gold.text = "%d Я-коинов" % gold_cost
+	pay_gold.position = Vector2(12.0, slot_h - 48.0)
 	pay_gold.size = Vector2(half, 36.0)
-	pay_gold.add_theme_font_size_override("font_size", 12)
-	pay_gold.tooltip_text = "Скидка 20%% за золото (было %d)" % _base_price(kind, item_name)
-	_game._style_clean_gothic_button(pay_gold, Color("d5a85c") if _game.gold >= gold_cost else Color("d45a62"))
+	pay_gold.clip_text = true
+	pay_gold.add_theme_font_size_override("font_size", 13)
+	pay_gold.tooltip_text = "Скидка 20%% за Я-коины (было %d)" % _base_price(kind, item_name)
+	_style_price_button(pay_gold, Color("d5a85c") if _game.gold >= gold_cost else Color("8a5a5e"))
 	pay_gold.pressed.connect(_buy.bind(kind, idx, "gold"))
 	slot.add_child(pay_gold)
 	var pay_blood = Button.new()
 	pay_blood.name = "DarkShopBlood_%s_%d" % [kind, idx]
-	pay_blood.text = "%d HP кровью" % blood_cost
-	pay_blood.position = Vector2(20.0 + half, slot_h - 46.0)
+	pay_blood.text = "−%d HP" % blood_cost
+	pay_blood.position = Vector2(12.0 + half + gap, slot_h - 48.0)
 	pay_blood.size = Vector2(half, 36.0)
-	pay_blood.add_theme_font_size_override("font_size", 12)
-	pay_blood.tooltip_text = "Заплатить здоровьем: −%d HP" % blood_cost
-	_game._style_clean_gothic_button(pay_blood, Color("c0405e") if _game.player_hp > blood_cost else Color("5a3040"))
+	pay_blood.clip_text = true
+	pay_blood.add_theme_font_size_override("font_size", 13)
+	pay_blood.tooltip_text = "Заплатить кровью: −%d HP" % blood_cost
+	_style_price_button(pay_blood, Color("e0506e") if _game.player_hp > blood_cost else Color("5a3040"))
 	pay_blood.disabled = _game.player_hp <= blood_cost
 	pay_blood.pressed.connect(_buy.bind(kind, idx, "blood"))
 	slot.add_child(pay_blood)
 	return slot
+
+## V85: своя готическая рамка тёмной лавки — двойной контур, «кровавая» подложка и
+## угловые шипы-ромбы. Не используется нигде больше, чтобы лавка смотрелась особенно.
+func _dark_frame_style(kind: String) -> StyleBoxFlat:
+	var style = StyleBoxFlat.new()
+	var edge: Color = Color("b04ad8") if kind != "gear" else Color("d0405e")
+	style.bg_color = Color(0.07, 0.025, 0.11, 0.95)
+	style.border_color = edge
+	style.set_border_width_all(2)
+	style.border_width_top = 3
+	style.border_width_bottom = 3
+	style.set_corner_radius_all(4)
+	style.corner_detail = 2
+	style.shadow_color = Color(edge.r, edge.g * 0.4, edge.b, 0.40)
+	style.shadow_size = 12
+	style.expand_margin_left = 0
+	return style
+
+func _add_frame_ornaments(slot: Control, size_v: Vector2) -> void:
+	# Внутренний тонкий контур.
+	var inner = Panel.new()
+	inner.position = Vector2(5.0, 5.0)
+	inner.size = size_v - Vector2(10.0, 10.0)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var isb := StyleBoxFlat.new()
+	isb.bg_color = Color(0, 0, 0, 0)
+	isb.border_color = Color(0.85, 0.55, 1.0, 0.28)
+	isb.set_border_width_all(1)
+	isb.set_corner_radius_all(2)
+	inner.add_theme_stylebox_override("panel", isb)
+	slot.add_child(inner)
+	# Ромбы-шипы в углах и в центре верхней кромки.
+	var spots: Array = [Vector2(6, 6), Vector2(size_v.x - 6, 6), Vector2(6, size_v.y - 6), Vector2(size_v.x - 6, size_v.y - 6), Vector2(size_v.x * 0.5, 4)]
+	for i in spots.size():
+		var gem = ColorRect.new()
+		var gsz: float = 10.0 if i < 4 else 12.0
+		gem.size = Vector2(gsz, gsz)
+		gem.pivot_offset = gem.size * 0.5
+		gem.position = (spots[i] as Vector2) - gem.size * 0.5
+		gem.rotation = PI * 0.25
+		gem.color = Color("e7b8ff") if i == 4 else Color("9a3ad0")
+		gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(gem)
+	# Тихое пульсирующее свечение верхнего ромба.
+	var top_gem: ColorRect = slot.get_child(slot.get_child_count() - 1) as ColorRect
+	if top_gem != null:
+		var tw: Tween = top_gem.create_tween().set_loops()
+		tw.tween_property(top_gem, "modulate", Color(1.4, 1.0, 1.5, 1.0), 1.2)
+		tw.tween_property(top_gem, "modulate", Color(1, 1, 1, 1), 1.2)
+
+func _style_price_button(btn: Button, accent: Color) -> void:
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.09, 0.04, 0.13, 0.96) if state != "hover" else Color(accent.r * 0.32, accent.g * 0.20, accent.b * 0.32, 0.98)
+		if state == "pressed": sb.bg_color = Color(accent.r * 0.45, accent.g * 0.25, accent.b * 0.40, 1.0)
+		sb.border_color = accent if state != "disabled" else Color(accent.r, accent.g, accent.b, 0.4)
+		sb.set_border_width_all(1 if state != "hover" else 2)
+		sb.set_corner_radius_all(6)
+		sb.content_margin_left = 4
+		sb.content_margin_right = 4
+		if state == "focus":
+			sb.bg_color = Color(0, 0, 0, 0)
+		btn.add_theme_stylebox_override(state, sb)
+	btn.add_theme_color_override("font_color", accent.lightened(0.25))
+	btn.add_theme_color_override("font_hover_color", Color("fff2dc"))
+	btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.45, 0.55))
+	btn.focus_mode = Control.FOCUS_NONE
 
 func _buy(kind: String, idx: int, method: String) -> void:
 	var items: Array = _game.dark_shop_stock.get(kind, [])

@@ -13,7 +13,8 @@ const COL_BLOOD := Color("df8b9b")
 const COL_GOOD := Color("7fbf7a")
 const COL_BAD := Color("c8554f")
 
-func show_event(ev: Dictionary, overlay: Control) -> void:
+func show_event(ev_in: Dictionary, overlay: Control) -> void:
+	var ev: Dictionary = _with_auto_dice(ev_in)
 	var vw: float = float(_game.VW)
 	var vh: float = float(_game.VH)
 	var panel_w: float = 1000.0
@@ -243,7 +244,9 @@ func _show_dice(ev: Dictionary, dice: Dictionary, overlay: Control) -> void:
 	layer.add_child(shade)
 
 	var win_w: float = 1000.0
-	var win_h: float = 620.0
+	var win_h: float = 660.0
+	# V85: шаг строк зависит от числа исходов, чтобы таблица не наезжала на итог.
+	var row_step: float = 58.0 if outcomes.size() <= 4 else 52.0
 	var wx: float = (vw - win_w) * 0.5
 	var wy: float = (vh - win_h) * 0.5
 	var win: Panel = Panel.new()
@@ -297,15 +300,16 @@ func _show_dice(ev: Dictionary, dice: Dictionary, overlay: Control) -> void:
 	for i in range(outcomes.size()):
 		var oc: Dictionary = outcomes[i]
 		var row: Panel = Panel.new()
-		row.position = Vector2(table_x, table_y + float(i) * 58.0)
-		row.size = Vector2(620, 52)
-		row.pivot_offset = Vector2(310, 26)
+		row.position = Vector2(table_x, table_y + float(i) * row_step)
+		row.size = Vector2(620, row_step - 6.0)
+		row.pivot_offset = Vector2(310, (row_step - 6.0) * 0.5)
 		row.add_theme_stylebox_override("panel", _panel_style(Color(0.08, 0.06, 0.12), Color(0.35, 0.27, 0.12), 1, 8, false))
 		win.add_child(row)
 		var rl: Label = Label.new()
 		rl.text = "%d–%d: %s" % [int(oc.get("min", 1)), int(oc.get("max", sides)), str(oc.get("text", ""))]
-		rl.position = Vector2(12, 4)
-		rl.size = Vector2(596, 44)
+		rl.position = Vector2(12, 2)
+		rl.size = Vector2(596, row_step - 10.0)
+		rl.clip_text = false
 		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		rl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		rl.add_theme_font_size_override("font_size", 16)
@@ -318,7 +322,7 @@ func _show_dice(ev: Dictionary, dice: Dictionary, overlay: Control) -> void:
 		bonus_lbl.text = "+%d за каждое проклятие: +%d (проклятий: %d)" % [bonus_per_curse, bonus, curse_n]
 	else:
 		bonus_lbl.text = ""
-	bonus_lbl.position = Vector2(340, table_y + float(outcomes.size()) * 58.0 + 6.0)
+	bonus_lbl.position = Vector2(340, table_y + float(outcomes.size()) * row_step + 6.0)
 	bonus_lbl.size = Vector2(620, 26)
 	bonus_lbl.add_theme_font_size_override("font_size", 16)
 	bonus_lbl.add_theme_color_override("font_color", COL_BLOOD)
@@ -326,7 +330,7 @@ func _show_dice(ev: Dictionary, dice: Dictionary, overlay: Control) -> void:
 
 	var res_lbl: Label = Label.new()
 	res_lbl.text = ""
-	res_lbl.position = Vector2(40, 400)
+	res_lbl.position = Vector2(40, table_y + float(outcomes.size()) * row_step + 36.0)
 	res_lbl.size = Vector2(win_w - 80, 60)
 	res_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	res_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -372,7 +376,9 @@ func _show_dice(ev: Dictionary, dice: Dictionary, overlay: Control) -> void:
 
 	accept_btn.pressed.connect(func() -> void:
 		var oc: Dictionary = state.get("outcome", {})
-		var eff_out: Dictionary = oc.get("eff", {})
+		var eff_out: Dictionary = (oc.get("eff", {}) as Dictionary).duplicate(true)
+		if bool(dice.get("auto", false)):
+			eff_out["_dice"] = true
 		_game.event_resolve(eff_out, overlay, cur_ev_type))
 
 func _roll_animation(layer: Control, die: Panel, num: Label, flash: ColorRect, rows: Array, res_lbl: Label, raw: int, sides: int, total: int, outcomes: Array, win: Panel, accept_btn: Button, roll_btn: Button, state: Dictionary) -> void:
@@ -464,3 +470,167 @@ func _spawn_burst(parent: Control, center: Vector2, count: int) -> void:
 		tb.set_parallel(true)
 		tb.tween_property(s, "position", target, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tb.tween_property(s, "modulate:a", 0.0, 0.9)
+
+# ---------------------------------------------------------------- V85: автоброски d20
+## Большинство событий «цена + награда» теперь решаются броском d20 (каталог не трогаем —
+## кубик строится из самого выбора). Исходы:
+##  1     — критический провал: двойная цена, награды нет;
+##  2–7   — неудача: цена есть, награды нет;
+##  8–14  — как написано: цена и награда;
+##  15–19 — удача: цена снимается, награда остаётся;
+##  20    — критический успех: награды без цены и сверху ещё одна (реликвия / редкая карта).
+## Удача (статы, реликвии) не учитывается специально — честная 1/20 на каждый край.
+const DICE_COST_KEYS := ["self_damage", "curse", "poison_player", "curse_count", "remove_random_card"]
+const DICE_SKIP_KEYS := ["start_battle", "quest", "random_effect", "dice", "companion"]
+
+func _auto_dice_eff(eff: Dictionary) -> Dictionary:
+	if eff.is_empty():
+		return {}
+	for k in DICE_SKIP_KEYS:
+		if eff.has(k):
+			return {}
+	var cost: Dictionary = {}
+	var reward: Dictionary = {}
+	for k in eff.keys():
+		var v: Variant = eff[k]
+		if DICE_COST_KEYS.has(str(k)):
+			cost[k] = v
+		elif str(k) == "gold" and int(v) < 0:
+			cost[k] = v
+		elif (str(k) == "max_hp" or str(k) == "strength") and int(v) < 0:
+			cost[k] = v
+		else:
+			reward[k] = v
+	if cost.is_empty() or reward.is_empty():
+		return {}
+	# Я-коины — цена, которую нельзя «не заплатить» при неудаче, если их не хватает: event_resolve сам
+	# ограничит до нуля, поэтому здесь ничего особого не нужно.
+	var double_cost: Dictionary = {}
+	for k in cost.keys():
+		var cv: Variant = cost[k]
+		if cv is bool:
+			double_cost[k] = cv
+			if str(k) == "curse":
+				double_cost["curse_count"] = 2
+				double_cost.erase("curse")
+		else:
+			double_cost[k] = int(cv) * 2
+	var jackpot: Dictionary = reward.duplicate(true)
+	if jackpot.has("relic_random"):
+		jackpot["card_random"] = "legendary"
+	else:
+		jackpot["relic_random"] = true
+	var mixed: Dictionary = cost.duplicate(true)
+	for k in reward.keys():
+		mixed[k] = reward[k]
+	var cost_txt: String = _dice_text(cost)
+	var rew_txt: String = _dice_text(reward)
+	return {"dice": {"sides": 20, "bonus_per_curse": 0, "auto": true, "outcomes": [
+		{"min": 1, "max": 1, "text": "Критический провал: %s, награды нет" % _dice_text(double_cost), "eff": double_cost},
+		{"min": 2, "max": 7, "text": "Неудача: %s, награды нет" % cost_txt, "eff": cost.duplicate(true)},
+		{"min": 8, "max": 14, "text": "Как уговорено: %s → %s" % [cost_txt, rew_txt], "eff": mixed},
+		{"min": 15, "max": 19, "text": "Удача: %s без платы" % rew_txt, "eff": reward.duplicate(true)},
+		{"min": 20, "max": 20, "text": "КРИТ: %s + %s" % [rew_txt, ("легендарная карта" if reward.has("relic_random") else "реликвия")], "eff": jackpot},
+	]}}
+
+func _dice_text(eff: Dictionary) -> String:
+	var parts: Array[String] = []
+	for k in eff.keys():
+		var v: Variant = eff[k]
+		match str(k):
+			"self_damage": parts.append("−%d HP" % int(v))
+			"curse": parts.append("проклятие навсегда")
+			"curse_count": parts.append("%d проклятия навсегда" % int(v))
+			"poison_player": parts.append("%d яда" % int(v))
+			"remove_random_card": parts.append("потеря карты")
+			"gold": parts.append(("%+d Я-коинов" % int(v)))
+			"heal": parts.append("+%d HP" % int(v))
+			"heal_full": parts.append("полное лечение")
+			"max_hp": parts.append("%+d макс. HP" % int(v))
+			"strength": parts.append("%+d силы" % int(v))
+			"card_random": parts.append({"rare": "редкая карта", "epic": "эпическая карта", "legendary": "легендарная карта"}.get(str(v), "карта"))
+			"relic_random": parts.append("реликвия")
+			"potion_random": parts.append("зелье")
+			"equip_random": parts.append("снаряжение")
+			"upgrade_random_card": parts.append("улучшение карты")
+			"energy_per_turn": parts.append("+%d энергии/ход" % int(v))
+			"max_energy": parts.append("+%d макс. энергии" % int(v))
+			"draw_per_turn": parts.append("+%d добора/ход" % int(v))
+			"regen": parts.append("+%d реген." % int(v))
+			"block": parts.append("+%d блока" % int(v))
+			"stone": parts.append("+%d камня" % int(v))
+			"thorns": parts.append("+%d шипов" % int(v))
+			"flat_dmg": parts.append("+%d к урону" % int(v))
+			_: pass
+	return ", ".join(parts) if not parts.is_empty() else "эффект"
+
+## Возвращает копию события, где подходящие выборы заменены броском d20.
+func _with_auto_dice(ev: Dictionary) -> Dictionary:
+	if _event_has_dice(ev):
+		return ev
+	var out: Dictionary = ev.duplicate(true)
+	var choices: Array = out.get("choices", [])
+	var changed := false
+	var has_safe_exit := false
+	for c0 in choices:
+		if c0 is Dictionary and ((c0 as Dictionary).get("eff", {}) as Dictionary).is_empty():
+			has_safe_exit = true
+	for i in range(choices.size()):
+		var ch: Variant = choices[i]
+		if not (ch is Dictionary):
+			continue
+		var ch_eff: Dictionary = (ch as Dictionary).get("eff", {})
+		var d: Dictionary = _auto_dice_eff(ch_eff)
+		# Находка решается кубиком, только если рядом есть «уйти» — иначе игрок не может отказаться от риска.
+		if d.is_empty() and has_safe_exit:
+			d = _auto_dice_find(ch_eff)
+		if d.is_empty():
+			continue
+		var nch: Dictionary = (ch as Dictionary).duplicate(true)
+		nch["eff"] = d
+		var t: String = str(nch.get("text", ""))
+		if t.find("d20") < 0:
+			nch["text"] = t + "  ·  бросок d20"
+		choices[i] = nch
+		changed = true
+	if changed:
+		out["choices"] = choices
+	return out
+
+## V85: чистая находка («Открыть / Уйти») тоже решается броском — так события живее:
+##  1–3   — ловушка: урон (зависит от глубины), находка рассыпается;
+##  4–9   — половина: часть награды (Я-коины/HP/блок урезаны, предметы остаются);
+##  10–17 — находка как есть;
+##  18–20 — удача: находка и сверху Я-коины + зелье.
+func _auto_dice_find(eff: Dictionary) -> Dictionary:
+	if eff.is_empty():
+		return {}
+	for k in DICE_SKIP_KEYS:
+		if eff.has(k):
+			return {}
+	for k in eff.keys():
+		if DICE_COST_KEYS.has(str(k)):
+			return {}
+		var v: Variant = eff[k]
+		if (v is int or v is float) and float(v) < 0.0:
+			return {}
+	var trap_dmg: int = 6 + 2 * int(_game.biome_index())
+	var half: Dictionary = {}
+	for k in eff.keys():
+		var v2: Variant = eff[k]
+		if str(k) in ["gold", "heal", "block", "max_hp"] and (v2 is int or v2 is float):
+			half[k] = maxi(1, int(ceil(float(v2) * 0.5)))
+		elif str(k) == "card_random" and str(v2) in ["epic", "legendary"]:
+			half[k] = "rare" if str(v2) == "epic" else "epic"
+		else:
+			half[k] = v2
+	var lucky: Dictionary = eff.duplicate(true)
+	lucky["gold"] = int(lucky.get("gold", 0)) + 15
+	lucky["potion_random"] = true
+	var rew_txt: String = _dice_text(eff)
+	return {"dice": {"sides": 20, "bonus_per_curse": 0, "auto": true, "outcomes": [
+		{"min": 1, "max": 3, "text": "Ловушка: −%d HP, находка рассыпалась" % trap_dmg, "eff": {"self_damage": trap_dmg}},
+		{"min": 4, "max": 9, "text": "Повезло наполовину: %s" % _dice_text(half), "eff": half},
+		{"min": 10, "max": 17, "text": "Находка: %s" % rew_txt, "eff": eff.duplicate(true)},
+		{"min": 18, "max": 20, "text": "Удача: %s, +15 Я-коинов и зелье" % rew_txt, "eff": lucky},
+	]}}

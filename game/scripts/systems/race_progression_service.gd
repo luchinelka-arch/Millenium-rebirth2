@@ -339,7 +339,7 @@ func _show_race_talent_detail(talent: Dictionary) -> void:
 	else:
 		_game.talent_detail_state.text = "%s · %s" % [branch_label, "Уже изучено" if is_owned else ("Цепочка открыта" if previous_ok else "Сначала изучи прошлый узел")]
 		_game.talent_detail_cost.text = "Цена: %d очка" % cost
-		_game.talent_detail_purchase.text = "Изучено" if is_owned else ("Изучить талант" if can_buy else ("Нужен предыдущий узел" if not previous_ok else "Не хватает очков"))
+		_game.talent_detail_purchase.text = "Изучено" if is_owned else ("Изучить талант  [Enter]" if can_buy else ("Нужен предыдущий узел" if not previous_ok else "Не хватает очков"))
 		_game.talent_detail_purchase.disabled = is_owned or not can_buy
 
 func _buy_selected_race_talent() -> void:

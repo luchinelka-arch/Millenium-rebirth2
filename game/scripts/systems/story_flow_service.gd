@@ -38,6 +38,18 @@ func show_ending_comic(ending: String) -> void:
 	var safe_ending = ending if _game.ENDING_MANGA_PAGES.has(ending) else "neutral"
 	_game.ending_comic_id = safe_ending
 	_game.ending_comic_page = 0
+	# V85: учёт увиденных концовок и открытие обликов Руни в гардеробе.
+	var seen: Array = _game.meta.get("endings_seen", []) if _game.meta.get("endings_seen", []) is Array else []
+	if not seen.has(safe_ending):
+		seen.append(safe_ending)
+		_game.meta["endings_seen"] = seen
+		_game.save_meta()
+	var skins_mod = _game._architecture_modules.get("runi_skins")
+	if skins_mod != null:
+		var fresh_skins: Array = skins_mod.on_ending(safe_ending)
+		var notices = _game._architecture_modules.get("ui_notices")
+		if not fresh_skins.is_empty() and notices != null and notices.has_method("show_banner"):
+			notices.show_banner("Новый облик Руни: " + str(skins_mod.skin_def(str(fresh_skins[0]))["name"]) + " — загляните в гардероб")
 	if _game.ending_comic_layer and is_instance_valid(_game.ending_comic_layer):
 		_game.ending_comic_layer.queue_free()
 	var root = Control.new()

@@ -68,6 +68,7 @@ func show_title_screen() -> void:
 		entries.append({"text": "ПРОДОЛЖИТЬ ПУТЬ", "color": Color("f0cf8e"), "action": _game._leave_title_and_start.bind(false)})
 	entries.append({"text": "НОВАЯ ИГРА", "color": Color("f0cf8e"), "action": _game._leave_title_and_start.bind(true)})
 	entries.append({"text": "ДРЕВО НАСЛЕДИЯ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["heritage_ui"].show_tree()})
+	entries.append({"text": "ГАРДЕРОБ РУНИ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["runi_skins"].show_wardrobe()})
 	entries.append({"text": "ЛЕТОПИСЬ ДОСТИЖЕНИЙ", "color": Color("d9c8f0"), "action": _game.show_achievements})
 	entries.append({"text": "АРХИВ КАРТ", "color": Color("d9c8f0"), "action": func() -> void: _game._architecture_modules["compendium"].show_compendium()})
 	entries.append({"text": "СТАТИСТИКА", "color": Color("d9c8f0"), "action": func() -> void: _game._architecture_modules["player_stats"].show_stats()})
@@ -209,6 +210,11 @@ func _input(event: InputEvent) -> void:
 		_game.get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		# V85: Enter / Numpad Enter — «Изучить талант» в любом дереве талантов (расовом и Наследии).
+		if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+			if _try_press_talent_learn():
+				_game.get_viewport().set_input_as_handled()
+				return
 		if event.keycode == KEY_ESCAPE:
 			if _game.race_talent_preview_layer != null and is_instance_valid(_game.race_talent_preview_layer):
 				_game.race_talent_preview_layer.queue_free()
@@ -295,6 +301,9 @@ func _process(delta: float) -> void:
 		_game.quick_reset_hint.visible = false
 	_game.t += delta
 	_game._update_enemy_hover_state()
+	var notices = _game._architecture_modules.get("ui_notices")
+	if notices != null:
+		notices.tick(delta)
 	# Мягкое дыхание логотипа работает только на титульном экране и не создаёт циклических Tween.
 	if _game.title_screen_layer != null and is_instance_valid(_game.title_screen_layer):
 		var logo_glow = _game.title_screen_layer.get_node_or_null("TitleLogoCornerGlow") as CanvasItem
@@ -582,3 +591,20 @@ func full_restart() -> void:
 	_game.title_screen_layer = null
 	_game.enemies.clear()
 	_game.start_run(true)
+
+
+## V85: нажимает видимую и доступную кнопку «Изучить талант». Возвращает true, если нажала.
+func _try_press_talent_learn() -> bool:
+	var focus_owner = _game.get_viewport().gui_get_focus_owner()
+	if focus_owner is LineEdit or focus_owner is TextEdit:
+		return false
+	# Расовое дерево талантов (вкладка «Таланты», T).
+	var rb = _game.talent_detail_purchase
+	if rb != null and is_instance_valid(rb) and rb.is_visible_in_tree() and not rb.disabled:
+		rb.emit_signal("pressed")
+		return true
+	# Дерево Наследия (главное меню) — кнопка ищется по тексту, чтобы не зависеть от имени узла.
+	var heritage = _game._architecture_modules.get("heritage_ui")
+	if heritage != null and heritage.has_method("press_learn_if_possible"):
+		return bool(heritage.press_learn_if_possible())
+	return false
