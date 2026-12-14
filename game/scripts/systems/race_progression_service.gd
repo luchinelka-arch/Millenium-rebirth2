@@ -22,6 +22,8 @@ func _card_allowed_for_selected_heritage(card_name: String) -> bool:
 	# Любая карта с владельцем наследия доступна только соответствующей расе.
 	# Стартовые наборы остаются отдельными и содержат ровно пять карт.
 	var owner = _game._heritage_owner_for_card(card_name)
+	var hall_card: Variant = _game._architecture_modules.get("hall")
+	if hall_card != null and not hall_card.card_unlocked(card_name): return false
 	if owner.is_empty() or _game.player_race == "":
 		return true
 	return _game._race_heritage(_game.player_race) == owner
@@ -1046,6 +1048,11 @@ func _unlock_talent(tid: String) -> void:
 
 func _roll_race_offers(excluded_races: Array = []) -> Array:
 	var offers: Array = []
+	var hall_gate: Variant = _game._architecture_modules.get("hall")
+	if hall_gate != null:
+		excluded_races = excluded_races.duplicate()
+		for locked_race in hall_gate.locked_races():
+			if not locked_race in excluded_races: excluded_races.append(locked_race)
 	var guard = 0
 	while offers.size() < 3 and guard < 50:
 		guard += 1
@@ -1638,6 +1645,9 @@ func _pick_race(rname: String, overlay: Control) -> void:
 	_game.settings_panel = null
 	if _game.race_chooser_presenter != null:
 		_game.race_chooser_presenter.restore_global_settings_button()
+	var hall_start: Variant = _game._architecture_modules.get("hall")
+	if hall_start != null:
+		await hall_start.apply_run_start()
 	_game.save_meta()
 	_game.save_run_file()
 	_game.update_ui()

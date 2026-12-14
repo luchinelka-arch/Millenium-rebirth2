@@ -79,7 +79,8 @@ func show_tree(race_override: String = "", preview: bool = false, preview_parent
 		if last_race != "" and _game.RACES.has(last_race):
 			_race = last_race
 			race = last_race
-	if not HeritageData.TREES.has(_heritage):
+	var hall_pick: Variant = _game._architecture_modules.get("hall")
+	if not HeritageData.TREES.has(_heritage) or (hall_pick != null and _mode != "preview" and not hall_pick.heritage_open(_heritage)):
 		_heritage = str(HeritageData.ORDER[0])
 	_selected = HeritageData.TREES[_heritage]["nodes"][0]["id"]
 	_message = ""
@@ -242,8 +243,12 @@ func _build_tabs() -> void:
 	for c in _tab_holder.get_children():
 		c.queue_free()
 	var ui: Variant = _o()
-	var order: Array = HeritageData.ORDER
-	var w: float = 236.0
+	var order: Array = []
+	var hall_tabs: Variant = _game._architecture_modules.get("hall")
+	for tab_h in HeritageData.ORDER:
+		if hall_tabs == null or hall_tabs.heritage_open(str(tab_h)) or str(tab_h) == _heritage:
+			order.append(tab_h)
+	var w: float = 236.0 if order.size() <= 7 else 200.0 # 9 вкладок наследий
 	var gap: float = 6.0
 	var total: float = float(order.size()) * w + float(order.size() - 1) * gap
 	var x0: float = (1920.0 - total) * 0.5
@@ -253,7 +258,7 @@ func _build_tabs() -> void:
 		var sel: bool = h == _heritage
 		var col: Color = t["color"]
 		var label: String = "%s  %d/%d" % [str(t["tab"]), _hs().owned_count(h), t["nodes"].size() - 1]
-		var b: Button = ui.make_button(label, Rect2(x0 + float(i) * (w + gap), 104.0, w, 54.0), col if sel else Color("a39bb8"), 26)
+		var b: Button = ui.make_button(label, Rect2(x0 + float(i) * (w + gap), 104.0, w, 54.0), col if sel else Color("a39bb8"), 26 if order.size() <= 7 else 22)
 		b.pressed.connect(_switch_heritage.bind(h))
 		_tab_holder.add_child(b)
 		if sel:

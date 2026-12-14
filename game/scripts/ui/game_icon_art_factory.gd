@@ -1538,6 +1538,9 @@ func _card_art_file(info: Dictionary, title_text: String) -> String:
 
 	# У этих 20 карт есть собственные сюжетные арты; проверяем имя до общей группировки эффектов.
 	var specific_card_art = {
+		# Зал предков: арты архетипов «Азарт» (кости) и «Золото».
+		"бросок кости": "runi_dice", "щит удачи": "runi_dice", "костяной град": "runi_dice", "ставка": "runi_dice", "счастливый выпад": "runi_dice", "двойной риск": "runi_dice", "игра на опережение": "runi_dice", "кубок судьбы": "runi_dice", "слепой случай": "runi_dice", "удар по очкам": "runi_dice", "перетасовка судьбы": "runi_dice", "шулерская рука": "runi_dice", "всё или ничего": "runi_dice", "золотая кость": "runi_dice", "кости бездны": "runi_dice", "кость наудачу": "runi_dice", "прикрытие игрока": "runi_dice", "метнуть пару": "runi_dice", "ставка на тень": "runi_dice", "лёгкая рука": "runi_dice", "крапленая колода": "runi_dice", "верная кость": "runi_dice",
+		"звонкая монета": "runi_gold", "тяжёлый удар кошелём": "runi_gold", "монетный щит": "runi_gold", "медный залог": "runi_gold", "взятка": "runi_gold", "золотой удар": "runi_gold", "процент": "runi_gold", "расплата золотом": "runi_gold", "золотая жила": "runi_gold", "купеческая выручка": "runi_gold", "король монет": "runi_gold", "золотой дождь": "runi_gold", "алхимия золота": "runi_gold", "прикосновение мидаса": "runi_gold", "золотая пыль": "runi_gold", "позолоченный щит": "runi_gold", "звон монет": "runi_gold", "откуп": "runi_gold", "блеск богатства": "runi_gold", "касание золота": "runi_gold", "королевский откуп": "runi_gold",
 		# V80: новые арты архетипов.
 		"кувшин масла": "runi_oil_jug", "масляный разлив": "runi_oil_jug", "запальный болт": "runi_oil_jug",
 		"вспышка": "runi_ignite_burst", "огненный котёл": "runi_ignite_burst", "раздуть пламя": "runi_ignite_burst", "пылающая душа": "runi_ignite_burst",

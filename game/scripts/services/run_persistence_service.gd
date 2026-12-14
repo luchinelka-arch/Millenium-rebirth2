@@ -60,6 +60,9 @@ func unlock_achievement(id: String) -> void:
 	var skins_hook = _game._architecture_modules.get("runi_skins")
 	if skins_hook != null and skins_hook.has_method("on_achievement"):
 		skins_hook.on_achievement(id)
+	var hall_hook = _game._architecture_modules.get("hall")
+	if hall_hook != null and hall_hook.has_method("on_achievement"):
+		hall_hook.on_achievement(id)
 	if _game.player_visual and is_instance_valid(_game.player_visual):
 		_game.float_text(Vector2(_game.VW/2 - 130, _game.VH*0.22), "Достижение: " + str(_game.ACHIEVEMENTS[id]["name"]), Color(1, 0.9, 0.4))
 func _is_mid_battle_checkpoint() -> bool:

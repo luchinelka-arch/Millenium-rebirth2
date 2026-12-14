@@ -36,6 +36,7 @@ func reward_relic_pool() -> Array:
 	for relic_name in _game.RELICS:
 		if relic_name in _game.relics: continue
 		if is_cursed_relic(str(relic_name)): continue
+		if not _game._architecture_modules["hall"].relic_open(str(relic_name)): continue
 		pool.append(str(relic_name))
 	return pool
 

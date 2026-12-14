@@ -30,6 +30,8 @@ const FAMILY_TO_FILE := {
 	"merfolk": "assets/races/portraits_v58/race_portrait_22_merfolk.png",
 	"nature_dryad": "assets/races/portraits_v58/race_portrait_23_nature_dryad.png",
 	"titan_golem_elemental": "assets/races/portraits_v58/race_portrait_24_titan_golem_elemental.png",
+	"midas": "assets/races/portraits_v58/race_portrait_25_midas.png",
+	"gambler": "assets/races/portraits_v58/race_portrait_26_gambler.png",
 }
 
 const RACE_TO_FAMILY := {
@@ -134,6 +136,8 @@ const RACE_TO_FAMILY := {
 	"Механический аватар": "titan_golem_elemental",
 	"Ледяной уроженец": "titan_golem_elemental",
 	"Песчаный джинн": "titan_golem_elemental",
+	"Мидас": "midas",
+	"Шулер": "gambler",
 }
 
 static func portrait_path(race_name: String) -> String:

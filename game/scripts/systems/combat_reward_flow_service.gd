@@ -32,9 +32,10 @@ func win_floor() -> void:
 	if is_boss: loot_min += 20; loot_max += 25; _game.quest_counters["boss_kills"] = int(_game.quest_counters.get("boss_kills", 0)) + 1
 	if was_elite: _game._earn_quest_slot()
 	if is_boss: _game._earn_quest_slot()
-	var loot = randi_range(loot_min, loot_max)
+	var loot = _game._architecture_modules["hall"].loot_mod(randi_range(loot_min, loot_max))
 	var heritage_gold: int = _game._architecture_modules["heritage"].on_victory(loot)
 	_game.gold += loot + heritage_gold + int(_game._equipment_bonus("gold_win"))
+	_game.gold = maxi(0, _game.gold + int(_game._architecture_modules["hall"].victory_delta()))
 	_game.quest_counters["gold"] = int(_game.quest_counters.get("gold", 0)) + loot
 	for relic_name in _game.relics:
 		if not _game.RELICS.has(relic_name): continue
