@@ -37,7 +37,8 @@ var _body: Control = null
 var _tabs_box: Control = null
 var _head_echo: Label = null
 var _head_sub: Label = null
-var _tab: int = 0            # 0..4 — ветви, 5 — обеты, 6 — свершения, 7 — испытания
+var _tab: int = 0            # 0..4 — ветви, 5 — свершения (обеты — в окне перед стартом забега)
+var _trials_mode: bool = false  # V90: испытания открываются отдельным экраном из главного меню
 var _selected: String = ""
 var _trial_sel: String = ""
 var _message: String = ""
@@ -67,10 +68,18 @@ func is_open() -> bool:
 # ------------------------------------------------------------------ вход и выход
 
 func show_hall() -> void:
+	_open(false)
+
+## V90: «Испытания» — отдельный экран (кнопка под «Новой игрой» в главном меню).
+func show_trials() -> void:
+	_open(true)
+
+func _open(trials_mode: bool) -> void:
 	if is_open():
 		return
 	if _game.settings_panel != null and is_instance_valid(_game.settings_panel):
 		return
+	_trials_mode = trials_mode
 	_tab = 0
 	_selected = ""
 	_trial_sel = ""
@@ -129,8 +138,8 @@ func close() -> void:
 func _label(text: String, size: int, color: Color, rect: Rect2, align: int = HORIZONTAL_ALIGNMENT_LEFT, wrap: bool = false) -> Label:
 	return _o().make_text(text, size, color, rect, align, wrap)
 
-func _title(text: String, size: int, color: Color, rect: Rect2) -> Label:
-	return _o().make_title(text, size, color, rect)
+func _title(text: String, size: int, color: Color, rect: Rect2, align: int = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
+	return _o().make_title(text, size, color, rect, align)
 
 func _button(text: String, color: Color, rect: Rect2, size: int = 20) -> Button:
 	return _o().make_button(text, rect, color, size)
@@ -146,17 +155,17 @@ func _branch_color(i: int) -> Color:
 func _tab_color(i: int) -> Color:
 	if i < Content.BRANCHES.size():
 		return _branch_color(i)
-	if i == Content.BRANCHES.size():
-		return AMBER
-	if i == Content.BRANCHES.size() + 1:
-		return GOLD
-	return VIOLET
+	return GOLD
 
 func _build_frame() -> void:
-	_canvas.add_child(_title("ЗАЛ ПРЕДКОВ", 52, INK, Rect2(0, 14, 1920, 64)))
+	# V90: живой фон — светлячки, руны, туман и лучи (самым нижним слоем, под всем интерфейсом).
+	var amb_hall = _game._architecture_modules.get("ambient_fx")
+	if amb_hall != null:
+		amb_hall.decorate_screen(_canvas, "trials" if _trials_mode else "hall", -1)
+	_canvas.add_child(_title("ИСПЫТАНИЯ" if _trials_mode else "ЗАЛ ПРЕДКОВ", 52, INK, Rect2(560, 14, 800, 64)))
 	_head_sub = _label("", 22, Color("d9c8f0"), Rect2(0, 76, 1920, 30), HORIZONTAL_ALIGNMENT_CENTER)
 	_canvas.add_child(_head_sub)
-	_head_echo = _label("", 30, GOLD, Rect2(60, 26, 700, 44))
+	_head_echo = _label("", 30, GOLD, Rect2(60, 26, 480, 44))
 	_canvas.add_child(_head_echo)
 	var back := _button("НАЗАД", MUTED, Rect2(1700, 24, 160, 48), 22)
 	back.pressed.connect(close)
@@ -169,35 +178,37 @@ func _rebuild() -> void:
 	if not is_open():
 		return
 	_head_echo.text = "Эхо предков: %d" % int(_hs().echo())
-	_head_sub.text = "Изучено узлов: %d из %d   ·   Тяжесть: %d из %d   ·   Множитель Эха ×%.2f" % [
-		_hall().owned_count(), Content.NODES.size(), _hall().heat(), _hall().heat_cap(), _hall().echo_mult_for(_hall().heat())]
 	for c in _tabs_box.get_children():
 		c.queue_free()
+	if _body != null and is_instance_valid(_body):
+		_body.queue_free()
+	_body = Control.new()
+	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.add_child(_body)
+	if _trials_mode:
+		var won: int = 0
+		for t0 in Content.TRIALS:
+			if _hall().has_method("trial_done") and _hall().trial_done(str(t0["id"])):
+				won += 1
+		_head_sub.text = "Бесплатные забеги с особыми правилами   ·   Пройдено: %d из %d" % [won, Content.TRIALS.size()]
+		_build_trials()
+		return
+	_head_sub.text = "Изучено узлов: %d из %d   ·   Множитель Эха ×%.2f" % [
+		_hall().owned_count(), Content.NODES.size(), _hall().echo_mult_for(_hall().heat())]
 	var names: Array = []
 	for b in Content.BRANCHES:
 		names.append(str(b["name"]))
-	names.append("Обеты")
 	names.append("Свершения")
-	names.append("Испытания")
 	var w: float = 1800.0 / float(names.size())
 	for i in names.size():
 		var col: Color = _tab_color(i)
 		var btn := _button(str(names[i]).to_upper(), col if i == _tab else col.darkened(0.5), Rect2(60.0 + w * float(i), TAB_Y, w - 8.0, TAB_H), 18)
 		btn.pressed.connect(_on_tab.bind(i))
 		_tabs_box.add_child(btn)
-	if _body != null and is_instance_valid(_body):
-		_body.queue_free()
-	_body = Control.new()
-	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_canvas.add_child(_body)
 	if _tab < Content.BRANCHES.size():
 		_build_tree()
-	elif _tab == Content.BRANCHES.size():
-		_build_vows()
-	elif _tab == Content.BRANCHES.size() + 1:
-		_build_feats()
 	else:
-		_build_trials()
+		_build_feats()
 
 func _on_tab(i: int) -> void:
 	_tab = i
@@ -342,12 +353,29 @@ func _emblem(branch: int) -> Texture2D:
 		return null
 	return load(path) as Texture2D
 
-## Иконка узла: кэш по id; make_game_icon_art даёт медальон в цвете ветви.
+## Иконка узла: рисованный медальон assets/ui/hall_nodes/<id>.png (V90);
+## если файла нет — запасной процедурный медальон в цвете ветви.
 func _node_icon(n: Dictionary, col: Color) -> Texture2D:
 	var nid: String = str(n["id"])
 	if not _art_cache.has(nid):
-		_art_cache[nid] = _game.make_game_icon_art(str(n["n"]), "talent", col, nid)
+		var pic: Texture2D = _picture("res://assets/ui/hall_nodes/%s.png" % nid)
+		if pic == null:
+			pic = _game.make_game_icon_art(str(n["n"]), "talent", col, nid)
+		_art_cache[nid] = pic
 	return _art_cache[nid] as Texture2D
+
+## Картинка по пути или null, если файла нет.
+func _picture(path: String) -> Texture2D:
+	if not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
+
+## Иконка свершения: assets/ui/feats/<id>.png, иначе процедурный медальон.
+func _feat_icon(c: Dictionary, done: bool) -> Texture2D:
+	var pic: Texture2D = _picture("res://assets/ui/feats/%s.png" % str(c["id"]))
+	if pic != null:
+		return pic
+	return _game.make_game_icon_art(str(c["name"]), "talent", GOLD if done else Color(0.5, 0.45, 0.6), str(c["id"]))
 
 func _frame_style(border: Color, width: int, fill: Color, shadow: bool) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -399,8 +427,8 @@ func _make_node(n: Dictionary, col: Color) -> Control:
 	icon.texture = _node_icon(n, col)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.position = Vector2(10.0, 10.0)
-	icon.size = Vector2(sz - 20.0, sz - 20.0)
+	icon.position = Vector2(4.0, 4.0)
+	icon.size = Vector2(sz - 8.0, sz - 8.0)
 	icon.modulate = Color(dim, dim, dim, 1.0)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(icon)
@@ -408,7 +436,7 @@ func _make_node(n: Dictionary, col: Color) -> Control:
 		box.add_child(_title("✓", 30, GOLD, Rect2(sz - 26.0, -10.0, 34.0, 34.0)))
 	if st == "gated":
 		box.add_child(_lock_icon(sz))
-	var name_lbl := _label(str(n["n"]), 17, INK if st != "locked" else MUTED, Rect2(sz * 0.5 - 100.0, sz + 6.0, 200.0, 24.0), HORIZONTAL_ALIGNMENT_CENTER)
+	var name_lbl := _label(str(n["n"]), 17, INK if st != "locked" else MUTED, Rect2(sz * 0.5 - 104.0, sz + 6.0, 208.0, 24.0), HORIZONTAL_ALIGNMENT_CENTER)
 	box.add_child(name_lbl)
 	var sub_txt: String = ""
 	var sub_col: Color = GOLD
@@ -422,7 +450,7 @@ func _make_node(n: Dictionary, col: Color) -> Control:
 			sub_col = Color("b9a6e6")
 		_:
 			sub_txt = "%d Эха" % int(n["cost"])
-	box.add_child(_label(sub_txt, 15, sub_col, Rect2(sz * 0.5 - 100.0, sz + 30.0, 200.0, 22.0), HORIZONTAL_ALIGNMENT_CENTER))
+	box.add_child(_label(sub_txt, 15, sub_col, Rect2(sz * 0.5 - 104.0, sz + 30.0, 208.0, 22.0), HORIZONTAL_ALIGNMENT_CENTER))
 	var hit := Button.new()
 	hit.flat = true
 	hit.text = ""
@@ -486,18 +514,20 @@ func _build_detail() -> void:
 		return
 	var n: Dictionary = _hall().node_def(_selected)
 	var st: String = str(_hall().node_state(n))
-	var big: Texture2D = _emblem(int(n["br"]))
+	var big: Texture2D = _node_icon(n, col)
+	if big == null:
+		big = _emblem(int(n["br"]))
 	if big != null:
 		var pic := TextureRect.new()
 		pic.texture = big
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.position = DETAIL_POS + Vector2(DETAIL_SZ.x - 112.0, 14.0)
-		pic.size = Vector2(88, 88)
+		pic.position = DETAIL_POS + Vector2(DETAIL_SZ.x - 132.0, 16.0)
+		pic.size = Vector2(112, 112)
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_body.add_child(pic)
-	_body.add_child(_label(str(n["n"]), 32, INK, Rect2(DETAIL_POS + Vector2(24, 20), Vector2(DETAIL_SZ.x - 150.0, 80)), HORIZONTAL_ALIGNMENT_LEFT, true))
-	_body.add_child(_label(str(n["d"]), 21, TEXT, Rect2(DETAIL_POS + Vector2(24, 110), Vector2(DETAIL_SZ.x - 48.0, 260)), HORIZONTAL_ALIGNMENT_LEFT, true))
+	_body.add_child(_label(str(n["n"]), 32, INK, Rect2(DETAIL_POS + Vector2(24, 20), Vector2(DETAIL_SZ.x - 172.0, 100)), HORIZONTAL_ALIGNMENT_LEFT, true))
+	_body.add_child(_label(str(n["d"]), 21, TEXT, Rect2(DETAIL_POS + Vector2(24, 140), Vector2(DETAIL_SZ.x - 48.0, 240)), HORIZONTAL_ALIGNMENT_LEFT, true))
 	var info: String = ""
 	match st:
 		"owned": info = "Изучено."
@@ -515,72 +545,7 @@ func _build_detail() -> void:
 		buy.pressed.connect(_buy.bind(nid))
 		_body.add_child(buy)
 
-# ------------------------------------------------------------------ обеты
-
-func _build_vows() -> void:
-	var rows: Array = []
-	for vid in Content.VOWS.keys():
-		rows.append(str(vid))
-	var in_run: bool = str(_game.player_race) != "" and not _hs().run_is_over()
-	_body.add_child(_label("Обеты — добровольные усложнения следующего забега. Каждый ранг даёт тяжесть, а тяжесть — прибавку к Эху предков (+%d%% за единицу)." % int(round(float(Content.ECHO_FULL_PER_HEAT) * 100.0)), 21, Color("d9c8f0"), Rect2(60, 178, 1800, 56), HORIZONTAL_ALIGNMENT_LEFT, true))
-	if in_run:
-		_body.add_child(_label("Идёт забег: обеты можно менять только из главного меню.", 20, RED, Rect2(60, 232, 1800, 28)))
-	var total_pct: float = _echo_total_pct()
-	_body.add_child(_label("Эхо предков +%.0f%% от выбранных обетов" % total_pct, 22, GOLD, Rect2(1000, 232, 860, 30), HORIZONTAL_ALIGNMENT_RIGHT))
-	var col_w: float = 890.0
-	for i in rows.size():
-		var vid2: String = str(rows[i])
-		var v: Dictionary = Content.VOWS[vid2]
-		var open: bool = _hall().vow_available(vid2)
-		var rank: int = _hall().vow_rank(vid2)
-		var x: float = 60.0 + float(i % 2) * (col_w + 20.0)
-		var y: float = 276.0 + float(i / 2) * 98.0
-		_body.add_child(_panel(Rect2(x, y, col_w, 88), AMBER if rank > 0 else Color(0.35, 0.3, 0.5), Color(0.05, 0.035, 0.1, 0.9)))
-		var desc: String = str(v["desc"])
-		if desc.contains("%d"):
-			desc = desc % int(v["per"])
-		var title: String = "%s   [%d/%d]   тяжесть %d" % [str(v["name"]), rank, int(v["max"]), int(v["heat"])]
-		_body.add_child(_label(title if open else "[закрыто] " + str(v["name"]) + " — откроется в Зале предков", 22, INK if open else Color("7a7290"), Rect2(x + 16, y + 6, col_w - 220, 30)))
-		_body.add_child(_label(desc, 18, Color("cfc8df") if open else Color("6a6480"), Rect2(x + 16, y + 40, col_w - 220, 44), HORIZONTAL_ALIGNMENT_LEFT, true))
-		if open and not in_run:
-			var minus := _button("−", MUTED, Rect2(x + col_w - 190, y + 18, 56, 52), 28)
-			var plus := _button("+", AMBER, Rect2(x + col_w - 124, y + 18, 56, 52), 28)
-			minus.pressed.connect(_set_vow.bind(vid2, rank - 1))
-			plus.pressed.connect(_set_vow.bind(vid2, rank + 1))
-			_body.add_child(minus)
-			_body.add_child(plus)
-	var clear := _button("СНЯТЬ ВСЕ ОБЕТЫ", MUTED, Rect2(60, 990, 320, 50), 20)
-	clear.pressed.connect(func() -> void:
-		_hall().clear_vows()
-		_message = ""
-		_rebuild())
-	_body.add_child(clear)
-	var open_gate := _button("ОТКРЫТЬ ЭКРАН ОБЕТОВ", GOLD, Rect2(400, 990, 420, 50), 20)
-	open_gate.pressed.connect(_open_vow_gate)
-	_body.add_child(open_gate)
-	if _message != "":
-		_body.add_child(_label(_message, 20, GREEN if _message_ok else RED, Rect2(840, 1000, 720, 30)))
-	_body.add_child(_label("Рекорд тяжести: %d" % int(_hall().state().get("heat_best", 0)), 20, GOLD, Rect2(1500, 1040, 360, 30), HORIZONTAL_ALIGNMENT_RIGHT))
-
-func _set_vow(vid: String, rank: int) -> void:
-	_message = str(_hall().set_vow(vid, rank))
-	_message_ok = false
-	_rebuild()
-
-## Суммарный % Эха выбранных обетов: echo_total_pct() из контракта; если его нет — 0.
-func _echo_total_pct() -> float:
-	if _hall().has_method("echo_total_pct"):
-		return float(_hall().echo_total_pct())
-	return 0.0
-
-func _open_vow_gate() -> void:
-	var gate: Variant = _game._architecture_modules.get("vow_gate_ui")
-	if gate == null or not gate.has_method("show_gate"):
-		_message = "Экран обетов недоступен."
-		_message_ok = false
-		_rebuild()
-		return
-	gate.show_gate(func() -> void: pass)
+# Обеты (V90): вкладка убрана из Зала — обеты выбираются в окне «Обеты предков» перед стартом забега.
 
 # ------------------------------------------------------------------ свершения (бывшие «испытания») и Архив
 
@@ -622,98 +587,137 @@ func _scroll_column(rect: Rect2, content_h: float) -> Control:
 				holder.position.y = clampf(holder.position.y + dir * SCROLL_STEP, -max_off, 0.0))
 	return holder
 
+## V90: высота многострочного текста в блоке ширины w (для раскладки без наложений).
+func _text_h(text: String, size: int, w: float) -> float:
+	var f: Font = ThemeDB.fallback_font
+	if _canvas != null:
+		f = _canvas.get_theme_default_font()
+	if f == null or text == "":
+		return float(size) * 1.3
+	return f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, w - 6.0, size, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND).y + 4.0
+
 func _build_feats() -> void:
 	var total: int = Content.CHALLENGES.size()
 	var done_n: int = 0
 	for c0 in Content.CHALLENGES:
 		if _hall().challenge_done(str(c0["id"])):
 			done_n += 1
-	_body.add_child(_title("СВЕРШЕНИЯ", 30, GOLD, Rect2(60, 172, 900, 40)))
-	_body.add_child(_label("Выполнено %d из %d" % [done_n, total], 22, GREEN, Rect2(60, 214, 900, 30)))
-	_body.add_child(_title("АРХИВ — НАГРАДЫ ЗА ОТКРЫТИЯ", 30, GOLD, Rect2(1000, 172, 860, 40)))
-	var lh: float = 124.0
-	var left := _scroll_column(Rect2(60, 256, 900, 790), float(total) * lh)
+	_body.add_child(_title("СВЕРШЕНИЯ", 30, GOLD, Rect2(60, 186, 600, 40), HORIZONTAL_ALIGNMENT_LEFT))
+	_body.add_child(_label("Выполнено %d из %d" % [done_n, total], 22, GREEN, Rect2(660, 190, 300, 32), HORIZONTAL_ALIGNMENT_RIGHT))
+	_body.add_child(_title("АРХИВ — НАГРАДЫ ЗА ОТКРЫТИЯ", 30, GOLD, Rect2(1000, 186, 860, 40), HORIZONTAL_ALIGNMENT_LEFT))
+	# Левая колонка: высота каждой карточки — по её тексту, чтобы строки не наезжали друг на друга.
+	var col_w: float = 900.0
+	var text_x: float = 124.0
+	var text_w: float = col_w - text_x - 18.0
+	var gap: float = 12.0
+	var cards: Array = []
+	var y_acc: float = 0.0
 	for i in total:
 		var c: Dictionary = Content.CHALLENGES[i]
+		var desc_h: float = _text_h(str(c["desc"]), 17, text_w)
+		var rew: String = "Награда: " + _reward_text(c["reward"])
+		var rew_h: float = _text_h(rew, 17, text_w)
+		var opens: String = str(c.get("opens", ""))
+		var op_h: float = _text_h(opens, 15, text_w) if opens != "" else 0.0
+		var h: float = maxf(112.0, 12.0 + 32.0 + desc_h + 4.0 + rew_h + (op_h + 2.0 if opens != "" else 0.0) + 12.0)
+		cards.append({"c": c, "y": y_acc, "h": h, "desc_h": desc_h, "rew": rew, "rew_h": rew_h, "opens": opens, "op_h": op_h})
+		y_acc += h + gap
+	var left := _scroll_column(Rect2(60, 240, col_w, 806), y_acc)
+	for it in cards:
+		var c: Dictionary = it["c"]
 		var done: bool = _hall().challenge_done(str(c["id"]))
-		var y: float = float(i) * lh
-		var bcol: Color = GREEN if done else Color(0.35, 0.3, 0.5)
-		left.add_child(_panel(Rect2(0, y, 900, 112), GOLD if done else bcol, Color(0.05, 0.035, 0.1, 0.9 if done else 0.75)))
-		var medal: Texture2D = _game.make_game_icon_art(str(c["name"]), "talent", GOLD if done else Color(0.5, 0.45, 0.6), str(c["id"]))
+		var y: float = float(it["y"])
+		var h: float = float(it["h"])
+		left.add_child(_panel(Rect2(0, y, col_w, h), GOLD if done else Color(0.35, 0.3, 0.5), Color(0.05, 0.035, 0.1, 0.9 if done else 0.75)))
 		var mt := TextureRect.new()
-		mt.texture = medal
+		mt.texture = _feat_icon(c, done)
 		mt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		mt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		mt.position = Vector2(12, 12)
-		mt.size = Vector2(88, 88)
-		mt.modulate = Color.WHITE if done else Color(0.55, 0.55, 0.6, 1.0)
+		mt.position = Vector2(14, y + (h - 96.0) * 0.5)
+		mt.size = Vector2(96, 96)
+		mt.modulate = Color.WHITE if done else Color(0.6, 0.58, 0.66, 1.0)
 		mt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		left.add_child(mt)
+		var ty: float = y + 10.0
 		var head: String = ("✓ " if done else "") + str(c["name"])
-		left.add_child(_label(head, 22, GREEN if done else INK if done else TEXT, Rect2(116, 8, 770, 30)))
-		left.add_child(_label(str(c["desc"]), 17, TEXT if done else MUTED, Rect2(116, 40, 770, 26), HORIZONTAL_ALIGNMENT_LEFT, true))
-		left.add_child(_label("Награда: " + _reward_text(c["reward"]), 17, GOLD if done else MUTED, Rect2(116, 68, 770, 24)))
-		if str(c.get("opens", "")) != "":
-			left.add_child(_label(str(c["opens"]), 14, Color("8f84ab"), Rect2(116, 90, 770, 20)))
-	var right := _scroll_column(Rect2(1000, 256, 860, 790), float(Content.ARCHIVE.size()) * lh)
+		left.add_child(_label(head, 22, GREEN if done else INK, Rect2(text_x, ty, text_w, 30)))
+		ty += 34.0
+		left.add_child(_label(str(c["desc"]), 17, TEXT if done else MUTED, Rect2(text_x, ty, text_w, float(it["desc_h"])), HORIZONTAL_ALIGNMENT_LEFT, true))
+		ty += float(it["desc_h"]) + 4.0
+		left.add_child(_label(str(it["rew"]), 17, GOLD if done else Color("bfae7a"), Rect2(text_x, ty, text_w, float(it["rew_h"])), HORIZONTAL_ALIGNMENT_LEFT, true))
+		ty += float(it["rew_h"]) + 2.0
+		if str(it["opens"]) != "":
+			left.add_child(_label(str(it["opens"]), 15, Color("8f84ab"), Rect2(text_x, ty, text_w, float(it["op_h"])), HORIZONTAL_ALIGNMENT_LEFT, true))
+	# Правая колонка — Архив: тоже высота по тексту награды.
+	var rw: float = 860.0
+	var rows: Array = []
+	var ry: float = 0.0
 	for j in Content.ARCHIVE.size():
 		var a: Dictionary = Content.ARCHIVE[j]
+		var rew2: String = "Награда: " + _reward_text(a["reward"])
+		var rh2: float = _text_h(rew2, 17, rw - 36.0)
+		var hh: float = maxf(112.0, 10.0 + 32.0 + 10.0 + 14.0 + 6.0 + 22.0 + rh2 + 10.0)
+		rows.append({"a": a, "y": ry, "h": hh, "rew": rew2, "rew_h": rh2})
+		ry += hh + gap
+	var right := _scroll_column(Rect2(1000, 240, rw, 806), ry)
+	for it2 in rows:
+		var a: Dictionary = it2["a"]
 		var got: bool = str(a["id"]) in _hall().state()["archive"]
 		var have: int = int(_hall().archive_count(str(a["src"])))
 		var need: int = int(a["count"])
 		var src_name: String = {"cards": "карт", "relics": "реликвий", "enemies": "врагов"}.get(str(a["src"]), str(a["src"]))
-		var yy: float = float(j) * lh
-		right.add_child(_panel(Rect2(0, yy, 860, 112), GREEN if got else Color(0.35, 0.3, 0.5), Color(0.05, 0.035, 0.1, 0.9)))
-		right.add_child(_label(("✓ " if got else "") + "Открыть %d %s" % [need, src_name], 22, GREEN if got else TEXT, Rect2(18, 10, 820, 30)))
+		var yy: float = float(it2["y"])
+		right.add_child(_panel(Rect2(0, yy, rw, float(it2["h"])), GREEN if got else Color(0.35, 0.3, 0.5), Color(0.05, 0.035, 0.1, 0.9)))
+		right.add_child(_label(("✓ " if got else "") + "Открыть %d %s" % [need, src_name], 22, GREEN if got else TEXT, Rect2(18, yy + 10.0, 560, 30)))
+		right.add_child(_label("%d из %d" % [mini(have, need), need], 18, MUTED, Rect2(rw - 238.0, yy + 10.0, 220, 30), HORIZONTAL_ALIGNMENT_RIGHT))
 		var bar_bg := ColorRect.new()
-		bar_bg.position = Vector2(18, 50)
-		bar_bg.size = Vector2(820, 14)
+		bar_bg.position = Vector2(18, yy + 52.0)
+		bar_bg.size = Vector2(rw - 36.0, 14)
 		bar_bg.color = Color(0.12, 0.1, 0.18, 1.0)
 		bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		right.add_child(bar_bg)
 		var frac: float = clampf(float(have) / float(maxi(need, 1)), 0.0, 1.0)
 		var bar := ColorRect.new()
-		bar.position = Vector2(18, 50)
-		bar.size = Vector2(820.0 * frac, 14)
+		bar.position = Vector2(18, yy + 52.0)
+		bar.size = Vector2((rw - 36.0) * frac, 14)
 		bar.color = GREEN if got else GOLD
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		right.add_child(bar)
-		right.add_child(_label("%d из %d" % [mini(have, need), need], 16, MUTED, Rect2(18, 70, 400, 22)))
-		right.add_child(_label("Награда: " + _reward_text(a["reward"]), 17, GOLD if got else MUTED, Rect2(18, 88, 820, 22)))
+		right.add_child(_label(str(it2["rew"]), 17, GOLD if got else Color("bfae7a"), Rect2(18, yy + 76.0, rw - 36.0, float(it2["rew_h"])), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 # ------------------------------------------------------------------ испытания (бесплатные забеги)
 
 func _build_trials() -> void:
 	var trials: Array = Content.TRIALS
-	_body.add_child(_title("ИСПЫТАНИЯ", 30, GOLD, Rect2(60, 172, 1200, 40)))
-	_body.add_child(_label("Бесплатные забеги с особыми правилами. Первая победа даёт награду.", 19, Color("d9c8f0"), Rect2(60, 214, 1200, 28)))
 	var cols: int = 4
-	var cw: float = 280.0
-	var ch: float = 320.0
+	var cw: float = 298.0
+	var ch: float = 392.0
+	var gx: float = 16.0
+	var gy: float = 22.0
 	for i in trials.size():
 		var t: Dictionary = trials[i]
 		var tid: String = str(t["id"])
-		var x: float = 60.0 + float(i % cols) * (cw + 20.0)
-		var y: float = 262.0 + float(i / cols) * (ch + 20.0)
+		var x: float = 60.0 + float(i % cols) * (cw + gx)
+		var y: float = 150.0 + float(i / cols) * (ch + gy)
 		var tc: Color = Color(str(t["color"]))
 		var sel: bool = tid == _trial_sel
-		_body.add_child(_panel(Rect2(x, y, cw, ch), Color.WHITE if sel else tc, Color(0.04, 0.03, 0.09, 0.95)))
+		var done: bool = _hall().trial_done(tid) if _hall().has_method("trial_done") else false
+		_body.add_child(_panel(Rect2(x, y, cw, ch), Color.WHITE if sel else (GOLD if done else tc), Color(0.04, 0.03, 0.09, 0.95)))
 		var emb := _trial_emblem(t)
 		if emb != null:
 			var pic := TextureRect.new()
 			pic.texture = emb
 			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			pic.position = Vector2(x + 90.0, y + 16.0)
-			pic.size = Vector2(100, 100)
+			pic.position = Vector2(x + (cw - 168.0) * 0.5, y + 16.0)
+			pic.size = Vector2(168, 168)
 			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_body.add_child(pic)
-		_body.add_child(_label(str(t["name"]), 24, tc.lightened(0.3), Rect2(x + 14, y + 124, cw - 28, 34), HORIZONTAL_ALIGNMENT_CENTER))
-		_body.add_child(_label(str(t["tagline"]), 17, TEXT, Rect2(x + 14, y + 160, cw - 28, 60), HORIZONTAL_ALIGNMENT_CENTER, true))
+		_body.add_child(_title(str(t["name"]), 26, tc.lightened(0.35), Rect2(x + 12, y + 194, cw - 24, 64)))
+		_body.add_child(_label(str(t["tagline"]), 17, TEXT, Rect2(x + 16, y + 262, cw - 32, 72), HORIZONTAL_ALIGNMENT_CENTER, true))
 		var st: Dictionary = _hall().trial_stat(tid) if _hall().has_method("trial_stat") else {}
 		var wins: int = int(st.get("wins", 0))
-		var done: bool = _hall().trial_done(tid) if _hall().has_method("trial_done") else false
-		_body.add_child(_label(("✓ пройдено   " if done else "") + "Побед: %d" % wins, 16, GREEN if done else MUTED, Rect2(x + 14, y + 262, cw - 28, 26), HORIZONTAL_ALIGNMENT_CENTER))
+		_body.add_child(_label(("✓ пройдено   ·   " if done else "") + "Побед: %d" % wins, 16, GREEN if done else MUTED, Rect2(x + 14, y + ch - 44.0, cw - 28, 28), HORIZONTAL_ALIGNMENT_CENTER))
 		var hit := _button("", Color.WHITE, Rect2(x, y, cw, ch), 10)
 		hit.flat = true
 		hit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
@@ -744,27 +748,41 @@ func _trial_def(tid: String) -> Dictionary:
 func _build_trial_detail() -> void:
 	var px: float = 1330.0
 	var pw: float = 530.0
+	var top: float = 150.0
+	var ph: float = 806.0
 	var t: Dictionary = _trial_def(_trial_sel)
 	if t.is_empty():
-		_body.add_child(_panel(Rect2(px, 262, pw, 760), GOLD))
-		_body.add_child(_label("Выбери испытание, чтобы увидеть правила и награду.", 22, Color("cfc8df"), Rect2(px + 24, 290, pw - 48, 120), HORIZONTAL_ALIGNMENT_LEFT, true))
+		_body.add_child(_panel(Rect2(px, top, pw, ph), GOLD))
+		_body.add_child(_label("Выбери испытание, чтобы увидеть правила и награду.\n\nИспытание — бесплатный забег: Эхо и обеты не тратятся, а первая победа приносит особую награду.", 21, Color("cfc8df"), Rect2(px + 24, top + 28, pw - 48, 300), HORIZONTAL_ALIGNMENT_LEFT, true))
 		return
 	var tc: Color = Color(str(t["color"]))
-	_body.add_child(_panel(Rect2(px, 262, pw, 760), tc))
-	_body.add_child(_title(str(t["name"]), 30, INK, Rect2(px + 24, 280, pw - 48, 44)))
-	_body.add_child(_label(str(t["desc"]), 19, TEXT, Rect2(px + 24, 330, pw - 48, 96), HORIZONTAL_ALIGNMENT_LEFT, true))
-	_body.add_child(_label("Раса: %s — %s" % [str(t["race"]), str(t["race_desc"])], 18, tc.lightened(0.3), Rect2(px + 24, 430, pw - 48, 70), HORIZONTAL_ALIGNMENT_LEFT, true))
-	var rules: Array = t.get("rules", [])
+	_body.add_child(_panel(Rect2(px, top, pw, ph), tc))
+	var iw: float = pw - 48.0
+	var y: float = top + 18.0
+	_body.add_child(_title(str(t["name"]), 30, INK, Rect2(px + 24, y, iw, 48)))
+	y += 56.0
+	var blocks: Array = [
+		[str(t["desc"]), 19, TEXT],
+		["Раса: %s — %s" % [str(t["race"]), str(t["race_desc"])], 18, tc.lightened(0.3)],
+	]
 	var lines: Array = []
-	for r in rules:
+	for r in t.get("rules", []):
 		lines.append("•  " + str(r))
-	_body.add_child(_label("\n".join(lines), 17, TEXT, Rect2(px + 24, 510, pw - 48, 220), HORIZONTAL_ALIGNMENT_LEFT, true))
-	_body.add_child(_label("Награда за первое прохождение: " + _reward_text(t["reward"]), 18, GOLD, Rect2(px + 24, 740, pw - 48, 70), HORIZONTAL_ALIGNMENT_LEFT, true))
+	if not lines.is_empty():
+		blocks.append(["\n".join(lines), 17, TEXT])
+	blocks.append(["Награда за первое прохождение: " + _reward_text(t["reward"]), 18, GOLD])
 	var err: String = str(_hall().can_start_trial()) if _hall().has_method("can_start_trial") else "Испытания недоступны."
+	if _message != "":
+		err = _message
 	if err != "":
-		_body.add_child(_label(err, 18, RED, Rect2(px + 24, 812, pw - 48, 40), HORIZONTAL_ALIGNMENT_LEFT, true))
-	var go := _button("НАЧАТЬ ИСПЫТАНИЕ — БЕСПЛАТНО", GREEN, Rect2(px + 24, 952 - 0.0, pw - 48, 56), 22)
-	go.disabled = err != ""
+		blocks.append([err, 18, RED])
+	var limit: float = top + ph - 96.0
+	for b in blocks:
+		var h: float = minf(_text_h(str(b[0]), int(b[1]), iw), maxf(30.0, limit - y))
+		_body.add_child(_label(str(b[0]), int(b[1]), b[2], Rect2(px + 24, y, iw, h), HORIZONTAL_ALIGNMENT_LEFT, true))
+		y += h + 14.0
+	var go := _button("НАЧАТЬ ИСПЫТАНИЕ — БЕСПЛАТНО", GREEN, Rect2(px + 24, top + ph - 76.0, iw, 56), 22)
+	go.disabled = str(_hall().can_start_trial()) != "" if _hall().has_method("can_start_trial") else true
 	go.pressed.connect(_start_trial.bind(str(t["id"])))
 	_body.add_child(go)
 

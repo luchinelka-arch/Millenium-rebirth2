@@ -864,7 +864,7 @@ func _make_title_menu_item(text_value: String, tint: Color, pos: Vector2, item_s
 	var font_res = load(_game.TITLE_MENU_FONT_PATH) as Font
 	if font_res != null:
 		label.add_theme_font_override("font", font_res)
-	label.add_theme_font_size_override("font_size", 40)
+	label.add_theme_font_size_override("font_size", 40 if item_size.y >= 50.0 else 36)
 	label.add_theme_constant_override("outline_size", 6)
 	label.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.07, 0.95))
 	label.add_theme_color_override("font_color", Color(tint.r, tint.g, tint.b, 0.82))

@@ -380,6 +380,9 @@ func _show_dice(ev: Dictionary, dice: Dictionary, overlay: Control) -> void:
 
 func _roll_animation(layer: Control, die: Control, num: Label, flash: ColorRect, rows: Array, res_lbl: Label, raw: int, sides: int, total: int, outcomes: Array, win: Panel, accept_btn: Button, roll_btn: Button, state: Dictionary) -> void:
 	var t: Tween = layer.create_tween()
+	# V90: настройка «Скорость бросков» ускоряет кувырок d20.
+	var sp: float = maxf(1.0, float(_game.dice_speed))
+	t.set_speed_scale(sp)
 	var steps: int = 20
 	for i in range(steps):
 		var delay: float = 0.03 + 0.09 * float(i) / float(steps - 1)
@@ -387,6 +390,7 @@ func _roll_animation(layer: Control, die: Control, num: Label, flash: ColorRect,
 			num.text = str(randi_range(1, sides)))
 		t.tween_interval(delay)
 	var spin: Tween = layer.create_tween()
+	spin.set_speed_scale(sp)
 	spin.set_parallel(true)
 	spin.tween_property(die, "rotation", TAU * 3.0, 1.4).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	spin.tween_property(die, "position:y", die.position.y - 26.0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

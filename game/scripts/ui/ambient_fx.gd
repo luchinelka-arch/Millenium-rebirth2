@@ -194,6 +194,7 @@ func decorate_dark_shop(overlay: Control) -> void:
 		glow(layer, cp, 46.0, col, 0.30)
 	glow(layer, Vector2(vw * 0.125, vh * 0.52), 70.0, Color("b368ff"), 0.34)  # хрустальный шар
 	motes(layer, Color("d6a8ff"), 26)
+	_enrich(layer, "dark_shop")
 
 ## Костёр: искры, дым, тёплый ореол, светлячки-угольки по площади.
 func decorate_campfire(overlay: Control) -> void:
@@ -211,6 +212,7 @@ func decorate_campfire(overlay: Control) -> void:
 	for lp in [Vector2(0.162, 0.33), Vector2(0.363, 0.555)]:
 		glow(layer, Vector2(vw * lp.x, vh * lp.y), 60.0, Color("ffb35a"), 0.26)
 	motes(layer, Color("ffcf8a"), 22)
+	_enrich(layer, "campfire")
 
 ## Бой: общий слой (пепел/пылинки + туман) и ОТДЕЛЬНЫЙ набор эффектов для каждого биома.
 ## V86: биомы 0..9 — катакомбы, грибные гроты, ледяные пещеры, кузня, кристаллы, болото,
@@ -240,6 +242,7 @@ func decorate_battle(parent: Node) -> void:
 	motes(layer, tint, 30, biome % 3 == 1)
 	floor_mist(layer, _vh() * 0.62, Color(tint.r * 0.6, tint.g * 0.55, tint.b * 0.75), 8)
 	_biome_effects(layer, biome % 10)
+	_enrich_battle(layer, biome % 10)
 
 func _biome_effects(layer: Node2D, biome: int) -> void:
 	var vw := _vw()
@@ -454,6 +457,7 @@ func decorate_shop(overlay: Control) -> void:
 	glow(layer, Vector2(vw * 0.36, vh * 0.20), 110.0, Color("ffb050"), 0.22)
 	smoke(layer, Vector2(vw * 0.22, vh * 0.56), 40.0, 6, Color(0.8, 0.75, 0.7), 24.0, 0.8)
 	motes(layer, Color("ffe0a0"), 20)
+	_enrich(layer, "shop")
 
 ## Сундук/сокровищница: золотое сияние, поднимающиеся искры.
 func decorate_chest(overlay: Control) -> void:
@@ -465,6 +469,7 @@ func decorate_chest(overlay: Control) -> void:
 	glow(layer, Vector2(vw * 0.5, vh * 0.62), 300.0, Color("ffd060"), 0.24)
 	sparks(layer, Vector2(vw * 0.5, vh * 0.66), 220.0, 30, Color("ffd45a"))
 	twinkles(layer, Color("fff0b0"), 22)
+	_enrich(layer, "chest")
 
 ## Событие: пыль и мерцание свечей/лучей над свитком.
 func decorate_event(overlay: Control) -> void:
@@ -473,6 +478,7 @@ func decorate_event(overlay: Control) -> void:
 	var layer := _layer(overlay, 1)
 	glow(layer, Vector2(_vw() * 0.5, _vh() * 0.5), 460.0, Color("a070ff"), 0.10)
 	motes(layer, Color("d6b8ff"), 22)
+	_enrich(layer, "event")
 
 ## Карта мира: дрейф пылинок и мягкий свет по цвету биома.
 func decorate_map(map_layer: Control) -> void:
@@ -499,7 +505,249 @@ func decorate_map(map_layer: Control) -> void:
 		8: tint = Color("f0b0ff")
 		9: tint = Color("ff7a7a")
 	motes(layer, tint, 26, biome % 3 == 1)
+	_enrich(layer, "map")
 	if biome % 10 == 2:
 		snow(layer, 40)
 	elif biome % 10 == 3:
 		sparks(layer, Vector2(_vw() * 0.5, _vh() * 0.98), _vw() * 0.8, 24, Color("ff7a2a"))
+
+
+# ======================================================================
+# V90: «живые сцены» — эффекты на рисованных текстурах (assets/ui/fx/):
+# угольки, светлячки, руны, звёзды, пепел, блуждающие огни, кровавые искры, иней,
+# дрейфующий туман и лучи света. Всё аддитивно, под интерфейсом, мышь не ловит.
+# ======================================================================
+const FX_DIR := "res://assets/ui/fx/"
+var _fx_cache: Dictionary = {}
+var _add_mat: CanvasItemMaterial = null
+
+func _fx_tex(fx_name: String) -> Texture2D:
+	if _fx_cache.has(fx_name):
+		return _fx_cache[fx_name]
+	var path := FX_DIR + fx_name + ".png"
+	var t: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	_fx_cache[fx_name] = t
+	return t
+
+func _additive() -> CanvasItemMaterial:
+	if _add_mat == null:
+		_add_mat = CanvasItemMaterial.new()
+		_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	return _add_mat
+
+## Рисованные частицы по всей области: kind — ember/firefly/wisp/rune/star/ash/willo/blood/frost.
+## dir: "up" — поднимаются, "down" — падают, "drift" — парят и мерцают.
+func art_particles(parent: Node, kind: String, rect: Rect2, amount: int = 18, dir: String = "drift", size_k: float = 1.0, tint: Color = Color.WHITE) -> CPUParticles2D:
+	var tex := _fx_tex("p_" + kind)
+	var p := _base(parent, "FxArt_" + kind, rect.get_center())
+	p.texture = tex if tex != null else _soft_texture()
+	p.material = _additive()
+	p.amount = amount
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = rect.size * 0.5
+	match dir:
+		"up":
+			p.lifetime = 5.0
+			p.direction = Vector2(0.1, -1)
+			p.spread = 25.0
+			p.gravity = Vector2(4.0, -14.0)
+			p.initial_velocity_min = 14.0
+			p.initial_velocity_max = 46.0
+		"down":
+			p.lifetime = 8.0
+			p.direction = Vector2(0.25, 1)
+			p.spread = 20.0
+			p.gravity = Vector2(6.0, 10.0)
+			p.initial_velocity_min = 12.0
+			p.initial_velocity_max = 36.0
+			p.angular_velocity_min = -60.0
+			p.angular_velocity_max = 60.0
+		_:
+			p.lifetime = 7.0
+			p.direction = Vector2(1, -0.3)
+			p.spread = 180.0
+			p.gravity = Vector2(0, -2.0)
+			p.initial_velocity_min = 3.0
+			p.initial_velocity_max = 14.0
+	p.preprocess = p.lifetime
+	p.scale_amount_min = 0.22 * size_k
+	p.scale_amount_max = 0.55 * size_k
+	p.color_ramp = _gradient([Color(tint.r, tint.g, tint.b, 0.0), Color(tint.r, tint.g, tint.b, 0.95), Color(tint.r, tint.g, tint.b, 0.85), Color(tint.r, tint.g, tint.b, 0.0)])
+	p.emitting = true
+	return p
+
+## Дрейфующая полоса тумана: два спрайта бесшовно едут по горизонтали.
+func fog_drift(parent: Node, y: float, tint: Color, alpha: float = 0.35, speed: float = 18.0, height: float = 0.0) -> Node2D:
+	var tex := _fx_tex("fog_band")
+	var holder := Node2D.new()
+	holder.name = "FxFogDrift"
+	parent.add_child(holder)
+	if tex == null:
+		return holder
+	var w := _vw() * 1.2
+	var h := height if height > 0.0 else _vh() * 0.38
+	var sc := Vector2(w / float(tex.get_width()), h / float(tex.get_height()))
+	for i in range(2):
+		var s := Sprite2D.new()
+		s.texture = tex
+		s.centered = false
+		s.material = _additive()
+		s.scale = sc
+		s.modulate = Color(tint.r, tint.g, tint.b, alpha)
+		s.position = Vector2(-_vw() * 0.1 + float(i) * w, y - h * 0.5)
+		if i == 1:
+			s.flip_h = true
+		holder.add_child(s)
+	var dur: float = w / maxf(speed, 1.0)
+	var tw: Tween = holder.create_tween().set_loops()
+	tw.tween_property(holder, "position:x", -w, dur).from(0.0)
+	# лёгкое «дыхание» плотности
+	var tw2: Tween = holder.create_tween().set_loops()
+	tw2.tween_property(holder, "modulate:a", 0.7, randf_range(3.0, 5.0)).set_trans(Tween.TRANS_SINE)
+	tw2.tween_property(holder, "modulate:a", 1.0, randf_range(3.0, 5.0)).set_trans(Tween.TRANS_SINE)
+	return holder
+
+## Лучи света сверху (окна, разломы, божественный свет): медленно пульсируют и чуть качаются.
+func god_rays(parent: Node, pos: Vector2, width: float, tint: Color, strength: float = 0.35, flip: bool = false) -> Sprite2D:
+	var tex := _fx_tex("god_rays")
+	var s := Sprite2D.new()
+	s.name = "FxGodRays"
+	if tex == null:
+		return s
+	s.texture = tex
+	s.centered = false
+	s.flip_h = flip
+	s.material = _additive()
+	var k := width / float(tex.get_width())
+	s.scale = Vector2(k, k)
+	s.position = pos
+	s.modulate = Color(tint.r, tint.g, tint.b, strength)
+	parent.add_child(s)
+	var tw: Tween = s.create_tween().set_loops()
+	tw.tween_property(s, "modulate:a", strength * 0.55, randf_range(2.5, 4.0)).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(s, "modulate:a", strength, randf_range(2.5, 4.0)).set_trans(Tween.TRANS_SINE)
+	var tw2: Tween = s.create_tween().set_loops()
+	tw2.tween_property(s, "skew", 0.04, 6.0).set_trans(Tween.TRANS_SINE)
+	tw2.tween_property(s, "skew", -0.04, 6.0).set_trans(Tween.TRANS_SINE)
+	return s
+
+## Виньетка-«дыхание»: края экрана медленно темнеют и светлеют (живой свет факела).
+func breathing_vignette(parent: Node, tint: Color = Color(0.05, 0.02, 0.08), strength: float = 0.35) -> void:
+	var tex := _puff_texture()
+	for corner in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+		var s := Sprite2D.new()
+		s.texture = tex
+		s.position = Vector2(_vw() * corner.x, _vh() * corner.y)
+		s.scale = Vector2.ONE * (_vh() * 0.9 / 32.0)
+		s.modulate = Color(tint.r, tint.g, tint.b, strength)
+		parent.add_child(s)
+		var tw: Tween = s.create_tween().set_loops()
+		tw.tween_property(s, "modulate:a", strength * 0.6, randf_range(2.0, 3.5)).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(s, "modulate:a", strength, randf_range(2.0, 3.5)).set_trans(Tween.TRANS_SINE)
+
+func _full_rect() -> Rect2:
+	return Rect2(Vector2.ZERO, Vector2(_vw(), _vh()))
+
+## Общие пресеты для экранов меню: title, hall, archive, vows, trials, summary.
+func decorate_screen(overlay: Node, preset: String = "title", after_index: int = 0) -> void:
+	if overlay == null or not is_instance_valid(overlay):
+		return
+	if overlay.get_node_or_null("AmbientFxScreen") != null:
+		return
+	var layer := Node2D.new()
+	layer.name = "AmbientFxScreen"
+	overlay.add_child(layer)
+	# Сразу над фоном: after_index — номер ребёнка-фона (−1 — поверх всего, для модалок без фона).
+	if after_index >= 0 and after_index + 1 < overlay.get_child_count():
+		overlay.move_child(layer, after_index + 1)
+	var vw := _vw()
+	var vh := _vh()
+	var full := _full_rect()
+	match preset:
+		"title":
+			god_rays(layer, Vector2(-vw * 0.05, -vh * 0.05), vw * 0.75, Color("ffd890"), 0.30)
+			fog_drift(layer, vh * 0.86, Color("b8a0e0"), 0.40, 16.0)
+			fog_drift(layer, vh * 0.70, Color("8a70c0"), 0.22, 9.0)
+			art_particles(layer, "ember", Rect2(0, vh * 0.75, vw, vh * 0.25), 22, "up", 0.9)
+			art_particles(layer, "firefly", full, 14, "drift", 0.8)
+			art_particles(layer, "rune", Rect2(vw * 0.1, vh * 0.2, vw * 0.8, vh * 0.6), 5, "drift", 0.7, Color(1, 1, 1, 0.7))
+		"hall":
+			god_rays(layer, Vector2(vw * 0.15, -vh * 0.08), vw * 0.7, Color("ffe0a0"), 0.22)
+			fog_drift(layer, vh * 0.92, Color("a088d0"), 0.30, 10.0)
+			art_particles(layer, "firefly", full, 18, "drift", 0.8)
+			art_particles(layer, "rune", full, 6, "drift", 0.6, Color(1, 1, 1, 0.6))
+		"archive":
+			god_rays(layer, Vector2(vw * 0.35, -vh * 0.1), vw * 0.6, Color("ffd890"), 0.16, true)
+			art_particles(layer, "ash", full, 16, "down", 0.7, Color(1, 1, 1, 0.6))
+			art_particles(layer, "firefly", full, 8, "drift", 0.6)
+		"vows":
+			fog_drift(layer, vh * 0.88, Color("c060a0"), 0.30, 12.0)
+			art_particles(layer, "blood", Rect2(0, vh * 0.6, vw, vh * 0.4), 14, "up", 0.8)
+			art_particles(layer, "rune", full, 7, "drift", 0.7, Color(1, 0.7, 0.8, 0.7))
+		"trials":
+			god_rays(layer, Vector2(vw * 0.25, -vh * 0.1), vw * 0.6, Color("c0a0ff"), 0.22)
+			fog_drift(layer, vh * 0.9, Color("9070d0"), 0.32, 14.0)
+			art_particles(layer, "wisp", full, 10, "drift", 0.8)
+			art_particles(layer, "star", full, 12, "drift", 0.6)
+		"summary":
+			art_particles(layer, "ember", Rect2(0, vh * 0.7, vw, vh * 0.3), 18, "up", 0.8)
+			art_particles(layer, "ash", full, 14, "down", 0.7, Color(1, 1, 1, 0.6))
+			fog_drift(layer, vh * 0.9, Color("806090"), 0.28, 10.0)
+		_:
+			art_particles(layer, "firefly", full, 12, "drift", 0.7)
+
+## Дополнительный слой для сцен локаций (вызывается из decorate_* выше): туман + рисованные частицы.
+func _enrich(layer: Node, preset: String) -> void:
+	var vw := _vw()
+	var vh := _vh()
+	var full := _full_rect()
+	match preset:
+		"shop":
+			god_rays(layer, Vector2(-vw * 0.02, -vh * 0.06), vw * 0.55, Color("ffcf80"), 0.24)
+			art_particles(layer, "firefly", full, 12, "drift", 0.7)
+			fog_drift(layer, vh * 0.93, Color("c0a080"), 0.18, 8.0)
+		"dark_shop":
+			fog_drift(layer, vh * 0.90, Color("9050c0"), 0.34, 11.0)
+			art_particles(layer, "willo", Rect2(0, vh * 0.3, vw, vh * 0.6), 7, "drift", 0.8)
+			art_particles(layer, "wisp", full, 8, "drift", 0.7)
+		"campfire":
+			art_particles(layer, "ember", Rect2(vw * 0.4, vh * 0.62, vw * 0.2, vh * 0.1), 26, "up", 0.9)
+			art_particles(layer, "firefly", Rect2(0, vh * 0.2, vw, vh * 0.6), 14, "drift", 0.7)
+			fog_drift(layer, vh * 0.92, Color("806070"), 0.22, 7.0)
+		"chest":
+			god_rays(layer, Vector2(vw * 0.2, -vh * 0.1), vw * 0.6, Color("ffd060"), 0.30)
+			art_particles(layer, "star", Rect2(vw * 0.3, vh * 0.4, vw * 0.4, vh * 0.4), 14, "drift", 0.7, Color("ffe8a0"))
+		"event":
+			god_rays(layer, Vector2(vw * 0.2, -vh * 0.12), vw * 0.65, Color("c8a8ff"), 0.18)
+			fog_drift(layer, vh * 0.9, Color("8a70c0"), 0.26, 10.0)
+			art_particles(layer, "rune", full, 5, "drift", 0.6, Color(1, 1, 1, 0.6))
+			art_particles(layer, "firefly", full, 8, "drift", 0.6)
+		"map":
+			fog_drift(layer, vh * 0.85, Color("8a78b0"), 0.22, 8.0)
+			fog_drift(layer, vh * 0.25, Color("6a5890"), 0.14, 5.0)
+			art_particles(layer, "firefly", full, 10, "drift", 0.6)
+
+## Бой: к частицам биома добавляем туман, лучи и «свои» рисованные частицы.
+func _enrich_battle(layer: Node, biome: int) -> void:
+	var vw := _vw()
+	var vh := _vh()
+	var full := _full_rect()
+	var fog_tint := Color("8a78b0")
+	var kind := "ash"
+	var kdir := "down"
+	var rays := Color(0, 0, 0, 0)
+	match biome:
+		0: fog_tint = Color("7a8098"); kind = "ash"; rays = Color("ffc080")
+		1: fog_tint = Color("50b080"); kind = "willo"; kdir = "drift"
+		2: fog_tint = Color("a0c8f0"); kind = "frost"
+		3: fog_tint = Color("905040"); kind = "ember"; kdir = "up"
+		4: fog_tint = Color("9070d0"); kind = "star"; kdir = "drift"; rays = Color("c0a0ff")
+		5: fog_tint = Color("60a040"); kind = "willo"; kdir = "drift"
+		6: fog_tint = Color("e0e8ff"); kind = "star"; kdir = "drift"; rays = Color("f0f4ff")
+		7: fog_tint = Color("f0d890"); kind = "firefly"; kdir = "drift"; rays = Color("ffe090")
+		8: fog_tint = Color("b070e0"); kind = "wisp"; kdir = "drift"
+		9: fog_tint = Color("a03040"); kind = "blood"; kdir = "up"
+	if rays.a > 0.0:
+		god_rays(layer, Vector2(vw * 0.1, -vh * 0.1), vw * 0.7, rays, 0.20)
+	fog_drift(layer, vh * 0.72, fog_tint, 0.26, 12.0, vh * 0.30)
+	art_particles(layer, kind, full, 16, kdir, 0.75)

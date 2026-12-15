@@ -27,6 +27,31 @@ var _roll_dur := 0.8
 var _roll_target := 1
 var _tick := 0.0
 var _rng := RandomNumberGenerator.new()
+var _burst_t := 9.0          # V90: время с момента приземления (вспышка рун)
+var _sparks: Array = []      # V90: искры при приземлении [pos, vel, life]
+
+## V90: рисованные грани в стиле игры (кость с золотой филигранью и аметистовыми точками).
+const FACE_DIR := "res://assets/ui/d6/"
+static var _faces: Array = []
+static var _star_tex: Texture2D = null
+static var _burst_tex: Texture2D = null
+static var _tumble_tex: Texture2D = null
+static var _tex_loaded := false
+
+static func _load_textures() -> void:
+	if _tex_loaded:
+		return
+	_tex_loaded = true
+	_faces.clear()
+	for i in range(1, 7):
+		var p := FACE_DIR + "face_%d.png" % i
+		_faces.append(load(p) as Texture2D if ResourceLoader.exists(p) else null)
+	if ResourceLoader.exists(FACE_DIR + "face_star.png"): _star_tex = load(FACE_DIR + "face_star.png")
+	if ResourceLoader.exists(FACE_DIR + "burst.png"): _burst_tex = load(FACE_DIR + "burst.png")
+	if ResourceLoader.exists(FACE_DIR + "tumble.png"): _tumble_tex = load(FACE_DIR + "tumble.png")
+
+func _has_art() -> bool:
+	return _faces.size() == 6 and _faces[0] != null
 
 ## (верх) -> [левая грань, правая грань]. Построено вращениями куба из (1; 2, 3): пары не противоположны и не равны.
 const SIDES := {
@@ -51,6 +76,7 @@ const PIP_CELLS := {
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rng.randomize()
+	_load_textures()
 	set_process(true)
 
 
@@ -68,8 +94,24 @@ func _process(delta: float) -> void:
 			_rolling = false
 			_shown = _roll_target
 			value = _roll_target
+			_burst_t = 0.0
+			_spawn_sparks()
 			rolled.emit(value)
+	_burst_t += delta
+	for sp in _sparks:
+		sp[0] += sp[1] * delta
+		sp[1].y += 260.0 * delta
+		sp[2] -= delta
+	_sparks = _sparks.filter(func(sp) -> bool: return float(sp[2]) > 0.0)
 	queue_redraw()
+
+
+func _spawn_sparks() -> void:
+	var c := size * 0.5
+	for k in range(14):
+		var a := _rng.randf_range(-PI, 0.0)
+		var sp := _rng.randf_range(90.0, 220.0)
+		_sparks.append([c + Vector2(0, size.y * 0.25), Vector2(cos(a), sin(a)) * sp, _rng.randf_range(0.35, 0.7)])
 
 
 func set_value(v: int) -> void:
@@ -149,7 +191,7 @@ func _draw_pips(origin: Vector2, u: Vector2, v: Vector2, n: int, radius: float) 
 		draw_circle(hl, 1.4, Color(1, 1, 1, 0.55))
 
 
-func _draw() -> void:
+func _draw_vector() -> void:
 	var shown: int = _shown
 	var r_box: float = minf(size.x, size.y)
 	if r_box <= 1.0:
@@ -216,3 +258,78 @@ func _draw() -> void:
 		if sh > 0.0 and sh < 1.0:
 			var bx: float = base_c.x - R + 2.0 * R * sh
 			draw_line(Vector2(bx, base_c.y - R * 0.7), Vector2(bx - R * 0.25, base_c.y - R * 0.1), Color(1, 1, 1, 0.14), 4.0, true)
+
+
+
+## V90: отрисовка рисованными гранями. Кубик подпрыгивает и кувыркается (поворот + сжатие по оси,
+## будто переваливается через ребро), грани мелькают; при приземлении — вспышка рун и искры.
+func _draw() -> void:
+	if not _has_art():
+		_draw_vector()
+		return
+	var box: float = minf(size.x, size.y)
+	if box <= 1.0:
+		return
+	var c := size * 0.5
+	var side: float = box * 0.86
+	var off := Vector2.ZERO
+	var rot := 0.0
+	var sx := 1.0
+	var sy := 1.0
+	var p := 1.0
+	if _rolling:
+		p = clampf(_roll_t / _roll_dur, 0.0, 1.0)
+		var e: float = 1.0 - pow(1.0 - p, 3.0)
+		rot = (1.0 - e) * TAU * 1.25
+		off = Vector2(0.0, -absf(sin(p * PI * 3.0)) * (1.0 - p) * box * 0.30)
+		# «перекат через ребро»: грань сплющивается по одной оси
+		var flip: float = absf(cos(p * PI * 6.0))
+		sx = lerpf(0.55, 1.0, flip)
+		sy = lerpf(1.0, 0.92, 1.0 - flip)
+	# Тень
+	var lift: float = absf(off.y) / maxf(box * 0.3, 1.0)
+	for i in range(4):
+		var k: float = float(i) / 3.0
+		var rx: float = side * (0.52 - 0.08 * k - lift * 0.15)
+		var ry: float = side * (0.10 - 0.015 * k)
+		var pts := PackedVector2Array()
+		for j in range(24):
+			var a := TAU * float(j) / 24.0
+			pts.append(c + Vector2(0, side * 0.54) + Vector2(cos(a) * rx, sin(a) * ry))
+		draw_colored_polygon(pts, Color(0, 0, 0, 0.16 * (1.0 - lift * 0.7)))
+	# Пульсирующее свечение (ярче у «звёздной» шестёрки)
+	var pulse: float = 0.6 + 0.4 * sin(_time * 2.4)
+	if _burst_tex != null and (glow > 0.3 or _burst_t < 0.6):
+		var bs: float = side * (1.25 + 0.08 * pulse)
+		var ba: float = clampf(glow * 0.75 * pulse, 0.0, 1.0)
+		if _burst_t < 0.6:
+			var q: float = _burst_t / 0.6
+			bs = side * lerpf(0.9, 1.7, q)
+			ba = maxf(ba, (1.0 - q) * 0.9)
+		draw_set_transform(c + off, _time * 0.6, Vector2.ONE)
+		draw_texture_rect(_burst_tex, Rect2(Vector2(-bs, -bs) * 0.5, Vector2(bs, bs)), false, Color(rim_color.r, rim_color.g, rim_color.b, ba))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Сам кубик
+	draw_set_transform(c + off, rot, Vector2(sx, sy))
+	var tex: Texture2D = _faces[clampi(_shown, 1, 6) - 1]
+	if _rolling and _tumble_tex != null and int(_roll_t * 20.0) % 3 == 0:
+		tex = _tumble_tex
+	var r := Rect2(Vector2(-side, -side) * 0.5, Vector2(side, side))
+	draw_texture_rect(tex, r, false)
+	# лёгкая подсветка рамкой (золото / яркая для «звёздной»)
+	if rim_width > 4.0:
+		draw_rect(r.grow(-side * 0.04), Color(rim_color.r, rim_color.g, rim_color.b, 0.35 * pulse), false, 3.0)
+		if _star_tex != null:
+			var st: float = side * 0.34
+			draw_texture_rect(_star_tex, Rect2(Vector2(side * 0.5 - st * 0.85, -side * 0.5 - st * 0.15), Vector2(st, st)), false, Color(1, 1, 1, 0.9))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Скользящий блик в покое
+	if not _rolling:
+		var sh: float = fmod(_time * 0.35, 1.6) - 0.3
+		if sh > 0.0 and sh < 1.0:
+			var bx: float = c.x - side * 0.45 + side * 0.9 * sh
+			draw_line(Vector2(bx, c.y - side * 0.35), Vector2(bx - side * 0.15, c.y + side * 0.1), Color(1, 1, 1, 0.16), 4.0, true)
+	# Искры приземления
+	for sp in _sparks:
+		var life: float = float(sp[2])
+		draw_circle(sp[0], 2.2, Color(1.0, 0.86, 0.5, clampf(life * 2.0, 0.0, 1.0)))

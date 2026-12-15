@@ -933,6 +933,44 @@ func _settings_build_game_page(content: VBoxContainer) -> void:
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.custom_minimum_size.y = float(_game._settings_font_size(13)) * 1.35
 	content.add_child(info)
+	# V90: скорость анимации бросков d6 и d20 — чтобы не ждать каждый бросок.
+	_game._settings_add_rune_separator(content)
+	content.add_child(_game._make_settings_label("СКОРОСТЬ БРОСКОВ КОСТЕЙ", 17, Color("e4c78f")))
+	var speed_row = HBoxContainer.new()
+	speed_row.name = "SettingsDiceSpeedChoices"
+	speed_row.custom_minimum_size = Vector2(0, 64)
+	speed_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	speed_row.add_theme_constant_override("separation", 12)
+	var speed_group = ButtonGroup.new()
+	var speeds = [
+		{"name": "Обычная", "value": 1.0, "desc": "Кости кувыркаются в полную силу — как задумано."},
+		{"name": "Быстрая ×2", "value": 2.0, "desc": "Броски вдвое быстрее, анимация сохраняется."},
+		{"name": "Мгновенная ×4", "value": 4.0, "desc": "Почти без ожидания: результат виден сразу."},
+	]
+	var speed_desc = _game._make_settings_label("", 14, Color("c7bbd5"))
+	speed_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	speed_desc.custom_minimum_size = Vector2(0, 30)
+	for speed_def in speeds:
+		var sb = Button.new()
+		sb.toggle_mode = true
+		sb.button_group = speed_group
+		sb.text = str(speed_def["name"])
+		sb.custom_minimum_size = Vector2(0, 56)
+		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sb.clip_text = true
+		_game._settings_style_text_button(sb, Color("e7d8bd"), 16, "secondary_silver")
+		var sval: float = float(speed_def["value"])
+		var sdesc: String = str(speed_def["desc"])
+		sb.button_pressed = is_equal_approx(float(_game.dice_speed), sval)
+		if sb.button_pressed:
+			speed_desc.text = sdesc
+		sb.pressed.connect(func() -> void:
+			_game.dice_speed = sval
+			speed_desc.text = sdesc
+			_game._save_radio_preferences())
+		speed_row.add_child(sb)
+	content.add_child(speed_row)
+	content.add_child(speed_desc)
 
 func _settings_add_progress_action(parent: VBoxContainer, glyph: String, title_text: String, description: String, button_text: String, accent: Color, action: Callable) -> void:
 	var card = PanelContainer.new()

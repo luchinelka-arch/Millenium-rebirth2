@@ -142,7 +142,9 @@ func make_button(text_value: String, rect: Rect2, accent: Color = AUTO_ACCENT, f
 	btn.size = rect.size
 	btn.custom_minimum_size = rect.size
 	btn.flat = true
-	style_button(btn, accent, font_size)
+	# V90: длинная подпись уменьшается, чтобы не вылезать за кнопку (место под ромбы — по 26 px с боков).
+	var fitted: int = fit_font_size(text_value, font(), font_size, Vector2(rect.size.x - 52.0, rect.size.y), false)
+	style_button(btn, accent, fitted)
 	if _game.has_method("_attach_runi_button_feedback"):
 		_game._attach_runi_button_feedback(btn)
 	return btn
@@ -160,12 +162,14 @@ func make_title(text_value: String, font_size: int, color: Color, rect: Rect2, a
 	var f: Font = font()
 	if f != null:
 		label.add_theme_font_override("font", f)
-	label.add_theme_font_size_override("font_size", font_size)
+	var fitted: int = fit_font_size(text_value, f, font_size, rect.size, false)
+	label.add_theme_font_size_override("font_size", fitted)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.07, 0.95))
-	label.add_theme_constant_override("outline_size", maxi(3, int(font_size / 7)))
+	label.add_theme_constant_override("outline_size", maxi(3, int(fitted / 7)))
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	label.add_theme_constant_override("shadow_offset_y", 2)
+	label.clip_text = true
 	return label
 
 func make_text(text_value: String, font_size: int, color: Color, rect: Rect2, align: int = HORIZONTAL_ALIGNMENT_LEFT, wrap: bool = false) -> Label:
@@ -178,11 +182,42 @@ func make_text(text_value: String, font_size: int, color: Color, rect: Rect2, al
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if wrap:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size", font_size)
+	else:
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var fitted: int = fit_font_size(text_value, label.get_theme_default_font(), font_size, rect.size, wrap)
+	label.add_theme_font_size_override("font_size", fitted)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.07, 0.9))
 	label.add_theme_constant_override("outline_size", 3)
+	label.clip_text = true
 	return label
+
+## V90: подбор размера шрифта, чтобы текст целиком помещался в свой блок.
+## Однострочный — по ширине (и высоте строки), с переносом — по высоте абзаца.
+## Шрифт уменьшается не больше чем до 60% от заданного (минимум 11 px).
+func fit_font_size(text_value: String, f: Font, font_size: int, box: Vector2, wrap: bool) -> int:
+	if f == null:
+		f = ThemeDB.fallback_font
+	if f == null or text_value == "" or box.x <= 4.0 or box.y <= 4.0:
+		return font_size
+	var min_size: int = maxi(11, int(round(float(font_size) * 0.6)))
+	var sz: int = font_size
+	var avail_w: float = box.x - 6.0
+	while sz > min_size:
+		if wrap:
+			var h: float = f.get_multiline_string_size(text_value, HORIZONTAL_ALIGNMENT_LEFT, avail_w, sz, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND).y
+			if h <= box.y + 2.0:
+				break
+		else:
+			var widest: float = 0.0
+			var lines: PackedStringArray = text_value.split("\n")
+			for ln in lines:
+				widest = maxf(widest, f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x)
+			var tall: float = f.get_height(sz) * float(lines.size())
+			if widest <= avail_w and tall <= box.y + 4.0:
+				break
+		sz -= 1
+	return sz
 
 func add_rule(parent: Control, center: Vector2, width: float, color: Color) -> Control:
 	## Орнаментная черта: линия с ромбом в центре и двумя малыми ромбами по краям.

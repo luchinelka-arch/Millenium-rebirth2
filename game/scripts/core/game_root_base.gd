@@ -2181,6 +2181,23 @@ var resolution_index: int:
 
 
 
+var dice_speed: float:
+
+	get:
+
+		return settings_data.dice_speed
+
+	set(value):
+
+		settings_data.dice_speed = clampf(value, 1.0, 4.0)
+
+
+## Длительность анимации броска с учётом настройки «Скорость бросков».
+func dice_time(base: float) -> float:
+	return base / maxf(1.0, settings_data.dice_speed)
+
+
+
 var fullscreen_enabled: bool:
 
 	get:

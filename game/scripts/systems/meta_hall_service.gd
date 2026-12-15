@@ -957,16 +957,16 @@ func _animate_dice(seqs: Array) -> void:
 		for i2 in n:
 			var seq: Array = seqs[i2]
 			if step < seq.size():
-				(dice[i2] as Control).call("roll_to", int(seq[step]["face"]), 0.5 + 0.1 * float(i2))
-		await _game.get_tree().create_timer(0.62 + 0.1 * float(n)).timeout
+				(dice[i2] as Control).call("roll_to", int(seq[step]["face"]), _game.dice_time(0.5 + 0.1 * float(i2)))
+		await _game.get_tree().create_timer(_game.dice_time(0.62 + 0.1 * float(n))).timeout
 		for i3 in n:
 			var seq3: Array = seqs[i3]
 			if step < seq3.size() and bool(seq3[step]["star"]):
 				(dice[i3] as Control).call("set_rim", Color("fff1a0"), 7.0)
 				(dice[i3] as Control).call("set_glow", 1.0)
 		if step + 1 < steps:
-			await _game.get_tree().create_timer(0.35).timeout
-	await _game.get_tree().create_timer(0.38).timeout
+			await _game.get_tree().create_timer(_game.dice_time(0.35)).timeout
+	await _game.get_tree().create_timer(_game.dice_time(0.38)).timeout
 	if is_instance_valid(layer):
 		layer.queue_free()
 
