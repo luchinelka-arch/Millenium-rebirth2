@@ -36,6 +36,9 @@ var _breath: Tween = null
 var _busy: bool = false
 var _closing: bool = false
 var _remaining: int = 0
+var _skip_all: bool = false     # игрок нажал «ПРОПУСТИТЬ ВСЕ»: остаток очереди не показываем
+var _emitted: bool = false      # сигнал закрытия текущей карточки уже отправлен
+const ARCH_PICS := {"dice": "a_dice", "gold": "a_gold", "ice": "a_ice", "blood": "a_blood", "burn": "a_burn", "curse": "a_curse", "discard": "a_disc"}
 
 func _ornate() -> Variant:
 	return _game._architecture_modules["ornate"]
@@ -58,11 +61,15 @@ func show_pending() -> void:
 	if items.is_empty():
 		return
 	_busy = true
+	_skip_all = false
 	var queue: Array = _split_queue(items)
 	for i in queue.size():
+		if _skip_all:
+			break
 		_remaining = queue.size() - i - 1
 		await show_one(queue[i])
 	_remaining = 0
+	_skip_all = false
 	_busy = false
 
 func _split_queue(items: Array) -> Array:
@@ -111,6 +118,10 @@ func show_one(item: Dictionary) -> void:
 	ov.gui_input.connect(_on_overlay_input)
 	_game.add_child(ov)
 	_overlay = ov
+	_emitted = false
+	# Страховка от софт-лока: если оверлей убрали снаружи (смена сцены, старт забега, перезапуск),
+	# очередь всё равно продолжится, а не повиснет навсегда.
+	ov.tree_exited.connect(_on_overlay_gone.bind(ov))
 
 	var k: float = minf(vp_size.x / DESIGN.x, vp_size.y / DESIGN.y)
 	var stage := Control.new()
@@ -162,7 +173,8 @@ func show_one(item: Dictionary) -> void:
 		_game.play_sfx(_game.sfx_victory, -6.0)
 	if _button != null and is_instance_valid(_button):
 		_button.grab_focus()
-	await _card_closed
+	if not _emitted:
+		await _card_closed
 
 func _add_rays(stage: Control, col: Color) -> void:
 	var rays := Control.new()
@@ -258,7 +270,7 @@ func _build_card(card: Panel, item: Dictionary, col: Color, remaining: int) -> v
 	ring.add_theme_stylebox_override("panel", rst)
 	card.add_child(ring)
 
-	var tex: Texture2D = _icon_texture(kind, icon_name, title, col)
+	var tex: Texture2D = _icon_texture(kind, icon_name, title, col, str(item.get("pic", "")))
 	if tex != null:
 		var icon := TextureRect.new()
 		icon.texture = tex
@@ -277,11 +289,23 @@ func _build_card(card: Panel, item: Dictionary, col: Color, remaining: int) -> v
 	card.add_child(ui.make_text(str(item.get("desc", "")), 22, TEXT, Rect2(60.0, 460.0, 520.0, 190.0), HORIZONTAL_ALIGNMENT_CENTER, true))
 
 	var btn_text: String = "ДАЛЕЕ" if remaining <= 0 else "ДАЛЕЕ (осталось %d)" % remaining
-	_button = ui.make_button(btn_text, Rect2(130.0, 668.0, 380.0, 62.0), col, 26)
+	if remaining > 0:
+		_button = ui.make_button(btn_text, Rect2(40.0, 668.0, 330.0, 62.0), col, 24)
+		var skip_btn: Button = ui.make_button("ПРОПУСТИТЬ ВСЕ", Rect2(390.0, 668.0, 210.0, 62.0), Color("8a7fa8"), 20)
+		skip_btn.pressed.connect(_skip_everything)
+		skip_btn.gui_input.connect(_on_button_key)
+		card.add_child(skip_btn)
+	else:
+		_button = ui.make_button(btn_text, Rect2(130.0, 668.0, 380.0, 62.0), col, 26)
 	_button.pressed.connect(_close)
+	_button.gui_input.connect(_on_button_key)
 	card.add_child(_button)
 
 # ------------------------------------------------------------------ закрытие и ввод
+
+func _skip_everything() -> void:
+	_skip_all = true
+	_close()
 
 func _close() -> void:
 	if not is_open() or _closing:
@@ -293,13 +317,41 @@ func _close() -> void:
 	var ov: Control = _overlay
 	var fade: Tween = ov.create_tween()
 	fade.tween_property(ov, "modulate:a", 0.0, 0.2)
-	await fade.finished
+	# Не ждём окончания твина вечно: оверлей мог исчезнуть, пока шла анимация.
+	var guard: SceneTreeTimer = _game.get_tree().create_timer(0.5)
+	guard.timeout.connect(_finish_close.bind(ov))
+	fade.finished.connect(_finish_close.bind(ov))
+
+func _finish_close(ov: Control) -> void:
+	if _overlay != null and _overlay != ov:
+		return
 	_overlay = null
 	_button = null
 	if is_instance_valid(ov):
 		ov.queue_free()
 	_closing = false
+	_emit_closed()
+
+func _on_overlay_gone(ov: Control) -> void:
+	if _overlay == ov:
+		_overlay = null
+		_button = null
+		_closing = false
+		_skip_all = true  # сцена сменилась — остаток очереди не навязываем
+	_emit_closed()
+
+func _emit_closed() -> void:
+	if _emitted:
+		return
+	_emitted = true
 	_card_closed.emit()
+
+func _on_button_key(event: InputEvent) -> void:
+	var kv := event as InputEventKey
+	if kv != null and kv.pressed and not kv.echo and kv.keycode == KEY_ESCAPE:
+		_skip_everything()
+		if _game != null and _game.get_viewport() != null:
+			_game.get_viewport().set_input_as_handled()
 
 func _on_overlay_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
@@ -309,6 +361,8 @@ func _on_overlay_input(event: InputEvent) -> void:
 	var kv := event as InputEventKey
 	if kv != null and kv.pressed and not kv.echo and (kv.keycode == KEY_ENTER or kv.keycode == KEY_KP_ENTER or kv.keycode == KEY_SPACE):
 		_close()
+	elif kv != null and kv.pressed and not kv.echo and kv.keycode == KEY_ESCAPE:
+		_skip_everything()
 
 # ------------------------------------------------------------------ помощники
 
@@ -318,13 +372,44 @@ func _item_color(item: Dictionary) -> Color:
 		hex = DEFAULT_COLOR
 	return Color(hex)
 
-func _icon_texture(kind: String, icon_name: String, title: String, col: Color) -> Texture2D:
-	if kind == "relic":
-		var rel: Variant = _game.RelicIconLibrary.get_relic_icon(icon_name)
-		if rel is Texture2D:
-			return rel
+func _icon_texture(kind: String, icon_name: String, title: String, col: Color, pic: String = "") -> Texture2D:
+	# 1) Явно указанная картинка (узел, свершение, испытание, эхо).
+	if pic != "" and ResourceLoader.exists(pic):
+		var pt: Variant = load(pic)
+		if pt is Texture2D:
+			return pt
 	var key: String = icon_name if icon_name != "" else title
+	match kind:
+		"relic":
+			var rel: Variant = _game.RelicIconLibrary.get_relic_icon(icon_name)
+			if rel is Texture2D:
+				return rel
+		"card":
+			var info: Dictionary = _game.CARDS.get(icon_name, {})
+			if not info.is_empty():
+				var art: Variant = _game._card_art_texture(info, icon_name)
+				if art is Texture2D:
+					return art
+		"archetype":
+			var ap: String = _archetype_pic(title)
+			if ap != "" and ResourceLoader.exists(ap):
+				return load(ap) as Texture2D
+		"echo":
+			var ep: String = "res://assets/ui/hall_nodes/e_echo2.png"
+			if ResourceLoader.exists(ep):
+				return load(ep) as Texture2D
 	return _game.make_game_icon_art(key, "talent", col, title)
+
+## Название архетипа (по-русски) -> картинка из assets/ui/hall_nodes.
+func _archetype_pic(title: String) -> String:
+	var hall: Variant = _hall()
+	if hall == null:
+		return ""
+	var ru: Dictionary = hall.ARCH_RU
+	for k in ru.keys():
+		if str(ru[k]) == title and ARCH_PICS.has(str(k)):
+			return "res://assets/ui/hall_nodes/%s.png" % str(ARCH_PICS[str(k)])
+	return ""
 
 func _spaced(text_value: String) -> String:
 	var out: String = ""

@@ -149,6 +149,7 @@ func _apply_to_live_sprites() -> void:
 		spr.sprite_frames = _game._build_runi_pixel_sprite_frames()
 		if spr.sprite_frames != null and spr.sprite_frames.has_animation(anim):
 			spr.play(anim)
+		RuniFx.attach(spr, current())
 
 # ---------------------------------------------------------------- окно «Гардероб Руни»
 

@@ -147,7 +147,7 @@ const MOBS := {
 	"Жрец рока": {"sprite": "doom_priest", "dir": "v67", "hp": 14, "dmg": 3, "style": "fast", "map": "shaman", "role": "support",
 		"abil": "doom", "desc": "Каждый 3-й ход ставит Метку рока: уязвимость 2 и слабость на героя"},
 	"Страж пустоты": {"sprite": "void_sentinel", "dir": "v67", "hp": 26, "dmg": 4, "style": "fast", "map": "golem", "role": "tank",
-		"abil": "void_cap", "desc": "ТАНК. Пустота поглощает всё, что сильнее 8 урона за удар"},
+		"abil": "void_cap", "desc": "ТАНК. Пустота гасит урон сверх порога за удар (порог растёт со здоровьем), но часть всё равно проходит"},
 	# V68: новые мобы под локации (assets/enemies/v68)
 	"Костяной бастион": {"sprite": "gate_skeleton", "dir": "v68", "hp": 16, "dmg": 3, "style": "fast", "map": "skel", "role": "tank",
 		"abil": "bulwark", "desc": "ТАНК. Пока жив — цель только он. Ржавый щит копит броню каждый 2-й ход"},

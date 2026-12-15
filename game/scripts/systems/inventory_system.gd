@@ -1305,6 +1305,7 @@ func show_equip_panel() -> void:
 		hero_anim.position = Vector2(20, -135)
 		hero_preview.add_child(hero_anim)
 		hero_anim.play("idle")
+		RuniFx.attach(hero_anim, _game._runi_skin_id())
 	else:
 		var hero_sprite = Sprite2D.new()
 		hero_sprite.texture = _game._get_runi_hero_texture()

@@ -34,6 +34,169 @@ func _puff_texture() -> Texture2D:
 	_puff_tex = ImageTexture.create_from_image(img)
 	return _puff_tex
 
+var _dot_tex: Texture2D = null
+var _spark_tex: Texture2D = null
+
+## Мягкая светящаяся точка 64×64 (плавный спад) — основа всех «живых» частиц: никаких картинок-огоньков.
+func _dot_texture() -> Texture2D:
+	if _dot_tex != null:
+		return _dot_tex
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := float(n - 1) * 0.5
+	for y in range(n):
+		for x in range(n):
+			var d := Vector2(float(x) - c, float(y) - c).length() / c
+			var a := pow(clampf(1.0 - d, 0.0, 1.0), 2.2)
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	_dot_tex = ImageTexture.create_from_image(img)
+	return _dot_tex
+
+## Искорка-блик: мягкое ядро и тонкий крест (для звёздочек, рун-бликов).
+func _spark_texture() -> Texture2D:
+	if _spark_tex != null:
+		return _spark_tex
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := float(n - 1) * 0.5
+	for y in range(n):
+		for x in range(n):
+			var dx := absf(float(x) - c) / c
+			var dy := absf(float(y) - c) / c
+			var d := Vector2(dx, dy).length()
+			var core := pow(clampf(1.0 - d, 0.0, 1.0), 2.6)
+			var cross := pow(clampf(1.0 - dx * 6.0, 0.0, 1.0), 1.5) * clampf(1.0 - dy, 0.0, 1.0) + pow(clampf(1.0 - dy * 6.0, 0.0, 1.0), 1.5) * clampf(1.0 - dx, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(core + cross * 0.8, 0.0, 1.0)))
+	_spark_tex = ImageTexture.create_from_image(img)
+	return _spark_tex
+
+## Неровное мерцание света: быстрые случайные скачки яркости (как у настоящего пламени).
+func flicker(s: CanvasItem, base_a: float, amp: float = 0.35, scale_node: Node2D = null) -> void:
+	if s == null or not is_instance_valid(s):
+		return
+	var tw: Tween = s.create_tween().set_loops()
+	for i in 7:
+		var dur := randf_range(0.05, 0.16)
+		tw.tween_property(s, "modulate:a", clampf(base_a * randf_range(1.0 - amp, 1.0 + amp * 0.6), 0.0, 1.0), dur)
+		if scale_node != null:
+			tw.parallel().tween_property(scale_node, "scale", scale_node.scale * randf_range(0.93, 1.07), dur)
+
+## Свет огня: тёплый ореол с живым мерцанием.
+func fire_light(parent: Node, pos: Vector2, radius: float, col: Color, strength: float = 0.30) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.name = "FxFireLight"
+	s.texture = _puff_texture()
+	s.position = pos
+	s.scale = Vector2.ONE * (radius / 32.0)
+	s.modulate = Color(col.r, col.g, col.b, strength)
+	s.material = _additive()
+	parent.add_child(s)
+	flicker(s, strength, 0.4)
+	return s
+
+## ЖИВОЕ ПЛАМЯ из частиц (факел, свеча, фонарь, жаровня). Три слоя: яркое ядро, оранжевое тело, редкие искры,
+## плюс мерцающий свет. size: 0.4 — свеча, 1.0 — факел/фонарь, 2.0 — жаровня/костёр.
+## col — цвет тела пламени (тёплый по умолчанию; зелёный/фиолетовый — для магических огней).
+func flame(parent: Node, pos: Vector2, size: float = 1.0, col: Color = Color(1.0, 0.55, 0.12), light: bool = true) -> Node2D:
+	var holder := Node2D.new()
+	holder.name = "FxFlame"
+	holder.position = pos
+	parent.add_child(holder)
+	var hot := Color(minf(1.0, col.r * 0.4 + 0.75), minf(1.0, col.g * 0.4 + 0.65), minf(1.0, col.b * 0.4 + 0.45), 1.0)
+	# 1) тело пламени: много мягких точек, поднимаются, сужаются и остывают
+	var body := CPUParticles2D.new()
+	body.name = "FlameBody"
+	body.texture = _dot_texture()
+	body.material = _additive()
+	body.local_coords = false
+	body.amount = int(clampf(16.0 * size + 8.0, 10.0, 40.0))
+	body.lifetime = 0.55 + 0.25 * size
+	body.preprocess = 1.0
+	body.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	body.emission_sphere_radius = 3.5 * size
+	body.direction = Vector2(0, -1)
+	body.spread = 14.0
+	body.gravity = Vector2(0, -60.0 * size)
+	body.initial_velocity_min = 14.0 * size
+	body.initial_velocity_max = 34.0 * size
+	body.damping_min = 6.0
+	body.damping_max = 14.0
+	body.scale_amount_min = 0.30 * size
+	body.scale_amount_max = 0.62 * size
+	var sc := Curve.new()
+	sc.add_point(Vector2(0.0, 0.55))
+	sc.add_point(Vector2(0.25, 1.0))
+	sc.add_point(Vector2(1.0, 0.05))
+	body.scale_amount_curve = sc
+	body.color_ramp = _gradient([Color(hot.r, hot.g, hot.b, 0.0), Color(hot.r, hot.g, hot.b, 0.95), Color(col.r, col.g, col.b, 0.8), Color(col.r * 0.6, col.g * 0.25, col.b * 0.15, 0.0)])
+	body.emitting = true
+	holder.add_child(body)
+	# 2) белое ядро у основания
+	var core := CPUParticles2D.new()
+	core.name = "FlameCore"
+	core.texture = _dot_texture()
+	core.material = _additive()
+	core.local_coords = false
+	core.amount = int(clampf(7.0 * size + 3.0, 4.0, 18.0))
+	core.lifetime = 0.35 + 0.1 * size
+	core.preprocess = 0.6
+	core.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	core.emission_sphere_radius = 1.8 * size
+	core.direction = Vector2(0, -1)
+	core.spread = 8.0
+	core.gravity = Vector2(0, -35.0 * size)
+	core.initial_velocity_min = 6.0 * size
+	core.initial_velocity_max = 16.0 * size
+	core.scale_amount_min = 0.20 * size
+	core.scale_amount_max = 0.34 * size
+	core.scale_amount_curve = sc
+	core.color_ramp = _gradient([Color(1, 1, 0.9, 0.0), Color(1.0, 0.98, 0.85, 0.9), Color(hot.r, hot.g, hot.b, 0.0)])
+	core.emitting = true
+	holder.add_child(core)
+	# 3) искры: редкие мелкие точки улетают выше и в стороны
+	var sp := CPUParticles2D.new()
+	sp.name = "FlameSparks"
+	sp.texture = _dot_texture()
+	sp.material = _additive()
+	sp.local_coords = false
+	sp.amount = int(clampf(3.0 * size + 2.0, 2.0, 10.0))
+	sp.lifetime = 1.3
+	sp.preprocess = 1.3
+	sp.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	sp.emission_sphere_radius = 2.5 * size
+	sp.direction = Vector2(0.1, -1)
+	sp.spread = 35.0
+	sp.gravity = Vector2(4.0, -26.0)
+	sp.initial_velocity_min = 24.0 * size
+	sp.initial_velocity_max = 60.0 * size
+	sp.scale_amount_min = 0.06
+	sp.scale_amount_max = 0.14
+	sp.color_ramp = _gradient([Color(1.0, 0.9, 0.55, 1.0), Color(col.r, col.g * 0.6, col.b * 0.4, 0.8), Color(col.r * 0.6, 0.1, 0.05, 0.0)])
+	sp.emitting = true
+	holder.add_child(sp)
+	if light:
+		fire_light(holder, Vector2(0, -8.0 * size), 55.0 * size + 25.0, col, 0.26)
+		fire_light(holder, Vector2(0, -4.0 * size), 24.0 * size + 10.0, hot, 0.30)
+	return holder
+
+## Расставляет пламя по готовому списку точек сцены: [[x, y, size, (цвет)]], x и y — доли экрана.
+func flames_at(parent: Node, points: Array, base_col: Color = Color(1.0, 0.55, 0.12)) -> void:
+	var vw := _vw()
+	var vh := _vh()
+	for pt in points:
+		var c: Color = pt[3] if pt.size() > 3 else base_col
+		flame(parent, Vector2(vw * float(pt[0]), vh * float(pt[1])), float(pt[2]), c)
+
+## Точки огня на готовых фонах (измерены по картинкам).
+const FIRE_POINTS := {
+	"catacombs": [[0.172, 0.20, 0.8], [0.829, 0.20, 0.8], [0.298, 0.30, 0.5], [0.699, 0.30, 0.5]],
+	"crystal_mines": [[0.654, 0.115, 0.7], [0.813, 0.168, 0.5]],
+	"arena": [[0.058, 0.42, 1.5], [0.937, 0.42, 1.5], [0.112, 0.60, 0.5], [0.846, 0.585, 0.5]],
+	"campfire": [[0.503, 0.69, 2.1], [0.151, 0.345, 0.8]],
+	"shop": [[0.122, 0.225, 0.8], [0.856, 0.15, 0.7], [0.411, 0.605, 0.4], [0.367, 0.41, 0.4], [0.44, 0.555, 0.35], [0.465, 0.575, 0.35]],
+	"event": [[0.203, 0.37, 0.8], [0.844, 0.378, 0.8], [0.893, 0.388, 0.5]],
+}
+
 func _gradient(colors: Array) -> Gradient:
 	var g := Gradient.new()
 	var offsets := PackedFloat32Array()
@@ -179,7 +342,8 @@ func motes(parent: Node, tint: Color, amount: int = 40, falling: bool = false) -
 	p.emitting = true
 	return p
 
-## Мерцающий тёплый ореол источника света (плавная пульсация, не ColorRect-квадрат).
+## Мерцающий тёплый ореол источника света (не ColorRect-квадрат). Тёплые цвета мерцают неровно, как огонь;
+## холодные и магические — плавно «дышат».
 func glow(parent: Node, pos: Vector2, radius: float, col: Color, strength: float = 0.28) -> Sprite2D:
 	var s := Sprite2D.new()
 	s.name = "FxGlow"
@@ -187,13 +351,15 @@ func glow(parent: Node, pos: Vector2, radius: float, col: Color, strength: float
 	s.position = pos
 	s.scale = Vector2.ONE * (radius / 32.0)
 	s.modulate = Color(col.r, col.g, col.b, strength)
-	var mat := CanvasItemMaterial.new()
-	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	s.material = mat
+	s.material = _additive()
 	parent.add_child(s)
-	var tw: Tween = s.create_tween().set_loops()
-	tw.tween_property(s, "modulate:a", strength * 1.45, randf_range(0.35, 0.7)).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(s, "modulate:a", strength * 0.75, randf_range(0.35, 0.7)).set_trans(Tween.TRANS_SINE)
+	var warm: bool = col.r > col.b * 1.25 and col.r > 0.6
+	if warm:
+		flicker(s, strength, 0.38)
+	else:
+		var tw: Tween = s.create_tween().set_loops()
+		tw.tween_property(s, "modulate:a", strength * 1.45, randf_range(0.8, 1.6)).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(s, "modulate:a", strength * 0.7, randf_range(0.8, 1.6)).set_trans(Tween.TRANS_SINE)
 	return s
 
 ## Слой эффектов: Node2D сразу после фона, чтобы частицы были под кнопками и текстом.
@@ -218,8 +384,11 @@ func decorate_dark_shop(overlay: Control) -> void:
 	smoke(layer, Vector2(vw * 0.47, vh * 0.27), 14.0, 6, Color(0.45, 0.85, 0.45), 24.0, 0.45)  # зелёные свечи
 	for c in [Vector2(0.025, 0.07), Vector2(0.06, 0.07), Vector2(0.455, 0.29), Vector2(0.483, 0.31), Vector2(0.51, 0.45), Vector2(0.045, 0.33)]:
 		var cp := Vector2(vw * c.x, vh * c.y)
-		var col: Color = Color("6dff7a") if (c.x > 0.44 and c.x < 0.49) else Color("c57bff")
+		var green: bool = c.x > 0.44 and c.x < 0.49
+		var col: Color = Color("6dff7a") if green else Color("c57bff")
 		glow(layer, cp, 46.0, col, 0.30)
+		# Сами свечи: маленькие живые язычки магического огня (зелёный и фиолетовый).
+		flame(layer, cp + Vector2(0, 2), 0.38, Color(0.35, 1.0, 0.45) if green else Color(0.72, 0.42, 1.0), false)
 	glow(layer, Vector2(vw * 0.125, vh * 0.52), 70.0, Color("b368ff"), 0.34)  # хрустальный шар
 	motes(layer, Color("d6a8ff"), 26)
 	_enrich(layer, "dark_shop")
@@ -232,13 +401,11 @@ func decorate_campfire(overlay: Control) -> void:
 	var vw := _vw()
 	var vh := _vh()
 	var fire := Vector2(vw * 0.505, vh * 0.74)
-	glow(layer, fire + Vector2(0, -20), 220.0, Color("ff8a2a"), 0.30)
-	glow(layer, fire + Vector2(0, -10), 110.0, Color("ffd27a"), 0.32)
+	fire_light(layer, fire + Vector2(0, -20), 260.0, Color("ff8a2a"), 0.30)
 	smoke(layer, fire + Vector2(0, -90), 60.0, 14, Color(0.42, 0.36, 0.48), 34.0, 1.3)
 	embers(layer, fire + Vector2(0, -30), 110.0, 46)
-	# Фонари на стене.
-	for lp in [Vector2(0.162, 0.33), Vector2(0.363, 0.555)]:
-		glow(layer, Vector2(vw * lp.x, vh * lp.y), 60.0, Color("ffb35a"), 0.26)
+	# Живое пламя костра и фонаря на стене — из частиц, со своим мерцающим светом.
+	flames_at(layer, FIRE_POINTS["campfire"])
 	_enrich(layer, "campfire")
 
 ## Бой: общий слой (пепел/пылинки + туман) и ОТДЕЛЬНЫЙ набор эффектов для каждого биома.
@@ -270,8 +437,36 @@ func decorate_battle(parent: Node) -> void:
 		9: tint = Color("ff7a7a")
 	motes(layer, tint, 30, biome % 3 == 1)
 	floor_mist(layer, _vh() * 0.62, Color(tint.r * 0.6, tint.g * 0.55, tint.b * 0.75), 8)
+	# Финальная арена (последний этаж): жаровни по бокам и факелы на стенах.
+	if _game.has_method("_uses_final_boss_arena") and bool(_game._uses_final_boss_arena()):
+		flames_at(layer, FIRE_POINTS["arena"])
 	_biome_effects(layer, biome % 10)
 	_enrich_battle(layer, biome % 10)
+	_battle_lighting(layer, biome % 10, tint)
+
+## V93: освещение боя. Цветной свет биома сверху, тёплый «живой» свет вокруг героя, свет на стороне врагов
+## и мягкая виньетка по краям, которая «дышит». Всё аддитивное и под интерфейсом.
+func _battle_lighting(layer: Node, biome: int, tint: Color) -> void:
+	var vw := _vw()
+	var vh := _vh()
+	var ground: float = vh * 0.72
+	if _game.has_method("_battle_ground_y"):
+		ground = float(_game._battle_ground_y())
+	var hero := Vector2(vw * 0.24, ground - vh * 0.16)
+	# Свет героя: тёплый для тёмных локаций, холодный для ледяных/небесных.
+	var cold: bool = biome == 2 or biome == 6 or biome == 8
+	var hero_col := Color(0.70, 0.82, 1.0) if cold else Color(1.0, 0.72, 0.38)
+	fire_light(layer, hero, 300.0, hero_col, 0.20)
+	fire_light(layer, hero + Vector2(0, vh * 0.08), 150.0, hero_col, 0.16)
+	# Свет на стороне врагов — цвет локации, спокойное «дыхание».
+	var foe := Vector2(vw * 0.70, ground - vh * 0.14)
+	glow(layer, foe, 340.0, Color(tint.r, tint.g, tint.b), 0.11)
+	# Верхний рассеянный свет: лёгкий конус цвета биома.
+	glow(layer, Vector2(vw * 0.5, vh * 0.02), 520.0, Color(tint.r, tint.g, tint.b), 0.09)
+	# Отражение света на полу под героем.
+	var floor_glow := glow(layer, Vector2(hero.x, ground + 6.0), 150.0, hero_col, 0.12)
+	floor_glow.scale = Vector2(floor_glow.scale.x * 1.8, floor_glow.scale.y * 0.35)
+	breathing_vignette(layer, Color(0.02, 0.01, 0.05), 0.42)
 
 func _biome_effects(layer: Node2D, biome: int) -> void:
 	var vw := _vw()
@@ -279,8 +474,7 @@ func _biome_effects(layer: Node2D, biome: int) -> void:
 	match biome:
 		0:  # Катакомбы: капли с потолка, холодный дымок и мерцание факелов.
 			drips(layer, Color("8fb6e8"), 16)
-			glow(layer, Vector2(vw * 0.30, vh * 0.22), 90.0, Color("ffb060"), 0.26)
-			glow(layer, Vector2(vw * 0.68, vh * 0.22), 90.0, Color("ffb060"), 0.26)
+			flames_at(layer, FIRE_POINTS["catacombs"])
 			# V92: дым в глубине коридора (там, где на арте синее свечение) и у пола.
 			smoke(layer, Vector2(vw * 0.5, vh * 0.50), vw * 0.26, 12, Color(0.35, 0.55, 0.95), 10.0, 2.2, 0.20, true)
 			smoke(layer, Vector2(vw * 0.5, vh * 0.66), vw * 0.70, 14, Color(0.62, 0.66, 0.80), 12.0, 2.6, 0.30)
@@ -295,11 +489,13 @@ func _biome_effects(layer: Node2D, biome: int) -> void:
 			glow(layer, Vector2(vw * 0.5, vh * 0.30), 260.0, Color("8fd0ff"), 0.14)
 		3:  # Кузня бездны: стекает лава, искры и жар.
 			lava_drips(layer, 12)
+			flames_at(layer, [[0.308, 0.555, 1.1], [0.604, 0.597, 1.1], [0.815, 0.618, 1.0], [0.096, 0.361, 0.8]], Color(1.0, 0.42, 0.1))
 			sparks(layer, Vector2(vw * 0.5, vh * 0.80), vw * 0.9, 40, Color("ff7a2a"))
 			glow(layer, Vector2(vw * 0.5, vh * 0.78), 360.0, Color("ff5a1a"), 0.18)
 			smoke(layer, Vector2(vw * 0.5, vh * 0.75), vw * 0.8, 10, Color(0.25, 0.2, 0.2), 26.0, 1.8)
 		4:  # Кристальные шахты: мерцающие блики и плывущая пыль самоцветов.
 			twinkles(layer, Color("e8c8ff"), 26)
+			flames_at(layer, FIRE_POINTS["crystal_mines"], Color(1.0, 0.62, 0.25))
 			glow(layer, Vector2(vw * 0.25, vh * 0.35), 110.0, Color("b070ff"), 0.20)
 			glow(layer, Vector2(vw * 0.78, vh * 0.30), 110.0, Color("70a8ff"), 0.20)
 		5:  # Проклятое болото: пузыри, болотные огни и густой зелёный туман.
@@ -486,8 +682,7 @@ func decorate_shop(overlay: Control) -> void:
 	var vw := _vw()
 	var vh := _vh()
 	# V91: без лучей — тёплый свет ламп и стелющийся табачный/ладанный дым.
-	glow(layer, Vector2(vw * 0.18, vh * 0.30), 150.0, Color("ffc070"), 0.22)
-	glow(layer, Vector2(vw * 0.36, vh * 0.20), 110.0, Color("ffb050"), 0.18)
+	flames_at(layer, FIRE_POINTS["shop"], Color(1.0, 0.62, 0.22))
 	smoke(layer, Vector2(vw * 0.22, vh * 0.56), 50.0, 9, Color(0.72, 0.66, 0.62), 22.0, 1.1)   # трубка торговца
 	smoke(layer, Vector2(vw * 0.80, vh * 0.70), 90.0, 8, Color(0.62, 0.56, 0.60), 16.0, 1.4)   # курильница
 	floor_mist(layer, vh * 0.86, Color(0.55, 0.48, 0.46), 10)
@@ -511,6 +706,7 @@ func decorate_event(overlay: Control) -> void:
 		return
 	var layer := _layer(overlay, 1)
 	glow(layer, Vector2(_vw() * 0.5, _vh() * 0.5), 460.0, Color("a070ff"), 0.10)
+	flames_at(layer, FIRE_POINTS["event"], Color(1.0, 0.6, 0.2))
 	motes(layer, Color("d6b8ff"), 22)
 	_enrich(layer, "event")
 
@@ -571,10 +767,28 @@ func _additive() -> CanvasItemMaterial:
 
 ## Рисованные частицы по всей области: kind — ember/firefly/wisp/rune/star/ash/willo/blood/frost.
 ## dir: "up" — поднимаются, "down" — падают, "drift" — парят и мерцают.
+## Цвет и форма «частицы без картинки» для каждого вида: ничего узнаваемого — просто светящиеся точки/блики.
+const PARTICLE_STYLE := {
+	"ember": [Color(1.0, 0.55, 0.18), "dot"],
+	"blood": [Color(0.85, 0.12, 0.18), "dot"],
+	"firefly": [Color(1.0, 0.92, 0.50), "dot"],
+	"wisp": [Color(0.72, 0.52, 1.0), "dot"],
+	"willo": [Color(0.55, 1.0, 0.65), "dot"],
+	"frost": [Color(0.80, 0.93, 1.0), "dot"],
+	"ash": [Color(0.72, 0.70, 0.76), "dot"],
+	"rune": [Color(0.86, 0.72, 1.0), "spark"],
+	"star": [Color(1.0, 0.96, 0.82), "spark"],
+}
+
+## Живые частицы по всей области: kind — ember/firefly/wisp/rune/star/ash/willo/blood/frost.
+## V93: больше никаких рисованных огоньков — только процедурные мягкие точки и блики, которые
+## мерцают, сжимаются и гаснут; поэтому глаз не видит «летающую картинку».
+## dir: "up" — поднимаются, "down" — падают, "drift" — парят и мерцают.
 func art_particles(parent: Node, kind: String, rect: Rect2, amount: int = 18, dir: String = "drift", size_k: float = 1.0, tint: Color = Color.WHITE) -> CPUParticles2D:
-	var tex := _fx_tex("p_" + kind)
+	var style: Array = PARTICLE_STYLE.get(kind, [Color.WHITE, "dot"])
+	var base_col: Color = style[0]
 	var p := _base(parent, "FxArt_" + kind, rect.get_center())
-	p.texture = tex if tex != null else _soft_texture()
+	p.texture = _spark_texture() if str(style[1]) == "spark" else _dot_texture()
 	p.material = _additive()
 	p.amount = amount
 	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
@@ -594,8 +808,6 @@ func art_particles(parent: Node, kind: String, rect: Rect2, amount: int = 18, di
 			p.gravity = Vector2(6.0, 10.0)
 			p.initial_velocity_min = 12.0
 			p.initial_velocity_max = 36.0
-			p.angular_velocity_min = -60.0
-			p.angular_velocity_max = 60.0
 		_:
 			p.lifetime = 7.0
 			p.direction = Vector2(1, -0.3)
@@ -603,10 +815,23 @@ func art_particles(parent: Node, kind: String, rect: Rect2, amount: int = 18, di
 			p.gravity = Vector2(0, -2.0)
 			p.initial_velocity_min = 3.0
 			p.initial_velocity_max = 14.0
+	# Лёгкая «жизнь»: разброс по времени жизни, сжатие к концу, покачивание.
+	p.lifetime_randomness = 0.5
+	p.damping_min = 2.0
+	p.damping_max = 8.0
+	p.orbit_velocity_min = -0.05
+	p.orbit_velocity_max = 0.05
 	p.preprocess = p.lifetime
-	p.scale_amount_min = 0.22 * size_k
-	p.scale_amount_max = 0.55 * size_k
-	p.color_ramp = _gradient([Color(tint.r, tint.g, tint.b, 0.0), Color(tint.r, tint.g, tint.b, 0.95), Color(tint.r, tint.g, tint.b, 0.85), Color(tint.r, tint.g, tint.b, 0.0)])
+	var base_size: float = 0.20 if str(style[1]) == "dot" else 0.30
+	p.scale_amount_min = base_size * size_k * 0.6
+	p.scale_amount_max = base_size * size_k * 1.5
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0.0, 0.4))
+	shrink.add_point(Vector2(0.3, 1.0))
+	shrink.add_point(Vector2(1.0, 0.2))
+	p.scale_amount_curve = shrink
+	var c := Color(base_col.r * tint.r, base_col.g * tint.g, base_col.b * tint.b, tint.a)
+	p.color_ramp = _gradient([Color(c.r, c.g, c.b, 0.0), Color(c.r, c.g, c.b, 0.9 * c.a), Color(c.r, c.g, c.b, 0.7 * c.a), Color(c.r, c.g, c.b, 0.0)])
 	p.emitting = true
 	return p
 
