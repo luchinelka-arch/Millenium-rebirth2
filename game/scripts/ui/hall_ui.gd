@@ -162,6 +162,7 @@ func _build_frame() -> void:
 	var amb_hall = _game._architecture_modules.get("ambient_fx")
 	if amb_hall != null:
 		amb_hall.decorate_screen(_canvas, "trials" if _trials_mode else "hall", -1)
+	_build_header_art()
 	_canvas.add_child(_title("ИСПЫТАНИЯ" if _trials_mode else "ЗАЛ ПРЕДКОВ", 52, INK, Rect2(560, 14, 800, 64)))
 	_head_sub = _label("", 22, Color("d9c8f0"), Rect2(0, 76, 1920, 30), HORIZONTAL_ALIGNMENT_CENTER)
 	_canvas.add_child(_head_sub)
@@ -173,6 +174,72 @@ func _build_frame() -> void:
 	_tabs_box = Control.new()
 	_tabs_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.add_child(_tabs_box)
+
+## V91: спокойная «обложка» шапки — тёмная полоса, тонкая золотая кромка с ромбом
+## и мягкое свечение за заголовком (вместо прежних лучей сверху).
+func _build_header_art() -> void:
+	var band := TextureRect.new()
+	var gt := GradientTexture2D.new()
+	var gr := Gradient.new()
+	gr.colors = PackedColorArray([Color(0.015, 0.01, 0.035, 0.96), Color(0.03, 0.02, 0.06, 0.85), Color(0.03, 0.02, 0.06, 0.0)])
+	gr.offsets = PackedFloat32Array([0.0, 0.75, 1.0])
+	gt.gradient = gr
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	gt.width = 4
+	gt.height = 64
+	band.texture = gt
+	band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	band.stretch_mode = TextureRect.STRETCH_SCALE
+	band.position = Vector2(0, 0)
+	band.size = Vector2(1920, TAB_Y + TAB_H + 26.0)
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.add_child(band)
+	var halo := TextureRect.new()
+	var ht := GradientTexture2D.new()
+	var hg := Gradient.new()
+	hg.colors = PackedColorArray([Color(GOLD.r, GOLD.g, GOLD.b, 0.20), Color(GOLD.r, GOLD.g, GOLD.b, 0.0)])
+	ht.gradient = hg
+	ht.fill = GradientTexture2D.FILL_RADIAL
+	ht.fill_from = Vector2(0.5, 0.5)
+	ht.fill_to = Vector2(1.0, 0.5)
+	ht.width = 128
+	ht.height = 64
+	halo.texture = ht
+	halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	halo.stretch_mode = TextureRect.STRETCH_SCALE
+	halo.position = Vector2(560, -20)
+	halo.size = Vector2(800, 150)
+	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.add_child(halo)
+	var tw: Tween = halo.create_tween().set_loops()
+	tw.tween_property(halo, "modulate:a", 0.65, 3.2).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(halo, "modulate:a", 1.0, 3.2).set_trans(Tween.TRANS_SINE)
+	# Золотая кромка под вкладками: линия, затухающая к краям, и ромб по центру.
+	var ly: float = TAB_Y + TAB_H + 12.0
+	for k in 2:
+		var line := TextureRect.new()
+		var lt := GradientTexture2D.new()
+		var lg := Gradient.new()
+		lg.colors = PackedColorArray([Color(GOLD.r, GOLD.g, GOLD.b, 0.0), Color(GOLD.r, GOLD.g, GOLD.b, 0.65)]) if k == 0 else PackedColorArray([Color(GOLD.r, GOLD.g, GOLD.b, 0.65), Color(GOLD.r, GOLD.g, GOLD.b, 0.0)])
+		lt.gradient = lg
+		lt.width = 64
+		lt.height = 1
+		line.texture = lt
+		line.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		line.stretch_mode = TextureRect.STRETCH_SCALE
+		line.position = Vector2(60.0 if k == 0 else 972.0, ly)
+		line.size = Vector2(888.0, 1.5)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_canvas.add_child(line)
+	var gem := ColorRect.new()
+	gem.color = GOLD
+	gem.size = Vector2(10, 10)
+	gem.pivot_offset = Vector2(5, 5)
+	gem.rotation = PI * 0.25
+	gem.position = Vector2(960.0 - 5.0, ly - 4.0)
+	gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.add_child(gem)
 
 func _rebuild() -> void:
 	if not is_open():
@@ -198,6 +265,7 @@ func _rebuild() -> void:
 	var names: Array = []
 	for b in Content.BRANCHES:
 		names.append(str(b["name"]))
+	names.append("Короны рас")
 	names.append("Свершения")
 	var w: float = 1800.0 / float(names.size())
 	for i in names.size():
@@ -207,6 +275,8 @@ func _rebuild() -> void:
 		_tabs_box.add_child(btn)
 	if _tab < Content.BRANCHES.size():
 		_build_tree()
+	elif _tab == Content.BRANCHES.size():
+		_build_crowns()
 	else:
 		_build_feats()
 
@@ -231,6 +301,9 @@ func _nodes_of(branch: int) -> Array:
 func _node_center(n: Dictionary) -> Vector2:
 	return Vector2(float(n["gx"]) * GRID, float(n["gy"]) * GRID) + Vector2(NODE_SIZE, NODE_SIZE) * 0.5
 
+func _node_radius(n: Dictionary) -> float:
+	return (KEY_SIZE if KEY_KINDS.has(str(n.get("kind", ""))) else NODE_SIZE) * 0.5 + 4.0
+
 func _links_of(n: Dictionary) -> Array:
 	var out: Array = []
 	out.append_array(n["req"])
@@ -240,9 +313,11 @@ func _links_of(n: Dictionary) -> Array:
 ## Плавная кривая из 16 точек (кубический Безье, S-образная связь).
 func _bezier(a: Vector2, b: Vector2) -> PackedVector2Array:
 	var pts := PackedVector2Array()
-	var mid_x: float = (a.x + b.x) * 0.5
-	var c1 := Vector2(mid_x, a.y)
-	var c2 := Vector2(mid_x, b.y)
+	# V91: плавная ветвь с лёгким изгибом — не проходит через соседние узлы, как прежняя S-кривая.
+	var dv: Vector2 = b - a
+	var nrm := Vector2(-dv.y, dv.x).normalized() * dv.length() * 0.08
+	var c1: Vector2 = a + dv * 0.33 + nrm
+	var c2: Vector2 = a + dv * 0.66 + nrm
 	for i in 16:
 		var t: float = float(i) / 15.0
 		var u: float = 1.0 - t
@@ -336,12 +411,24 @@ func _build_links(nodes: Array, by_id: Dictionary, col: Color) -> void:
 			if not by_id.has(rid):
 				continue
 			var on: bool = _hall().owned(rid) and _hall().owned(str(n2["id"]))
-			links.append({"a": _node_center(by_id[rid]), "b": _node_center(n2), "on": on})
+			# V91: линия начинается и кончается у края медальона, а не в центре иконки.
+			var ca: Vector2 = _node_center(by_id[rid])
+			var cb: Vector2 = _node_center(n2)
+			var d: Vector2 = (cb - ca).normalized()
+			var ra: float = _node_radius(by_id[rid]) + 8.0
+			var rb: float = _node_radius(n2) + 8.0
+			if ca.distance_to(cb) > ra + rb + 6.0:
+				links.append({"a": ca + d * ra, "b": cb - d * rb, "on": on})
 	holder.draw.connect(func() -> void:
 		for L in links:
 			var on_link: bool = bool(L["on"])
 			var pts: PackedVector2Array = _bezier(L["a"], L["b"])
-			holder.draw_polyline(pts, col if on_link else Color(0.4, 0.38, 0.5, 0.5), 6.0 if on_link else 3.0, true))
+			holder.draw_polyline(pts, Color(0, 0, 0, 0.55), 9.0 if on_link else 6.0, true)
+			if on_link:
+				holder.draw_polyline(pts, Color(col.r, col.g, col.b, 0.28), 14.0, true)
+			holder.draw_polyline(pts, col.lightened(0.15) if on_link else Color(0.42, 0.38, 0.55, 0.65), 4.0 if on_link else 2.5, true)
+			holder.draw_circle(L["a"], 4.0 if on_link else 3.0, GOLD if on_link else Color(0.42, 0.38, 0.55, 0.8))
+			holder.draw_circle(L["b"], 4.0 if on_link else 3.0, GOLD if on_link else Color(0.42, 0.38, 0.55, 0.8)))
 	_world.add_child(holder)
 
 ## Эмблема ветви (assets/ui/hall/<emblem>.png); если файла нет, значок не рисуется.
@@ -395,7 +482,7 @@ func _make_node(n: Dictionary, col: Color) -> Control:
 	var sz: float = KEY_SIZE if key else NODE_SIZE
 	var box := Control.new()
 	box.name = "HallNode_" + nid
-	box.position = _node_center(n) - Vector2(sz, sz) * 0.5
+	box.position = _node_center(n) - Vector2(sz, sz) * 0.5  # центр одинаков для узлов любого размера
 	box.size = Vector2(sz, sz)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var border: Color = col
@@ -418,22 +505,32 @@ func _make_node(n: Dictionary, col: Color) -> Control:
 	if nid == _selected:
 		border = Color.WHITE
 		width = 3
-	var frame := Panel.new()
-	frame.size = Vector2(sz, sz)
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_theme_stylebox_override("panel", _frame_style(border, width, Color(0.04, 0.03, 0.09, 0.95), shadow))
-	box.add_child(frame)
+	# V91: узел — круглый медальон (у рисованной иконки своя рамка), вокруг — кольцо состояния.
+	var ring := Panel.new()
+	ring.position = Vector2(-4.0, -4.0)
+	ring.size = Vector2(sz + 8.0, sz + 8.0)
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rs := StyleBoxFlat.new()
+	rs.bg_color = Color(0.03, 0.02, 0.07, 0.95)
+	rs.border_color = border
+	rs.set_border_width_all(width)
+	rs.set_corner_radius_all(int((sz + 8.0) * 0.5))
+	if shadow:
+		rs.shadow_color = Color(GOLD.r, GOLD.g, GOLD.b, 0.45)
+		rs.shadow_size = 12
+	ring.add_theme_stylebox_override("panel", rs)
+	box.add_child(ring)
 	var icon := TextureRect.new()
 	icon.texture = _node_icon(n, col)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.position = Vector2(4.0, 4.0)
-	icon.size = Vector2(sz - 8.0, sz - 8.0)
+	icon.position = Vector2(0.0, 0.0)
+	icon.size = Vector2(sz, sz)
 	icon.modulate = Color(dim, dim, dim, 1.0)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(icon)
 	if st == "owned":
-		box.add_child(_title("✓", 30, GOLD, Rect2(sz - 26.0, -10.0, 34.0, 34.0)))
+		box.add_child(_title("✓", 26, GREEN, Rect2(sz - 22.0, sz - 26.0, 30.0, 30.0)))
 	if st == "gated":
 		box.add_child(_lock_icon(sz))
 	var name_lbl := _label(str(n["n"]), 17, INK if st != "locked" else MUTED, Rect2(sz * 0.5 - 104.0, sz + 6.0, 208.0, 24.0), HORIZONTAL_ALIGNMENT_CENTER)
@@ -562,6 +659,7 @@ func _reward_text(r: Dictionary) -> String:
 	return ", ".join(parts)
 
 ## Колонка с колесом: holder сдвигается по Y внутри clip_contents, пределы — по высоте содержимого.
+## V91: колесо вниз — список едет вверх (как везде), плавная прокрутка, запас снизу и полоса-ползунок справа.
 func _scroll_column(rect: Rect2, content_h: float) -> Control:
 	var clip := Control.new()
 	clip.position = rect.position
@@ -570,21 +668,50 @@ func _scroll_column(rect: Rect2, content_h: float) -> Control:
 	clip.mouse_filter = Control.MOUSE_FILTER_STOP
 	_body.add_child(clip)
 	var holder := Control.new()
-	holder.position = Vector2.ZERO
-	holder.size = Vector2(rect.size.x, content_h)
+	holder.position = Vector2(0.0, 6.0)
+	var full_h: float = content_h + 40.0
+	holder.size = Vector2(rect.size.x - 14.0, full_h)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip.add_child(holder)
-	var max_off: float = maxf(0.0, content_h - rect.size.y)
+	var max_off: float = maxf(0.0, full_h - rect.size.y)
+	var bar_bg := ColorRect.new()
+	var bar := ColorRect.new()
+	if max_off > 0.0:
+		bar_bg.color = Color(0.20, 0.16, 0.28, 0.55)
+		bar_bg.position = Vector2(rect.position.x + rect.size.x - 6.0, rect.position.y)
+		bar_bg.size = Vector2(4.0, rect.size.y)
+		bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_body.add_child(bar_bg)
+		bar.color = Color(GOLD.r, GOLD.g, GOLD.b, 0.75)
+		bar.size = Vector2(4.0, maxf(40.0, rect.size.y * rect.size.y / full_h))
+		bar.position = bar_bg.position
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_body.add_child(bar)
+	var state := {"target": 6.0, "tw": null}
+	var apply := func(target: float) -> void:
+		state["target"] = clampf(target, -max_off, 6.0)
+		if state["tw"] != null and (state["tw"] as Tween).is_valid():
+			(state["tw"] as Tween).kill()
+		var tw: Tween = holder.create_tween()
+		tw.tween_property(holder, "position:y", float(state["target"]), 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		state["tw"] = tw
+		if max_off > 0.0:
+			var k: float = clampf((6.0 - float(state["target"])) / (max_off + 6.0), 0.0, 1.0)
+			bar.position.y = bar_bg.position.y + (rect.size.y - bar.size.y) * k
 	clip.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed:
 			var mb := ev as InputEventMouseButton
-			var dir: float = 0.0
-			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-				dir = -1.0
-			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-				dir = 1.0
-			if dir != 0.0:
-				holder.position.y = clampf(holder.position.y + dir * SCROLL_STEP, -max_off, 0.0))
+			if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				apply.call(float(state["target"]) - SCROLL_STEP * maxf(1.0, mb.factor))
+				clip.accept_event()
+			elif mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+				apply.call(float(state["target"]) + SCROLL_STEP * maxf(1.0, mb.factor))
+				clip.accept_event()
+		elif ev is InputEventPanGesture:
+			apply.call(float(state["target"]) - (ev as InputEventPanGesture).delta.y * 24.0)
+			clip.accept_event()
+		elif ev is InputEventMouseMotion and (ev.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			apply.call(float(state["target"]) + (ev as InputEventMouseMotion).relative.y))
 	return holder
 
 ## V90: высота многострочного текста в блоке ширины w (для раскладки без наложений).
@@ -594,7 +721,234 @@ func _text_h(text: String, size: int, w: float) -> float:
 		f = _canvas.get_theme_default_font()
 	if f == null or text == "":
 		return float(size) * 1.3
-	return f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, w - 6.0, size, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND).y + 4.0
+	return ceilf(f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, w - 14.0, size, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND).y * 1.08) + 6.0
+
+# ------------------------------------------------------------------ короны рас (V91)
+var _crown_query: String = ""
+var _crown_sel: String = ""
+var _crown_msg: String = ""
+var _crown_msg_ok: bool = true
+
+func _heritage_svc() -> Variant:
+	return _game._architecture_modules.get("heritage")
+
+func _race_portrait(rname: String) -> Texture2D:
+	var key: String = "race:" + rname
+	if not _art_cache.has(key):
+		var path: String = str(_game.RaceIconLibrary.get_race_portrait_path(rname))
+		_art_cache[key] = load(path) as Texture2D if path != "" and ResourceLoader.exists(path) else null
+	return _art_cache[key] as Texture2D
+
+func _rarity_color(r: String) -> Color:
+	match r:
+		"rare": return Color("7fb6ff")
+		"epic": return Color("c58cff")
+		"legendary": return Color("ffb84a")
+	return Color("cfc3e6")
+
+func _rarity_name(r: String) -> String:
+	match r:
+		"rare": return "редкая"
+		"epic": return "эпическая"
+		"legendary": return "легендарная"
+	return "обычная"
+
+func _crown_races() -> Array:
+	var out: Array = []
+	var q: String = _crown_query.strip_edges().to_lower()
+	for rname in _game.RACES.keys():
+		var rn: String = str(rname)
+		if q != "":
+			var her: String = str(_game._race_heritage(rn)).to_lower()
+			if rn.to_lower().find(q) < 0 and her.find(q) < 0:
+				continue
+		out.append(rn)
+	var order := {"legendary": 0, "epic": 1, "rare": 2, "common": 3}
+	out.sort_custom(func(a: String, b: String) -> bool:
+		var ra: int = int(order.get(str(_game.RACES[a].get("rarity", "common")), 3))
+		var rb: int = int(order.get(str(_game.RACES[b].get("rarity", "common")), 3))
+		return a < b if ra == rb else ra < rb)
+	return out
+
+func _build_crowns() -> void:
+	var hs: Variant = _heritage_svc()
+	if hs == null:
+		_body.add_child(_label("Короны недоступны.", 22, MUTED, Rect2(60, 200, 900, 40)))
+		return
+	var all: Array = _game.RACES.keys()
+	var got_n: int = 0
+	for r0 in all:
+		if hs.has_crown(str(r0)):
+			got_n += 1
+	_body.add_child(_title("КОРОНЫ РАС", 30, GOLD, Rect2(60, 186, 520, 40), HORIZONTAL_ALIGNMENT_LEFT))
+	_body.add_child(_label("Получено %d из %d" % [got_n, all.size()], 22, GREEN, Rect2(1000, 190, 290, 32), HORIZONTAL_ALIGNMENT_RIGHT))
+	# Поиск по названию расы или наследия.
+	var search := LineEdit.new()
+	search.placeholder_text = "Поиск расы или наследия…"
+	search.text = _crown_query
+	search.position = Vector2(560, 186)
+	search.size = Vector2(420, 42)
+	search.add_theme_font_size_override("font_size", 20)
+	search.add_theme_color_override("font_color", INK)
+	search.add_theme_color_override("font_placeholder_color", MUTED)
+	var ss := StyleBoxFlat.new()
+	ss.bg_color = Color(0.03, 0.02, 0.07, 0.95)
+	ss.border_color = GOLD.darkened(0.3)
+	ss.set_border_width_all(2)
+	ss.set_corner_radius_all(21)
+	ss.content_margin_left = 18
+	ss.content_margin_right = 18
+	search.add_theme_stylebox_override("normal", ss)
+	var sf := ss.duplicate() as StyleBoxFlat
+	sf.border_color = GOLD
+	search.add_theme_stylebox_override("focus", sf)
+	search.clear_button_enabled = true
+	_body.add_child(search)
+	search.text_changed.connect(func(t: String) -> void:
+		_crown_query = t
+		_rebuild()
+		_focus_search())
+	var races: Array = _crown_races()
+	if _crown_sel == "" or not _game.RACES.has(_crown_sel):
+		_crown_sel = str(races[0]) if not races.is_empty() else ""
+	# Сетка карточек рас (портрет + корона + состояние).
+	var cw: float = 232.0
+	var ch: float = 286.0
+	var gap: float = 14.0
+	var cols: int = 5
+	var rows_n: int = int(ceil(float(races.size()) / float(cols)))
+	var grid := _scroll_column(Rect2(60, 240, 1230, 806), float(rows_n) * (ch + gap))
+	if races.is_empty():
+		grid.add_child(_label("Ничего не найдено. Попробуй другое название.", 22, MUTED, Rect2(20, 20, 1100, 40)))
+	for i in races.size():
+		var rn: String = str(races[i])
+		var rdef: Dictionary = _game.RACES[rn]
+		var rar: String = str(rdef.get("rarity", "common"))
+		var rc: Color = _rarity_color(rar)
+		var x: float = float(i % cols) * (cw + gap)
+		var y: float = float(i / cols) * (ch + gap)
+		var has: bool = bool(hs.has_crown(rn))
+		var open: bool = bool(hs.crown_unlocked(rn))
+		var sel: bool = rn == _crown_sel
+		grid.add_child(_panel(Rect2(x, y, cw, ch), Color.WHITE if sel else (GOLD if has else rc.darkened(0.25)), Color(0.035, 0.025, 0.075, 0.95)))
+		var pic: Texture2D = _race_portrait(rn)
+		if pic != null:
+			var pr := TextureRect.new()
+			pr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			pr.texture = pic
+			pr.position = Vector2(x + 8.0, y + 8.0)
+			pr.size = Vector2(cw - 16.0, 190.0)
+			pr.clip_contents = true
+			pr.modulate = Color.WHITE if (has or open) else Color(0.5, 0.48, 0.58, 1.0)
+			pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			grid.add_child(pr)
+		# Корона-значок поверх портрета.
+		var crown_ic := TextureRect.new()
+		crown_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		crown_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		crown_ic.texture = _picture("res://assets/ui/hall_crown.png")
+		crown_ic.position = Vector2(x + cw - 60.0, y + 150.0)
+		crown_ic.size = Vector2(52.0, 52.0)
+		crown_ic.modulate = Color.WHITE if has else Color(0.45, 0.42, 0.52, 0.9)
+		crown_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		grid.add_child(crown_ic)
+		grid.add_child(_title(rn, 22, INK, Rect2(x + 8.0, y + 202.0, cw - 16.0, 30.0)))
+		grid.add_child(_label(_rarity_name(rar), 15, rc, Rect2(x + 8.0, y + 230.0, cw - 16.0, 22.0), HORIZONTAL_ALIGNMENT_CENTER))
+		var st_txt: String = "Корона получена" if has else ("Можно получить" if open else "Узлов наследия: %d / %d" % [int(hs.owned_count(str(_game._race_heritage(rn)))), int(hs.CROWN_MIN_NODES)])
+		grid.add_child(_label(st_txt, 15, GREEN if has else (GOLD if open else MUTED), Rect2(x + 8.0, y + 252.0, cw - 16.0, 24.0), HORIZONTAL_ALIGNMENT_CENTER))
+		var hit := Button.new()
+		hit.flat = true
+		hit.position = Vector2(x, y)
+		hit.size = Vector2(cw, ch)
+		hit.mouse_filter = Control.MOUSE_FILTER_PASS
+		for sn in ["normal", "hover", "pressed", "focus"]:
+			hit.add_theme_stylebox_override(sn, StyleBoxEmpty.new())
+		hit.pressed.connect(func() -> void:
+			_crown_sel = rn
+			_crown_msg = ""
+			_rebuild())
+		grid.add_child(hit)
+	_build_crown_detail(hs)
+
+func _focus_search() -> void:
+	if _body == null:
+		return
+	for c in _body.get_children():
+		if c is LineEdit:
+			(c as LineEdit).grab_focus()
+			(c as LineEdit).caret_column = (c as LineEdit).text.length()
+
+func _build_crown_detail(hs: Variant) -> void:
+	_body.add_child(_panel(Rect2(DETAIL_POS, DETAIL_SZ), GOLD))
+	if _crown_sel == "":
+		return
+	var rn: String = _crown_sel
+	var rdef: Dictionary = _game.RACES[rn]
+	var rar: String = str(rdef.get("rarity", "common"))
+	var ox: float = DETAIL_POS.x
+	var oy: float = DETAIL_POS.y
+	var pic: Texture2D = _race_portrait(rn)
+	if pic != null:
+		var pr := TextureRect.new()
+		pr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pr.texture = pic
+		pr.position = Vector2(ox + 16.0, oy + 16.0)
+		pr.size = Vector2(DETAIL_SZ.x - 32.0, 300.0)
+		pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_body.add_child(pr)
+		var fade := TextureRect.new()
+		var gt := GradientTexture2D.new()
+		var gr := Gradient.new()
+		gr.colors = PackedColorArray([Color(0.04, 0.03, 0.09, 0.0), Color(0.04, 0.03, 0.09, 1.0)])
+		gt.gradient = gr
+		gt.fill_from = Vector2(0, 0.45)
+		gt.fill_to = Vector2(0, 1)
+		fade.texture = gt
+		fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		fade.position = pr.position
+		fade.size = pr.size
+		fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_body.add_child(fade)
+	var crown: Dictionary = hs.crown_def(rn)
+	_body.add_child(_title(rn.to_upper(), 30, INK, Rect2(ox + 16.0, oy + 270.0, DETAIL_SZ.x - 32.0, 40.0)))
+	_body.add_child(_label("%s раса · %s" % [_rarity_name(rar).capitalize(), str(_game._race_heritage(rn))], 17, _rarity_color(rar), Rect2(ox + 16.0, oy + 312.0, DETAIL_SZ.x - 32.0, 26.0), HORIZONTAL_ALIGNMENT_CENTER))
+	_body.add_child(_label(str(rdef.get("desc", "")), 17, TEXT, Rect2(ox + 28.0, oy + 344.0, DETAIL_SZ.x - 56.0, 96.0), HORIZONTAL_ALIGNMENT_CENTER, true))
+	_body.add_child(_title(str(crown.get("name", "Корона")).to_upper(), 24, GOLD, Rect2(ox + 16.0, oy + 450.0, DETAIL_SZ.x - 32.0, 34.0)))
+	_body.add_child(_label(str(crown.get("desc", "")), 18, Color("e7dfef"), Rect2(ox + 28.0, oy + 490.0, DETAIL_SZ.x - 56.0, 150.0), HORIZONTAL_ALIGNMENT_CENTER, true))
+	var cost: int = int(hs.crown_cost(rn))
+	var can: bool = false
+	var line: String
+	var line_col: Color = MUTED
+	var btn_text: String
+	if hs.has_crown(rn):
+		line = "Корона получена — её сила действует в каждом забеге за эту расу."
+		line_col = GREEN
+		btn_text = "КОРОНА ПОЛУЧЕНА"
+	elif not hs.crown_unlocked(rn):
+		line = "Изучи узлов наследия «%s»: %d / %d" % [str(_game._race_heritage(rn)), int(hs.owned_count(str(_game._race_heritage(rn)))), int(hs.CROWN_MIN_NODES)]
+		btn_text = "КОРОНА ЗАКРЫТА"
+	elif int(hs.echo()) < cost:
+		line = "Нужно %d Эха · у тебя %d" % [cost, int(hs.echo())]
+		line_col = RED
+		btn_text = "НЕ ХВАТАЕТ ЭХА"
+	else:
+		line = "Стоимость: %d Эха предков" % cost
+		line_col = GOLD
+		btn_text = "ПОЛУЧИТЬ КОРОНУ · %d" % cost
+		can = true
+	_body.add_child(_label(line, 18, line_col, Rect2(ox + 24.0, oy + 660.0, DETAIL_SZ.x - 48.0, 52.0), HORIZONTAL_ALIGNMENT_CENTER, true))
+	var b := _button(btn_text, GOLD if can else MUTED, Rect2(ox + 40.0, oy + 724.0, DETAIL_SZ.x - 80.0, 60.0), 24)
+	b.disabled = not can
+	b.pressed.connect(func() -> void:
+		var err: String = str(hs.buy_crown(rn))
+		_crown_msg = err if err != "" else "Корона получена!"
+		_crown_msg_ok = err == ""
+		_rebuild())
+	_body.add_child(b)
+	if _crown_msg != "":
+		_body.add_child(_label(_crown_msg, 17, GREEN if _crown_msg_ok else RED, Rect2(ox + 24.0, oy + 792.0, DETAIL_SZ.x - 48.0, 50.0), HORIZONTAL_ALIGNMENT_CENTER, true))
 
 func _build_feats() -> void:
 	var total: int = Content.CHALLENGES.size()
@@ -838,14 +1192,54 @@ func _close_pick_layer() -> void:
 	_pick_layer = null
 
 func _option_card(layer: Control, opt: Dictionary, rect: Rect2) -> Button:
+	# V91: карточка выбора с медальоном-иконкой (реликвия — своя картинка, дар — медальон Зала).
 	var rarity: String = str(opt.get("rarity", "common"))
 	var col: Color = _game.RARITY_COLORS.get(rarity, Color("b45adf"))
 	layer.add_child(_panel(rect, col, Color(0.05, 0.035, 0.1, 0.95)))
-	layer.add_child(_title(str(opt["name"]), 26, INK, Rect2(rect.position + Vector2(16, 14), Vector2(rect.size.x - 32.0, 70))))
-	layer.add_child(_label(str(opt["desc"]), 19, TEXT, Rect2(rect.position + Vector2(16, 96), Vector2(rect.size.x - 32.0, rect.size.y - 170.0)), HORIZONTAL_ALIGNMENT_CENTER, true))
+	var tex: Texture2D = _option_icon(opt, col)
+	var top: float = 14.0
+	if tex != null:
+		var ring := Panel.new()
+		ring.position = rect.position + Vector2(rect.size.x * 0.5 - 62.0, 16.0)
+		ring.size = Vector2(124, 124)
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var rs := StyleBoxFlat.new()
+		rs.bg_color = Color(0.02, 0.015, 0.05, 1.0)
+		rs.border_color = col
+		rs.set_border_width_all(3)
+		rs.set_corner_radius_all(62)
+		rs.shadow_color = Color(col.r, col.g, col.b, 0.45)
+		rs.shadow_size = 14
+		ring.add_theme_stylebox_override("panel", rs)
+		layer.add_child(ring)
+		var ic := TextureRect.new()
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture = tex
+		ic.position = ring.position + Vector2(12, 12)
+		ic.size = Vector2(100, 100)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(ic)
+		top = 150.0
+	layer.add_child(_title(str(opt["name"]), 24, INK, Rect2(rect.position + Vector2(16, top), Vector2(rect.size.x - 32.0, 60))))
+	var desc_y: float = top + 66.0
+	layer.add_child(_label(str(opt["desc"]), 18, TEXT, Rect2(rect.position + Vector2(20, desc_y), Vector2(rect.size.x - 40.0, rect.size.y - desc_y - 80.0)), HORIZONTAL_ALIGNMENT_CENTER, true))
 	var b := _button("ВЫБРАТЬ", col, Rect2(rect.position + Vector2(24, rect.size.y - 66.0), Vector2(rect.size.x - 48.0, 48)), 20)
 	layer.add_child(b)
 	return b
+
+func _option_icon(opt: Dictionary, col: Color) -> Texture2D:
+	var nm: String = str(opt.get("name", ""))
+	if _game.RELICS.has(nm):
+		var t: Texture2D = _game.RelicIconLibrary.get_relic_icon(nm)
+		if t == null:
+			t = _game._relic_art_texture(nm, str(opt.get("rarity", "common")))
+		return t
+	if _game.RACES.has(nm):
+		return _race_portrait(nm)
+	if opt.has("icon_path") and ResourceLoader.exists(str(opt["icon_path"])):
+		return load(str(opt["icon_path"])) as Texture2D
+	return _game.make_game_icon_art(nm, "talent", col, "boon")
 
 ## Выбор одного из вариантов. Возвращает номер выбранного.
 func pick_one(title: String, sub: String, options: Array, can_reroll: bool) -> int:
@@ -860,7 +1254,7 @@ func pick_one_ex(title: String, sub: String, options: Array, can_reroll: bool) -
 	var gap := 40.0
 	var x0: float = (_game.VW - (float(n) * w + float(n - 1) * gap)) * 0.5
 	for i in n:
-		var b: Button = _option_card(layer, options[i], Rect2(x0 + float(i) * (w + gap), 260.0, w, 440.0))
+		var b: Button = _option_card(layer, options[i], Rect2(x0 + float(i) * (w + gap), 230.0, w, 490.0))
 		var idx: int = i
 		b.pressed.connect(func() -> void: picked.emit({"index": idx, "reroll": false}))
 	if can_reroll:

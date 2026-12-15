@@ -1928,8 +1928,11 @@ func _update_enemy_hover_state() -> void:
 		_set_enemy_hud_hover(_hovered_enemy_index, true)
 
 func show_companions_panel() -> void:
+	# V91: панель спутников на фирменных компонентах (рамка, заголовок, кнопка «Закрыть» как в Зале),
+	# весь текст — в блоках фиксированной ширины с подбором шрифта.
 	if settings_panel != null and is_instance_valid(settings_panel):
 		return
+	var o = _architecture_modules["ornate"]
 	var dim := ColorRect.new()
 	dim.name = "CompanionsCodexOverlay"
 	dim.size = Vector2(VW, VH)
@@ -1939,117 +1942,82 @@ func show_companions_panel() -> void:
 	_add_scene_backdrop(dim, EVENT_RUINS_ART, 0.72)
 	settings_panel = dim
 	dim.set_meta("escape_closable", true)
-	var panel := Panel.new()
-	panel.name = "CompanionsCodexPanel"
-	panel.position = Vector2((VW - minf(1160.0, VW - 48.0)) * 0.5, (VH - minf(540.0, VH - 48.0)) * 0.5)
-	panel.size = Vector2(minf(1160.0, VW - 48.0), minf(540.0, VH - 48.0))
-	_style_fantasy_panel(panel, Color("100d1b", 0.98), Color("80639e"), 14)
-	dim.add_child(panel)
-	var title := Label.new()
-	title.text = "СПУТНИКИ РУНИ"
-	title.position = Vector2(72.0, 20.0)
-	title.size = Vector2(panel.size.x - 100.0, 38.0)
-	title.add_theme_font_size_override("font_size", 25)
-	title.add_theme_color_override("font_color", Color("e8d1ff"))
-	panel.add_child(title)
-	var subtitle := Label.new()
-	subtitle.text = "Союзники сопровождают тебя в катакомбах и усиливают отряд. Максимум — 5 спутников."
-	subtitle.position = Vector2(50.0, 60.0)
-	subtitle.size = Vector2(panel.size.x - 60.0, 30.0)
-	subtitle.add_theme_font_size_override("font_size", 14)
-	subtitle.add_theme_color_override("font_color", Color("bcb0d0"))
-	panel.add_child(subtitle)
-	var close := Button.new()
-	close.text = "ЗАКРЫТЬ"
-	close.position = Vector2(panel.size.x - 142.0, 18.0)
-	close.size = Vector2(112.0, 38.0)
-	style_button(close, Color("80639e"), true, true)
+	var pw: float = minf(1320.0, VW - 64.0)
+	var ph: float = minf(660.0, VH - 64.0)
+	var px: float = (VW - pw) * 0.5
+	var py: float = (VH - ph) * 0.5
+	var gold := Color("e8c170")
+	var violet := Color("b98cff")
+	var frame: Panel = o.make_panel(Rect2(px, py, pw, ph), gold, Color(0.03, 0.02, 0.06, 0.96))
+	frame.name = "CompanionsCodexPanel"
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.add_child(frame)
+	dim.add_child(o.make_title("СПУТНИКИ РУНИ", 40, gold, Rect2(px, py + 22.0, pw, 52.0)))
+	dim.add_child(o.make_text("Союзники сопровождают тебя в катакомбах и усиливают отряд. Максимум — 5 спутников.", 18, Color("cbbfe0"), Rect2(px + 80.0, py + 78.0, pw - 160.0, 30.0), HORIZONTAL_ALIGNMENT_CENTER))
+	var names: Array = NPC_DEFS.keys()
+	var cols: int = 5
+	var gap: float = 16.0
+	var cw: float = (pw - 64.0 - gap * float(cols - 1)) / float(cols)
+	var ch: float = ph - 230.0
+	var gx: float = px + 32.0
+	var gy: float = py + 124.0
+	for k in names.size():
+		var npc := str(names[k])
+		var def: Dictionary = NPC_DEFS[npc]
+		var joined: bool = companions.has(npc)
+		var x: float = gx + float(k % cols) * (cw + gap)
+		var y: float = gy + float(k / cols) * (ch + gap)
+		var accent: Color = gold if joined else violet.darkened(0.25)
+		var card: Panel = o.make_panel(Rect2(x, y, cw, ch), accent, Color(0.045, 0.03, 0.085, 0.95))
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dim.add_child(card)
+		var halo := Panel.new()
+		halo.position = Vector2(x + cw * 0.5 - 78.0, y + 16.0)
+		halo.size = Vector2(156.0, 156.0)
+		halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var hs := StyleBoxFlat.new()
+		hs.bg_color = Color(0.02, 0.012, 0.045, 1.0)
+		hs.border_color = accent
+		hs.set_border_width_all(2)
+		hs.set_corner_radius_all(78)
+		hs.shadow_color = Color(accent.r, accent.g, accent.b, 0.35)
+		hs.shadow_size = 12
+		halo.add_theme_stylebox_override("panel", hs)
+		dim.add_child(halo)
+		var portrait := TextureRect.new()
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		portrait.position = halo.position + Vector2(14.0, 10.0)
+		portrait.size = Vector2(128.0, 136.0)
+		portrait.texture = _load_pixel_png(str(COMPANION_SPRITES.get(npc, "")))
+		portrait.modulate = Color.WHITE if joined else Color(0.62, 0.58, 0.72, 1.0)
+		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dim.add_child(portrait)
+		dim.add_child(o.make_title(npc, 24, Color("f1e3ff"), Rect2(x + 12.0, y + 182.0, cw - 24.0, 34.0)))
+		dim.add_child(o.make_text(str(def.get("title", "Спутник")), 15, Color("c9a8ef"), Rect2(x + 14.0, y + 216.0, cw - 28.0, 40.0), HORIZONTAL_ALIGNMENT_CENTER, true))
+		var sep := ColorRect.new()
+		sep.color = Color(accent.r, accent.g, accent.b, 0.45)
+		sep.position = Vector2(x + cw * 0.2, y + 262.0)
+		sep.size = Vector2(cw * 0.6, 1.0)
+		sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dim.add_child(sep)
+		dim.add_child(o.make_text(str(def.get("desc", "Помогает в пути")), 15, Color("e2dce9"), Rect2(x + 16.0, y + 272.0, cw - 32.0, ch - 272.0 - 56.0), HORIZONTAL_ALIGNMENT_CENTER, true))
+		var plate := Panel.new()
+		plate.position = Vector2(x + 16.0, y + ch - 48.0)
+		plate.size = Vector2(cw - 32.0, 32.0)
+		plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ps := StyleBoxFlat.new()
+		ps.bg_color = Color(0.16, 0.34, 0.22, 0.55) if joined else Color(0.12, 0.09, 0.18, 0.75)
+		ps.border_color = Color("9fe0bb") if joined else Color("6d5a86")
+		ps.set_border_width_all(1)
+		ps.set_corner_radius_all(16)
+		plate.add_theme_stylebox_override("panel", ps)
+		dim.add_child(plate)
+		dim.add_child(o.make_text("В ОТРЯДЕ" if joined else "ЕЩЁ НЕ ПРИСОЕДИНИЛСЯ", 13, Color("bff0d2") if joined else Color("b3a5c6"), Rect2(plate.position, plate.size), HORIZONTAL_ALIGNMENT_CENTER))
+	var close: Button = o.make_button("ЗАКРЫТЬ", Rect2(px + pw * 0.5 - 150.0, py + ph - 84.0, 300.0, 56.0), gold, 22)
 	close.pressed.connect(func() -> void:
 		dim.queue_free()
 		settings_panel = null
 	)
-	panel.add_child(close)
-	var grid := GridContainer.new()
-	grid.name = "CompanionsCardsGrid"
-	grid.columns = 5
-	grid.position = Vector2(26.0, 106.0)
-	grid.size = Vector2(panel.size.x - 52.0, panel.size.y - 126.0)
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	panel.add_child(grid)
-	for npc_variant in NPC_DEFS.keys():
-		var npc := str(npc_variant)
-		var def: Dictionary = NPC_DEFS[npc]
-		var card := Panel.new()
-		card.custom_minimum_size = Vector2((grid.size.x - 48.0) / 5.0, grid.size.y - 12.0)
-		var card_style := StyleBoxFlat.new()
-		card_style.bg_color = Color("1b1628", 0.98)
-		card_style.border_color = Color("59456f", 0.92)
-		card_style.set_border_width_all(1)
-		card_style.set_corner_radius_all(9)
-		card.add_theme_stylebox_override("panel", card_style)
-		grid.add_child(card)
-		var companion_backdrop := TextureRect.new()
-		companion_backdrop.name = "CompanionSceneBackdrop"
-		companion_backdrop.position = Vector2(3.0, 3.0)
-		companion_backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		companion_backdrop.size = card.custom_minimum_size - Vector2(6.0, 6.0)
-		companion_backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		companion_backdrop.texture = EVENT_RUINS_ART
-		companion_backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		companion_backdrop.modulate = Color(0.42, 0.38, 0.58, 0.50)
-		companion_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(companion_backdrop)
-		var portrait_wash := ColorRect.new()
-		portrait_wash.position = Vector2(3.0, 3.0)
-		portrait_wash.size = card.custom_minimum_size - Vector2(6.0, 6.0)
-		portrait_wash.color = Color(0.035, 0.025, 0.075, 0.48)
-		portrait_wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(portrait_wash)
-		var portrait := TextureRect.new()
-		portrait.position = Vector2(12.0, 12.0)
-		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		portrait.size = Vector2(card.custom_minimum_size.x - 24.0, 176.0)
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		var portrait_texture := _load_pixel_png(str(COMPANION_SPRITES.get(npc, "")))
-		if portrait_texture != null:
-			portrait.texture = portrait_texture
-		card.add_child(portrait)
-		var name_lbl := Label.new()
-		name_lbl.text = npc
-		name_lbl.position = Vector2(10.0, 190.0)
-		name_lbl.size = Vector2(card.custom_minimum_size.x - 20.0, 28.0)
-		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_lbl.add_theme_font_size_override("font_size", 17)
-		name_lbl.add_theme_color_override("font_color", Color("ead6ff"))
-		card.add_child(name_lbl)
-		var role_lbl := Label.new()
-		role_lbl.text = str(def.get("title", "Спутник"))
-		role_lbl.position = Vector2(10.0, 222.0)
-		role_lbl.size = Vector2(card.custom_minimum_size.x - 20.0, 34.0)
-		role_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		role_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		role_lbl.add_theme_font_size_override("font_size", 12)
-		role_lbl.add_theme_color_override("font_color", Color("bca5d8"))
-		card.add_child(role_lbl)
-		var ability := Label.new()
-		ability.text = str(def.get("desc", "Помогает в пути"))
-		ability.position = Vector2(12.0, 262.0)
-		ability.size = Vector2(card.custom_minimum_size.x - 24.0, 68.0)
-		ability.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		ability.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		ability.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ability.add_theme_font_size_override("font_size", 12)
-		ability.add_theme_color_override("font_color", Color("e2dce9"))
-		card.add_child(ability)
-		var status := Label.new()
-		status.text = "В ОТРЯДЕ" if companions.has(npc) else "ЕЩЁ НЕ ПРИСОЕДИНИЛСЯ"
-		status.position = Vector2(8.0, card.custom_minimum_size.y - 46.0)
-		status.size = Vector2(card.custom_minimum_size.x - 16.0, 30.0)
-		status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		status.add_theme_font_size_override("font_size", 10)
-		status.add_theme_color_override("font_color", Color("9fe0bb") if companions.has(npc) else Color("aa9ab9"))
-		card.add_child(status)
+	dim.add_child(close)

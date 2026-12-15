@@ -144,11 +144,8 @@ func show_stats() -> void:
 	rows.append(["Любимая раса", "—" if fav == "" else "%s (%d)" % [fav, fav_n]])
 	_column(panel, Vector2(40 + 2 * (col_w + 20), y0), Vector2(col_w, col_h), "КОНЦОВКИ И КОЛЛЕКЦИИ", rows)
 
-	var close := Button.new()
-	close.text = "Закрыть"
-	close.position = Vector2(PANEL_SIZE.x / 2.0 - 80, PANEL_SIZE.y - 56)
-	close.size = Vector2(160, 38)
-	_game.style_button(close, Color("d8a83a"))
+	# V91: фирменная кнопка «Закрыть» (как в Зале предков).
+	var close: Button = _game._architecture_modules["ornate"].make_button("ЗАКРЫТЬ", Rect2(PANEL_SIZE.x / 2.0 - 130, PANEL_SIZE.y - 62, 260, 50), Color("e8c170"), 20)
 	close.pressed.connect(func() -> void:
 		dim.queue_free()
 		_game.settings_panel = null)

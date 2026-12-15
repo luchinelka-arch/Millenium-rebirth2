@@ -77,7 +77,184 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rng.randomize()
 	_load_textures()
+	if _has_art():
+		_build_3d()
+		resized.connect(_fit_viewport)
 	set_process(true)
+
+# ============================================================== V91: настоящий 3D-кубик
+# Куб из шести рисованных граней в своей 3D-сцене (SubViewport с прозрачным фоном):
+# свет, перспектива, кувырок по случайной оси с затуханием, подскоки и приземление гранью к игроку.
+# 1 напротив 6, 2 напротив 5, 3 напротив 4.
+const FACE_NORMALS := {1: Vector3(0, 0, 1), 6: Vector3(0, 0, -1), 2: Vector3(0, 1, 0), 5: Vector3(0, -1, 0), 3: Vector3(1, 0, 0), 4: Vector3(-1, 0, 0)}
+## Поворот куба, при котором грань v смотрит в камеру (+Z).
+const FACE_TO_FRONT := {1: Vector3(0, 0, 0), 6: Vector3(0, PI, 0), 2: Vector3(PI * 0.5, 0, 0), 5: Vector3(-PI * 0.5, 0, 0), 3: Vector3(0, -PI * 0.5, 0), 4: Vector3(0, PI * 0.5, 0)}
+var _vp: SubViewport = null
+var _cube: Node3D = null
+var _mats: Array = []
+var _q_from := Quaternion.IDENTITY
+var _q_to := Quaternion.IDENTITY
+var _spin_axis := Vector3.UP
+var _spin_turns := 2.0
+var _drift := Vector2.ZERO
+
+func _build_3d() -> void:
+	_vp = SubViewport.new()
+	_vp.own_world_3d = true
+	_vp.transparent_bg = true
+	_vp.msaa_3d = Viewport.MSAA_4X
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_vp)
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_CLEAR_COLOR
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.62, 0.55, 0.75)
+	e.ambient_light_energy = 0.75
+	env.environment = e
+	_vp.add_child(env)
+	var cam := Camera3D.new()
+	cam.fov = 28.0
+	cam.position = Vector3(0, 0.55, 4.6)
+	_vp.add_child(cam)
+	cam.look_at(Vector3(0, 0.12, 0), Vector3.UP)
+	var key := DirectionalLight3D.new()
+	key.light_energy = 1.25
+	key.light_color = Color(1.0, 0.93, 0.80)
+	key.rotation = Vector3(deg_to_rad(-42), deg_to_rad(-35), 0)
+	_vp.add_child(key)
+	var rim := OmniLight3D.new()
+	rim.light_color = Color(0.70, 0.45, 1.0)
+	rim.light_energy = 1.6
+	rim.omni_range = 6.0
+	rim.position = Vector3(1.8, 1.2, -1.4)
+	_vp.add_child(rim)
+	# «Подача»: лёгкий наклон, чтобы были видны верх и бок — как у кости на столе.
+	var present := Node3D.new()
+	present.rotation = Vector3(deg_to_rad(16), deg_to_rad(-24), 0)
+	_vp.add_child(present)
+	_cube = Node3D.new()
+	present.add_child(_cube)
+	var core := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.985, 0.985, 0.985)
+	core.mesh = bm
+	var cm := StandardMaterial3D.new()
+	cm.albedo_color = Color(0.20, 0.15, 0.10)
+	cm.roughness = 0.7
+	core.material_override = cm
+	_cube.add_child(core)
+	_mats.clear()
+	for v in [1, 2, 3, 4, 5, 6]:
+		var mi := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(1.0, 1.0)
+		mi.mesh = qm
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = _faces[v - 1]
+		m.roughness = 0.55
+		m.metallic = 0.15
+		m.metallic_specular = 0.6
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		m.emission_enabled = true
+		m.emission = Color(0, 0, 0)
+		mi.material_override = m
+		_mats.append(m)
+		var nrm: Vector3 = FACE_NORMALS[v]
+		mi.position = nrm * 0.5
+		if v == 1: mi.rotation = Vector3.ZERO
+		elif v == 6: mi.rotation = Vector3(0, PI, 0)
+		elif v == 2: mi.rotation = Vector3(-PI * 0.5, 0, 0)
+		elif v == 5: mi.rotation = Vector3(PI * 0.5, 0, 0)
+		elif v == 3: mi.rotation = Vector3(0, PI * 0.5, 0)
+		else: mi.rotation = Vector3(0, -PI * 0.5, 0)
+		_cube.add_child(mi)
+	_cube.quaternion = _front_q(value)
+	_fit_viewport()
+
+func _front_q(v: int) -> Quaternion:
+	# Небольшой случайный поворот вокруг оси взгляда — кости ложатся не идеально ровно.
+	var base := Quaternion.from_euler(FACE_TO_FRONT[clampi(v, 1, 6)])
+	return Quaternion(Vector3(0, 0, 1), _rng.randf_range(-0.22, 0.22)) * base
+
+func _fit_viewport() -> void:
+	if _vp == null:
+		return
+	var box: float = minf(size.x, size.y)
+	var px: int = clampi(int(box * 1.6), 64, 420)
+	_vp.size = Vector2i(px, px)
+
+func _update_3d() -> void:
+	if _cube == null:
+		return
+	var glow_c := Color(0, 0, 0)
+	if rim_width > 4.0:
+		var pulse: float = 0.6 + 0.4 * sin(_time * 2.4)
+		glow_c = Color(rim_color.r, rim_color.g, rim_color.b) * (0.18 * pulse)
+	if _burst_t < 0.5:
+		glow_c += Color(rim_color.r, rim_color.g, rim_color.b) * (0.35 * (1.0 - _burst_t / 0.5))
+	for m in _mats:
+		(m as StandardMaterial3D).emission = glow_c
+	if _rolling:
+		var p: float = clampf(_roll_t / _roll_dur, 0.0, 1.0)
+		var e: float = 1.0 - pow(1.0 - p, 3.0)
+		var spin := Quaternion(_spin_axis, (1.0 - e) * _spin_turns * TAU)
+		_cube.quaternion = (spin * _q_from.slerp(_q_to, e)).normalized()
+		# Подскоки: три удара о стол, каждый ниже предыдущего.
+		var hop: float = absf(sin(p * PI * 3.0)) * pow(1.0 - p, 1.4) * 0.95
+		_cube.position = Vector3(_drift.x * (1.0 - e), hop, _drift.y * (1.0 - e))
+		var squash: float = 1.0 - 0.07 * clampf(1.0 - hop * 6.0, 0.0, 1.0) * (1.0 - p)
+		_cube.scale = Vector3(1.0 / sqrt(squash), squash, 1.0 / sqrt(squash))
+	else:
+		_cube.position = Vector3.ZERO
+		_cube.scale = Vector3.ONE
+		# Еле заметное «дыхание» в покое.
+		_cube.rotation.y += sin(_time * 1.3) * 0.0006
+
+func _draw() -> void:
+	if _vp != null:
+		_draw_3d()
+	elif _has_art():
+		_draw_flat()
+	else:
+		_draw_vector()
+
+func _draw_3d() -> void:
+	var box: float = minf(size.x, size.y)
+	if box <= 1.0:
+		return
+	var c := size * 0.5
+	var side: float = box * 0.86
+	var hop: float = _cube.position.y if _cube != null else 0.0
+	# Мягкая тень на «столе»: меньше и светлее, когда кубик в воздухе.
+	for i in range(4):
+		var k: float = float(i) / 3.0
+		var rx: float = side * (0.46 - 0.08 * k - hop * 0.18)
+		var ry: float = side * (0.10 - 0.015 * k)
+		var pts := PackedVector2Array()
+		for j in range(24):
+			var a := TAU * float(j) / 24.0
+			pts.append(c + Vector2(0, side * 0.50) + Vector2(cos(a) * rx, sin(a) * ry))
+		draw_colored_polygon(pts, Color(0, 0, 0, 0.18 * (1.0 - clampf(hop, 0.0, 1.0) * 0.6)))
+	var pulse: float = 0.6 + 0.4 * sin(_time * 2.4)
+	if _burst_tex != null and (glow > 0.3 or _burst_t < 0.6):
+		var bs: float = side * (1.25 + 0.08 * pulse)
+		var ba: float = clampf(glow * 0.6 * pulse, 0.0, 1.0)
+		if _burst_t < 0.6:
+			var q: float = _burst_t / 0.6
+			bs = side * lerpf(0.9, 1.7, q)
+			ba = maxf(ba, (1.0 - q) * 0.85)
+		draw_set_transform(c, _time * 0.6, Vector2.ONE)
+		draw_texture_rect(_burst_tex, Rect2(Vector2(-bs, -bs) * 0.5, Vector2(bs, bs)), false, Color(rim_color.r, rim_color.g, rim_color.b, ba))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var vs: float = box * 1.18
+	draw_texture_rect(_vp.get_texture(), Rect2(c - Vector2(vs, vs) * 0.5 - Vector2(0, box * 0.04), Vector2(vs, vs)), false)
+	if rim_width > 4.0 and _star_tex != null and not _rolling:
+		var st: float = side * 0.32
+		draw_texture_rect(_star_tex, Rect2(c + Vector2(side * 0.30, -side * 0.62), Vector2(st, st)), false, Color(1, 1, 1, 0.9))
+	for sp in _sparks:
+		var life: float = float(sp[2])
+		draw_circle(sp[0], 2.2, Color(1.0, 0.86, 0.5, clampf(life * 2.0, 0.0, 1.0)))
 
 
 func _process(delta: float) -> void:
@@ -98,6 +275,7 @@ func _process(delta: float) -> void:
 			_spawn_sparks()
 			rolled.emit(value)
 	_burst_t += delta
+	_update_3d()
 	for sp in _sparks:
 		sp[0] += sp[1] * delta
 		sp[1].y += 260.0 * delta
@@ -118,6 +296,8 @@ func set_value(v: int) -> void:
 	value = clampi(v, 1, 6)
 	_shown = value
 	_rolling = false
+	if _cube != null:
+		_cube.quaternion = _front_q(value)
 	queue_redraw()
 
 
@@ -127,6 +307,14 @@ func roll_to(v: int, duration: float = 0.8) -> void:
 	_roll_t = 0.0
 	_tick = 0.0
 	_rolling = true
+	if _cube != null:
+		_q_from = _cube.quaternion
+		_q_to = _front_q(_roll_target)
+		_spin_axis = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-0.4, 0.4)).normalized()
+		if _spin_axis.length() < 0.1:
+			_spin_axis = Vector3(1, 1, 0).normalized()
+		_spin_turns = float(_rng.randi_range(2, 3))
+		_drift = Vector2(_rng.randf_range(-0.35, 0.35), _rng.randf_range(-0.2, 0.2))
 
 
 func is_rolling() -> bool:
@@ -263,10 +451,7 @@ func _draw_vector() -> void:
 
 ## V90: отрисовка рисованными гранями. Кубик подпрыгивает и кувыркается (поворот + сжатие по оси,
 ## будто переваливается через ребро), грани мелькают; при приземлении — вспышка рун и искры.
-func _draw() -> void:
-	if not _has_art():
-		_draw_vector()
-		return
+func _draw_flat() -> void:
 	var box: float = minf(size.x, size.y)
 	if box <= 1.0:
 		return

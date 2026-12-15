@@ -153,6 +153,8 @@ func make_button(text_value: String, rect: Rect2, accent: Color = AUTO_ACCENT, f
 
 func make_title(text_value: String, font_size: int, color: Color, rect: Rect2, align: int = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
 	var label := Label.new()
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.clip_text = true
 	label.text = text_value
 	label.position = rect.position
 	label.size = rect.size
@@ -174,22 +176,26 @@ func make_title(text_value: String, font_size: int, color: Color, rect: Rect2, a
 
 func make_text(text_value: String, font_size: int, color: Color, rect: Rect2, align: int = HORIZONTAL_ALIGNMENT_LEFT, wrap: bool = false) -> Label:
 	var label := Label.new()
-	label.text = text_value
-	label.position = rect.position
-	label.size = rect.size
-	label.horizontal_alignment = align
-	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP if wrap else VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# V91: перенос и обрезка включаются ДО задания размера — иначе Godot растягивает метку
+	# на всю длину строки и текст вылезает за карточку (выбор предка, спутники, лавки).
 	if wrap:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	else:
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.clip_text = true
+	label.text = text_value
+	label.position = rect.position
+	label.size = rect.size
+	label.custom_minimum_size = Vector2(rect.size.x, 0.0)
+	label.horizontal_alignment = align
+	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP if wrap else VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var fitted: int = fit_font_size(text_value, label.get_theme_default_font(), font_size, rect.size, wrap)
 	label.add_theme_font_size_override("font_size", fitted)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.07, 0.9))
 	label.add_theme_constant_override("outline_size", 3)
-	label.clip_text = true
+	label.size = rect.size
 	return label
 
 ## V90: подбор размера шрифта, чтобы текст целиком помещался в свой блок.

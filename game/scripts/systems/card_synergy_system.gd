@@ -470,6 +470,10 @@ func _burn_from_hand(amount: int, random_pick: bool) -> void:
 ## Любая карта, ушедшая в Пепел (сыгранная «Сжигается» или сожжённая эффектом).
 func on_card_burned(card_name: String) -> void:
 	_on_cards_burned(1)
+	# V91: звук горения и вспышка у счётчика «Сожжено» для карт, сгоревших не из руки.
+	var bfx: Variant = _game._architecture_modules.get("card_burn_fx")
+	if bfx != null and not _game.hand.has(card_name):
+		bfx.pile_flash()
 	var relic_fx = _game._architecture_modules.get("relic_fx")
 	if relic_fx != null: relic_fx.on_card_burned(card_name)
 	var cinfo: Dictionary = _game.card_info(card_name)

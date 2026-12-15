@@ -1498,7 +1498,7 @@ func show_deck_panel() -> void:
 
 	var edge_glow = ColorRect.new()
 	edge_glow.name = "DeckArchiveTopGlow"
-	edge_glow.position = Vector2(42.0, 78.0)
+	edge_glow.position = Vector2(42.0, 140.0)
 	edge_glow.size = Vector2(1086.0, 1.5)
 	edge_glow.color = Color("b995e4", 0.58)
 	edge_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1506,7 +1506,7 @@ func show_deck_panel() -> void:
 	var title = Label.new()
 	title.name = "DeckArchiveTitle"
 	title.text = "ЛЕТОПИСЬ КАРТ  ·  %d КАРТ" % total_cards
-	title.position = Vector2(70.0, 25.0)
+	title.position = Vector2(70.0, 24.0)
 	title.size = Vector2(1030.0, 42.0)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1520,8 +1520,8 @@ func show_deck_panel() -> void:
 	race_line.name = "DeckArchiveRaceSubtitle"
 	var heritage_line = _game._race_heritage(_game.player_race) if _game.player_race != "" else "Наследие не выбрано"
 	race_line.text = "РАСА: %s  ·  НАСЛЕДИЕ: %s" % [_game._race_name(), heritage_line]
-	race_line.position = Vector2(70.0, 65.0)
-	race_line.size = Vector2(1030.0, 22.0)
+	race_line.position = Vector2(70.0, 72.0)
+	race_line.size = Vector2(1030.0, 26.0)
 	race_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	race_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	race_line.add_theme_font_size_override("font_size", 12)
@@ -1531,8 +1531,8 @@ func show_deck_panel() -> void:
 	var pile_summary = Label.new()
 	pile_summary.name = "DeckArchivePileSummary"
 	pile_summary.text = "В КОЛОДЕ: %d    ·    В РУКЕ: %d    ·    В СБРОСЕ: %d    ·    СОЖЖЕНО: %d" % [_game.deck.size(), _game.hand.size(), _game.discard.size(), _game.exhaust_pile.size()]
-	pile_summary.position = Vector2(70.0, 88.0)
-	pile_summary.size = Vector2(1030.0, 22.0)
+	pile_summary.position = Vector2(70.0, 102.0)
+	pile_summary.size = Vector2(1030.0, 26.0)
 	pile_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pile_summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	pile_summary.add_theme_font_size_override("font_size", 11)
@@ -1541,8 +1541,8 @@ func show_deck_panel() -> void:
 
 	var scroll = ScrollContainer.new()
 	scroll.name = "DeckArchiveScroll"
-	scroll.position = Vector2(34.0, 124.0)
-	scroll.size = Vector2(1102.0, 568.0)
+	scroll.position = Vector2(34.0, 152.0)
+	scroll.size = Vector2(1102.0, 540.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.clip_contents = true

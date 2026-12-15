@@ -294,7 +294,10 @@ func _make_slot(kind: String, idx: int, item_name: String, panel_w: float) -> Co
 	# с обрезкой, кнопки цены — плоские плашки без «шипов» (старая рамка съедала текст «HP кровью»).
 	var slot_w := minf(250.0, (panel_w - 60.0) / 3.0)
 	var is_card := kind == "cards"
-	var slot_h := 392.0 if is_card else 262.0
+	# V91: карта в родной пропорции 186:260 (раньше высоту срезало до 268 — карты выглядели «широкими»).
+	var card_w: float = minf(slot_w - 66.0, 184.0)
+	var card_h: float = card_w * 260.0 / 186.0
+	var slot_h := (card_h + 150.0) if is_card else 320.0
 	var slot = Panel.new()
 	slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	slot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -304,21 +307,21 @@ func _make_slot(kind: String, idx: int, item_name: String, panel_w: float) -> Co
 	slot.add_theme_stylebox_override("panel", _dark_frame_style(kind))
 	slot.tooltip_text = "%s\n%s" % [item_name, _item_desc(kind, item_name)]
 	_add_frame_ornaments(slot, Vector2(slot_w, slot_h))
-	var y := 12.0
+	var y := 36.0
 	if is_card:
 		_game._architecture_modules["heritage"].mark_card_seen(item_name)
-		var frame_w: float = slot_w - 34.0
-		var frame_h: float = minf(268.0, frame_w * 1.42)
+		var frame_w: float = card_w
+		var frame_h: float = card_h
 		var card_frame = _game.make_card_frame(_game.card_info(item_name), item_name, false, Vector2(frame_w, frame_h))
 		card_frame.position = Vector2((slot_w - frame_w) * 0.5, y)
 		card_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(card_frame)
 		y += frame_h + 10.0
 		var note = Label.new()
-		note.text = "Проклятая карта · навсегда в колоду"
-		note.position = Vector2(8.0, y)
-		note.size = Vector2(slot_w - 16.0, 20.0)
-		note.custom_minimum_size = Vector2(0.0, 20.0)
+		note.text = "Проклятая карта\nостанется в колоде навсегда"
+		note.position = Vector2(34.0, y - 2.0)
+		note.size = Vector2(slot_w - 68.0, 36.0)
+		note.custom_minimum_size = Vector2(0.0, 40.0)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		note.clip_text = true
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -329,7 +332,7 @@ func _make_slot(kind: String, idx: int, item_name: String, panel_w: float) -> Co
 	else:
 		var medal = Panel.new()
 		medal.name = "Medallion"
-		medal.position = Vector2(slot_w * 0.5 - 46.0, y)
+		medal.position = Vector2(slot_w * 0.5 - 46.0, y + 6.0)
 		medal.size = Vector2(92.0, 92.0)
 		medal.clip_contents = true
 		var msb := StyleBoxFlat.new()
@@ -356,12 +359,12 @@ func _make_slot(kind: String, idx: int, item_name: String, panel_w: float) -> Co
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		medal.add_child(icon)
-		y += 100.0
+		y += 110.0
 		var name_lbl = Label.new()
 		name_lbl.text = item_name
-		name_lbl.position = Vector2(10.0, y)
-		name_lbl.size = Vector2(slot_w - 20.0, 22.0)
-		name_lbl.custom_minimum_size = Vector2(0.0, 22.0)
+		name_lbl.position = Vector2(34.0, y)
+		name_lbl.size = Vector2(slot_w - 68.0, 24.0)
+		name_lbl.custom_minimum_size = Vector2(slot_w - 68.0, 24.0)
 		name_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -370,17 +373,17 @@ func _make_slot(kind: String, idx: int, item_name: String, panel_w: float) -> Co
 		name_lbl.add_theme_color_override("font_color", Color("f1d49a"))
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(name_lbl)
-		y += 24.0
+		y += 28.0
 		var desc = Label.new()
 		desc.text = _item_desc(kind, item_name)
-		desc.position = Vector2(12.0, y)
-		desc.size = Vector2(slot_w - 24.0, 64.0)
-		desc.custom_minimum_size = Vector2(0.0, 64.0)
+		desc.position = Vector2(34.0, y)
+		desc.size = Vector2(slot_w - 68.0, slot_h - y - 84.0)
+		desc.custom_minimum_size = Vector2(slot_w - 68.0, slot_h - y - 84.0)
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		desc.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		desc.max_lines_visible = 4
+		desc.max_lines_visible = 5
 		desc.clip_text = true
 		desc.add_theme_font_size_override("font_size", 12)
 		desc.add_theme_color_override("font_color", Color("d6c8e8"))
@@ -389,14 +392,14 @@ func _make_slot(kind: String, idx: int, item_name: String, panel_w: float) -> Co
 	var gold_cost := gold_price(kind, item_name)
 	var blood_cost := blood_price(kind, item_name)
 	var gap := 8.0
-	var half := (slot_w - 24.0 - gap) * 0.5
+	var half := (slot_w - 68.0 - gap) * 0.5
 	var pay_gold = Button.new()
 	pay_gold.name = "DarkShopGold_%s_%d" % [kind, idx]
 	pay_gold.text = "%d Я-коинов" % gold_cost
-	pay_gold.position = Vector2(12.0, slot_h - 48.0)
+	pay_gold.position = Vector2(34.0, slot_h - 74.0)
 	pay_gold.size = Vector2(half, 36.0)
 	pay_gold.clip_text = true
-	pay_gold.add_theme_font_size_override("font_size", 13)
+	pay_gold.add_theme_font_size_override("font_size", 12)
 	pay_gold.tooltip_text = "Скидка 20%% за Я-коины (было %d)" % _base_price(kind, item_name)
 	_style_price_button(pay_gold, Color("d5a85c") if _game.gold >= gold_cost else Color("8a5a5e"))
 	pay_gold.pressed.connect(_buy.bind(kind, idx, "gold"))
@@ -404,7 +407,7 @@ func _make_slot(kind: String, idx: int, item_name: String, panel_w: float) -> Co
 	var pay_blood = Button.new()
 	pay_blood.name = "DarkShopBlood_%s_%d" % [kind, idx]
 	pay_blood.text = "−%d HP" % blood_cost
-	pay_blood.position = Vector2(12.0 + half + gap, slot_h - 48.0)
+	pay_blood.position = Vector2(34.0 + half + gap, slot_h - 74.0)
 	pay_blood.size = Vector2(half, 36.0)
 	pay_blood.clip_text = true
 	pay_blood.add_theme_font_size_override("font_size", 13)
@@ -417,22 +420,30 @@ func _make_slot(kind: String, idx: int, item_name: String, panel_w: float) -> Co
 
 ## V85: своя готическая рамка тёмной лавки — двойной контур, «кровавая» подложка и
 ## угловые шипы-ромбы. Не используется нигде больше, чтобы лавка смотрелась особенно.
-func _dark_frame_style(kind: String) -> StyleBoxFlat:
+func _dark_frame_style(kind: String) -> StyleBox:
+	# V91: сгенерированная готическая рамка (железо, аметисты, руны) — 9-patch, углы не тянутся.
+	var path := "res://assets/ui/dark_shop/slot_frame.png"
+	if ResourceLoader.exists(path):
+		var st := StyleBoxTexture.new()
+		st.texture = load(path) as Texture2D
+		st.texture_margin_left = 28
+		st.texture_margin_right = 28
+		st.texture_margin_top = 34
+		st.texture_margin_bottom = 34
+		st.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+		st.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+		if kind == "gear":
+			st.modulate_color = Color(1.0, 0.82, 0.86)
+		return st
 	var style = StyleBoxFlat.new()
-	var edge: Color = Color("b04ad8") if kind != "gear" else Color("d0405e")
 	style.bg_color = Color(0.07, 0.025, 0.11, 0.95)
-	style.border_color = edge
+	style.border_color = Color("b04ad8")
 	style.set_border_width_all(2)
-	style.border_width_top = 3
-	style.border_width_bottom = 3
-	style.set_corner_radius_all(4)
-	style.corner_detail = 2
-	style.shadow_color = Color(edge.r, edge.g * 0.4, edge.b, 0.40)
-	style.shadow_size = 12
-	style.expand_margin_left = 0
 	return style
 
 func _add_frame_ornaments(slot: Control, size_v: Vector2) -> void:
+	if ResourceLoader.exists("res://assets/ui/dark_shop/slot_frame.png"):
+		return  # V91: орнамент уже нарисован в новой рамке
 	# Внутренний тонкий контур.
 	var inner = Panel.new()
 	inner.position = Vector2(5.0, 5.0)
