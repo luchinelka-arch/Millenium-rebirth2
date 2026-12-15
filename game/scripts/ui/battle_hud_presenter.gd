@@ -151,6 +151,14 @@ func _set_battle_hud_visible(is_visible: bool) -> void:
 
 
 func _set_battle_world_visible(is_visible: bool) -> void:
+	# V92: фоновые звуки локации звучат только пока видна арена боя.
+	var amb_snd = _game._architecture_modules.get("battle_ambience")
+	if amb_snd != null:
+		amb_snd.set_battle_active(is_visible)
+	# V92: прогрев кубиков/сжигания — один раз, при первом показе арены.
+	var warm = _game._architecture_modules.get("fx_warmup")
+	if is_visible and warm != null:
+		warm.warm_up()
 	# The map is a separate travel screen; hide the active arena artwork behind it.
 	for backdrop_node in _game.get_tree().get_nodes_in_group("battle_scene_backdrop"):
 		if backdrop_node != null and is_instance_valid(backdrop_node) and backdrop_node is CanvasItem:

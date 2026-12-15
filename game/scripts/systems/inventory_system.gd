@@ -100,6 +100,8 @@ func use_potion(i: int) -> void:
 			for _ash_i in burn_count:
 				var burned_card = str(_game.deck.pop_back())
 				_game.exhaust_pile.append(burned_card)
+				var bfx_p: Variant = _game._architecture_modules.get("card_burn_fx")
+				if bfx_p != null: bfx_p.burn_card_visual(burned_card, -1)
 				if potion_synergy != null: potion_synergy.on_card_burned(burned_card)
 				var ash_alive = _game._alive_enemies()
 				if not ash_alive.is_empty():
@@ -141,6 +143,8 @@ func use_potion(i: int) -> void:
 				var purge_name = str(_game.hand[purge_i])
 				var purge_base = purge_name.trim_suffix("+")
 				if _game.CARDS.has(purge_base) and bool(_game.CARDS[purge_base].get("curse", false)):
+					var bfx_q: Variant = _game._architecture_modules.get("card_burn_fx")
+					if bfx_q != null: bfx_q.burn_card_visual(purge_name, purge_i)
 					_game.hand.remove_at(purge_i)
 					_game.exhaust_pile.append(purge_name)
 					purged += 1
