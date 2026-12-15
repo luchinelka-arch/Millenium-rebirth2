@@ -31,6 +31,10 @@ func show_title_screen() -> void:
 	global_shade.color = Color(0.006, 0.008, 0.028, 0.12)
 	global_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(global_shade)
+	# V90: живой титул — лучи, туман, угольки, светлячки и руны над фоном (под логотипом и меню).
+	var amb_title = _game._architecture_modules.get("ambient_fx")
+	if amb_title != null:
+		amb_title.decorate_screen(root, "title", root.get_child_count() - 1)
 
 	# Мягкое круговое затемнение под меню: читаемость надписей без рамок и плашек.
 	var menu_shade = TextureRect.new()
@@ -63,10 +67,12 @@ func show_title_screen() -> void:
 	var menu_x = 76.0
 	var item_h = 58.0 # ЗАЛ ПРЕДКОВ: пунктов меню на один больше
 	var menu_y = 450.0
+	# V90: + пункт «ИСПЫТАНИЯ»; шаг и верх меню подстраиваются, чтобы список не уходил за нижний край экрана.
 	var entries: Array = []
 	if FileAccess.file_exists(_game.RUN_PATH):
 		entries.append({"text": "ПРОДОЛЖИТЬ ПУТЬ", "color": Color("f0cf8e"), "action": _game._leave_title_and_start.bind(false)})
 	entries.append({"text": "НОВАЯ ИГРА", "color": Color("f0cf8e"), "action": _game._leave_title_and_start.bind(true)})
+	entries.append({"text": "ИСПЫТАНИЯ", "color": Color("e6c27a"), "action": func() -> void: _game._architecture_modules["hall_ui"].show_trials()})
 	entries.append({"text": "ДРЕВО НАСЛЕДИЯ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["heritage_ui"].show_tree()})
 	entries.append({"text": "ЗАЛ ПРЕДКОВ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["hall_ui"].show_hall()})
 	entries.append({"text": "ГАРДЕРОБ РУНИ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["runi_skins"].show_wardrobe()})
@@ -75,6 +81,10 @@ func show_title_screen() -> void:
 	entries.append({"text": "СТАТИСТИКА", "color": Color("d9c8f0"), "action": func() -> void: _game._architecture_modules["player_stats"].show_stats()})
 	entries.append({"text": "НАСТРОЙКИ", "color": Color("d9c8f0"), "action": _game.toggle_settings})
 	entries.append({"text": "ВЫХОД", "color": Color("b3a6c6"), "action": func() -> void: _game.get_tree().quit()})
+	var menu_bottom: float = 1052.0
+	if menu_y + item_h * float(entries.size()) > menu_bottom:
+		item_h = maxf(46.0, (menu_bottom - 400.0) / float(entries.size()))
+		menu_y = maxf(400.0, menu_bottom - item_h * float(entries.size()))
 	var menu_line = ColorRect.new()
 	menu_line.name = "TitleMenuAccentLine"
 	menu_line.position = Vector2(menu_x - 34.0, menu_y + 6.0)

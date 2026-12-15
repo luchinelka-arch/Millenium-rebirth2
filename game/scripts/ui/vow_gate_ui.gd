@@ -87,6 +87,10 @@ func show_gate(on_done: Callable) -> void:
 	shade.color = Color(0.010, 0.006, 0.025, 0.74)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ov.add_child(shade)
+	# V90: живой фон окна обетов — кровавые искры, руны и туман.
+	var amb_vow = _game._architecture_modules.get("ambient_fx")
+	if amb_vow != null:
+		amb_vow.decorate_screen(ov, "vows", ov.get_child_count() - 1)
 
 	var k: float = minf(vp_size.x / DESIGN.x, vp_size.y / DESIGN.y)
 	var canvas := Control.new()
@@ -267,12 +271,20 @@ func _make_card(vid: String, v: Dictionary, idx: int, animate: bool) -> Control:
 		pulse.tween_property(ring, "modulate:a", 0.45, 1.2).set_trans(Tween.TRANS_SINE)
 		pulse.tween_property(ring, "modulate:a", 1.0, 1.2).set_trans(Tween.TRANS_SINE)
 
-	var icon_tex: Texture2D = _game.make_game_icon_art(name_s, "talent", base_col, vid)
+	# V90: рисованные медальоны обетов (assets/ui/vows/vow_<id>.png); запасной путь — процедурная иконка.
+	var icon_tex: Texture2D = null
+	var drawn: bool = false
+	var vow_path: String = "res://assets/ui/vows/vow_%s.png" % vid
+	if ResourceLoader.exists(vow_path):
+		icon_tex = load(vow_path) as Texture2D
+		drawn = icon_tex != null
+	if icon_tex == null:
+		icon_tex = _game.make_game_icon_art(name_s, "talent", base_col, vid)
 	if icon_tex != null:
 		var tr := TextureRect.new()
 		tr.texture = icon_tex
-		tr.position = Vector2(22.0, 22.0)
-		tr.size = Vector2(104.0, 104.0)
+		tr.position = Vector2(16.0, 16.0) if drawn else Vector2(22.0, 22.0)
+		tr.size = Vector2(116.0, 116.0) if drawn else Vector2(104.0, 104.0)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -280,7 +292,13 @@ func _make_card(vid: String, v: Dictionary, idx: int, animate: bool) -> Control:
 			tr.modulate = Color(0.35, 0.35, 0.4, 1.0)
 		card.add_child(tr)
 	if not avail:
-		card.add_child(ui.make_title("ЗАКРЫТО", 16, MUTED, Rect2(14.0, 96.0, 120.0, 26.0)))
+		var shade := ColorRect.new()
+		shade.color = Color(0.02, 0.01, 0.05, 0.78)
+		shade.position = Vector2(14.0, 96.0)
+		shade.size = Vector2(120.0, 28.0)
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(shade)
+		card.add_child(ui.make_title("ЗАКРЫТО", 16, MUTED, Rect2(14.0, 96.0, 120.0, 28.0)))
 
 	card.add_child(ui.make_title(name_s, 26, base_col, Rect2(152.0, 14.0, 262.0, 34.0), HORIZONTAL_ALIGNMENT_LEFT))
 	card.add_child(ui.make_text(desc, 17, TEXT if avail else MUTED, Rect2(152.0, 50.0, 410.0, 58.0), HORIZONTAL_ALIGNMENT_LEFT, true))

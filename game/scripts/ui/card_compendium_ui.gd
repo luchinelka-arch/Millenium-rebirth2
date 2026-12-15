@@ -90,6 +90,10 @@ func show_compendium() -> void:
 	host.add_child(dim)
 	_game.settings_panel = dim
 	_game._add_scene_backdrop(dim, _game.TITLE_BACKGROUND_ART, 0.78)
+	# V90: пыль и лучи света в архиве (под панелью).
+	var amb_arc = _game._architecture_modules.get("ambient_fx")
+	if amb_arc != null:
+		amb_arc.decorate_screen(dim, "archive", dim.get_child_count() - 1)
 	var panel := Panel.new()
 	panel.position = Vector2((_game.VW - PANEL_SIZE.x) / 2.0, (_game.VH - PANEL_SIZE.y) / 2.0)
 	panel.size = PANEL_SIZE
@@ -110,30 +114,38 @@ func show_compendium() -> void:
 	_progress_lbl.add_theme_color_override("font_color", Color("b9add0"))
 	panel.add_child(_progress_lbl)
 
-	# Фильтры по группам
-	var filters := HBoxContainer.new()
-	filters.position = Vector2(36, 92)
-	filters.size = Vector2(PANEL_SIZE.x - 72, 36)
-	filters.add_theme_constant_override("separation", 6)
-	panel.add_child(filters)
+	# Фильтры по группам — V90: две строки (с Азартом и Золотом групп стало 13), подпись ужимается под ширину кнопки.
+	var groups_all: Array = _groups()
+	var per_row: int = int(ceil(float(groups_all.size()) / 2.0))
+	var fw: float = (PANEL_SIZE.x - 72.0 - 6.0 * float(per_row - 1)) / float(per_row)
 	_filter_buttons.clear()
-	for g in _groups():
+	for gi in groups_all.size():
+		var g: Array = groups_all[gi]
 		var b := Button.new()
 		b.text = str(g[1])
-		b.custom_minimum_size = Vector2(0, 34)
-		b.add_theme_font_size_override("font_size", 13)
+		b.position = Vector2(36.0 + float(gi % per_row) * (fw + 6.0), 88.0 + float(gi / per_row) * 40.0)
+		b.size = Vector2(fw, 34)
+		b.custom_minimum_size = Vector2(fw, 34)
+		b.clip_text = true
+		var fsz: int = 13
+		var fnt: Font = b.get_theme_default_font()
+		if fnt != null:
+			while fsz > 10 and fnt.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x > fw - 16.0:
+				fsz -= 1
+		b.add_theme_font_size_override("font_size", fsz)
 		_game.style_button(b, g[2] if g[2] is Color else Color("8c7141"))
+		b.add_theme_font_size_override("font_size", fsz)
 		var key := str(g[0])
 		b.pressed.connect(func() -> void:
 			_filter = key
 			_rebuild())
-		filters.add_child(b)
+		panel.add_child(b)
 		_filter_buttons[key] = b
 
 	# Сетка карт
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(30, 140)
-	scroll.size = Vector2(COLUMNS * (CARD_SIZE.x + PAGE_GAP) + 18, PANEL_SIZE.y - 210)
+	scroll.position = Vector2(30, 172)
+	scroll.size = Vector2(COLUMNS * (CARD_SIZE.x + PAGE_GAP) + 18, PANEL_SIZE.y - 242)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	panel.add_child(scroll)
@@ -145,8 +157,8 @@ func show_compendium() -> void:
 
 	# Правая колонка — описание выбранной карты
 	var side := Panel.new()
-	side.position = Vector2(scroll.position.x + scroll.size.x + 12, 140)
-	side.size = Vector2(PANEL_SIZE.x - side.position.x - 30, PANEL_SIZE.y - 210)
+	side.position = Vector2(scroll.position.x + scroll.size.x + 12, 172)
+	side.size = Vector2(PANEL_SIZE.x - side.position.x - 30, PANEL_SIZE.y - 242)
 	_game._style_fantasy_panel(side, Color("19142a"), Color("6b5a8c"), 12)
 	panel.add_child(side)
 	_detail_lbl = RichTextLabel.new()

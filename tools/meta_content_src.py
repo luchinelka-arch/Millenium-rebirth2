@@ -19,6 +19,24 @@ def _pips(n):
     return "за очко"
 
 
+def _common_tail(f, parts):
+    """Общие эффекты (основной обработчик карт): уязвимость, ослабление, энергия, вампиризм, броня, шипы, сила."""
+    if f.get("hits", 1) > 1:
+        parts.append("Бьёт %d раза." % f["hits"])
+    if f.get("vuln"):
+        parts.append("Уязвимость %d." % f["vuln"])
+    if f.get("weaken_dmg"):
+        parts.append("Урон врага −%d." % f["weaken_dmg"])
+    if f.get("energy_gain"):
+        parts.append("+%d энергии." % f["energy_gain"])
+    if f.get("lifesteal"):
+        parts.append("Вампиризм +%d." % f["lifesteal"])
+    if f.get("stone"):
+        parts.append("+%d блока в начале хода." % f["stone"])
+    if f.get("thorns"):
+        parts.append("Шипы +%d." % f["thorns"])
+
+
 def dice_desc(f):
     parts = []
     rolls = int(f.get("rolls", 1))
@@ -55,6 +73,9 @@ def dice_desc(f):
         parts.append("+%d перебросок кости в этом бою." % f["reroll_gain"])
     if f.get("force_star"):
         parts.append("Шестёрка всегда «звёздная».")
+    if f.get("strength"):
+        parts.append("Сила +%d." % f["strength"])
+    _common_tail(f, parts)
     if f.get("draw"):
         parts.append("Добор %d." % f["draw"])
     if f.get("exhaust"):
@@ -94,6 +115,7 @@ def gold_desc(f):
         parts.append("До конца боя каждая сыгранная карта даёт +%d монет." % f["gold_aura"])
     if f.get("strength"):
         parts.append("Сила +%d." % f["strength"])
+    _common_tail(f, parts)
     if f.get("draw"):
         parts.append("Добор %d." % f["draw"])
     if f.get("exhaust"):
@@ -136,8 +158,20 @@ DICE_CARDS = {
     "Золотая кость": _card("dice", 2, "epic", GOLD, "vortex", roll=6, dmg=3, dmg_pip=3, gold_pip=3),
     # легендарная
     "Кости Бездны": _card("dice", 3, "legendary", "ff3a6a", "meteor", roll=6, rolls=2, dmg=4, dmg_pip=5, double_bonus_dmg=15),
+    # --- V90: новые карты Азарта — усилители, защита и движок перебросов ---
+    "Пригоршня костей": _card("dice", 1, "common", VIOLET, "double", roll=6, rolls=3, dmg_pip=1),
+    "Ставка втёмную": _card("dice", 1, "common", "8a6adf", "weak", roll=6, block=3, block_pip=1, weaken_dmg=2),
+    "Меченая кость": _card("dice", 1, "common", "c85adf", "dagger", roll=6, dmg=3, dmg_pip=1, vuln=2),
+    "Удачный расклад": _card("dice", 0, "common", "9b8cff", "bolt", roll=6, draw_if=4, draw_if_n=2, reroll_gain=1, exhaust=True),
+    "Кураж игрока": _card("dice", 1, "rare", "ff9a5a", "rage", roll=6, dmg=2, dmg_pip=1, strength=1),
+    "Шулерский кон": _card("dice", 1, "rare", GOLD, "potion", roll=6, gold_pip=2, energy_if=4, draw=1),
+    "Костяная стена": _card("dice", 2, "rare", "7e7bd8", "shield2", roll=6, rolls=2, block=4, block_pip=1, thorns=2),
+    "Кровь на костях": _card("dice", 2, "rare", "d8405e", "heart", roll=6, dmg=3, dmg_pip=2, lifesteal=1),
+    "Рука удачи": _card("dice", 2, "epic", "c8a0ff", "vortex", roll=6, rolls=2, reroll_gain=2, block=4, block_pip=1, draw=1),
+    "Звёздный дождь": _card("dice", 3, "epic", "fff1a0", "meteor", roll=6, rolls=3, dmg=2, dmg_pip=2, multi=True, force_star=True),
+    "Судьба в руках": _card("dice", 2, "legendary", "ff5ad8", "crown", roll=6, rolls=2, dmg=5, dmg_pip=3, energy_if=6, double_bonus_dmg=10, reroll_gain=1),
 }
-DICE_LATE = ["Шулерская рука", "Всё или ничего", "Золотая кость", "Кости Бездны"]
+DICE_LATE = ["Шулерская рука", "Всё или ничего", "Золотая кость", "Кости Бездны", "Рука удачи", "Звёздный дождь", "Судьба в руках"]
 
 # Карты, закреплённые за расой Шулер (наследие случая): 5 стартовых + 2 дополнительные.
 CHANCE_STARTERS = {
@@ -168,8 +202,20 @@ GOLD_CARDS = {
     "Золотой дождь": _card("gold", 2, "epic", "ffd84a", "meteor", gold_gain=20, dmg=6, multi=True),
     "Алхимия золота": _card("gold", 1, "epic", "ffe08a", "potion", gold_aura=2, exhaust=True),
     "Прикосновение Мидаса": _card("gold", 3, "legendary", "fff0a0", "hammer", dmg=14, dmg_per_gold=2, gold_cap=12, strength=2, exhaust=True),
+    # --- V90: новые карты Золота — экономика, защита и финишеры ---
+    "Мешочек серебра": _card("gold", 1, "common", "c9c9d6", "shield", block=3, block_per_gold=1, gold_gain=3),
+    "Подкуп стражи": _card("gold", 1, "common", "c9a24a", "weak", spend=12, weaken_dmg=3, block=3, block_per_spent=1),
+    "Звонкий град": _card("gold", 1, "common", GOLD, "double", dmg=2, hits=2, dmg_per_gold=1, gold_cap=4),
+    "Сделка": _card("gold", 0, "common", "e8c85a", "bolt", spend=15, energy_gain=1, draw=1, exhaust=True),
+    "Золотая клятва": _card("gold", 1, "rare", "ff9a5a", "rage", spend=20, strength=2, exhaust=True),
+    "Бронзовый доспех": _card("gold", 2, "rare", "b87333", "shield2", stone=2, block=6, block_per_gold=1),
+    "Рыночная метка": _card("gold", 1, "rare", "d8a83a", "dagger", dmg=4, vuln=2, gold_gain=6),
+    "Долговая яма": _card("gold", 2, "rare", "e85b4f", "hammer", spend=40, dmg=6, dmg_per_spent=2),
+    "Королевская казна": _card("gold", 2, "epic", "ffe08a", "crown", gold_gain=15, interest=10, block=8),
+    "Золотые шипы": _card("gold", 2, "epic", "ffd84a", "shield", thorns=3, block=5, block_per_gold=1, gold_cap=10),
+    "Длань Мидаса": _card("gold", 3, "legendary", "fff0a0", "meteor", dmg=10, dmg_per_gold=2, gold_cap=10, multi=True, gold_gain=10),
 }
-GOLD_LATE = ["Король монет", "Золотой дождь", "Алхимия золота", "Прикосновение Мидаса"]
+GOLD_LATE = ["Король монет", "Золотой дождь", "Алхимия золота", "Прикосновение Мидаса", "Королевская казна", "Золотые шипы", "Длань Мидаса"]
 
 MIDAS_STARTERS = {
     "Золотая пыль": _card("gold", 1, "common", GOLD, "sword", dmg=5, gold_gain=2),

@@ -61,6 +61,8 @@ func _load_radio_preferences() -> void:
 		_game.sfx_vol = clampf(float(cfg.get_value("audio", "sfx_vol", -8.0)), -34.0, 0.0)
 		_game.resolution_index = clampi(int(cfg.get_value("video", "resolution_index", 2)), 0, _game.DISPLAY_RESOLUTIONS.size() - 1)
 		_game.fullscreen_enabled = bool(cfg.get_value("video", "fullscreen", true))
+		var saved_speed = float(cfg.get_value("game", "dice_speed", 1.0))
+		_game.dice_speed = saved_speed if saved_speed in [1.0, 2.0, 4.0] else 1.0
 		var saved_difficulty = float(cfg.get_value("game", "difficulty", 1.0))
 		_game.difficulty = saved_difficulty if saved_difficulty in [0.35, 0.8, 1.0, 1.3] else 1.0
 
@@ -75,6 +77,7 @@ func _save_radio_preferences() -> void:
 	cfg.set_value("audio", "music_vol", _game.music_vol)
 	cfg.set_value("audio", "sfx_vol", _game.sfx_vol)
 	cfg.set_value("game", "difficulty", _game.difficulty)
+	cfg.set_value("game", "dice_speed", _game.dice_speed)
 	cfg.set_value("video", "resolution_index", _game.resolution_index)
 	cfg.set_value("video", "fullscreen", _game.fullscreen_enabled)
 	var save_error = cfg.save(_game.MUSIC_SETTINGS_PATH)

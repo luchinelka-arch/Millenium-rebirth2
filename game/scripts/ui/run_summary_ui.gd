@@ -67,6 +67,10 @@ func show_summary(on_done: Callable = Callable()) -> void:
 	canvas.scale = Vector2.ONE * k
 	canvas.position = Vector2((vp_size.x - 1920.0 * k) * 0.5, (vp_size.y - 1080.0 * k) * 0.5)
 	ov.add_child(canvas)
+	# V90: угольки, пепел и туман на экране итогов забега.
+	var amb_sum = _game._architecture_modules.get("ambient_fx")
+	if amb_sum != null:
+		amb_sum.decorate_screen(canvas, "summary", -1)
 
 	var head_color: Color = GOLD if win else Color("d9a8c0")
 	var head: String = "ПОБЕДА" if win else "ЗАБЕГ ОКОНЧЕН"
