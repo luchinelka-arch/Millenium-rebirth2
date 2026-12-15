@@ -196,6 +196,9 @@ func _build_runi_pixel_sprite_frames() -> SpriteFrames:
 func _set_runi_animation(animation_name: String) -> void:
 	_architecture_modules["art"]._set_runi_animation(animation_name)
 
+func _runi_skin_id() -> String:
+	return _architecture_modules["art"]._runi_skin_id()
+
 func _on_runi_animation_finished() -> void:
 	_architecture_modules["art"]._on_runi_animation_finished()
 

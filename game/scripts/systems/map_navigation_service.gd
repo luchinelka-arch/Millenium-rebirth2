@@ -581,6 +581,7 @@ func show_map() -> void:
 	_game._map_runi_sprite.sprite_frames = map_runi_frames
 	_game._map_runi_sprite.animation = "idle"
 	_game._map_runi_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	RuniFx.attach(_game._map_runi_sprite, _game._runi_skin_id())
 	var map_runi_scale = clampf(_game.VH / 1080.0, 0.66, 1.0) * (0.465 if cur_tier == 0 else 0.35)
 	_game._map_runi_sprite.scale = Vector2(map_runi_scale, map_runi_scale)
 	var runi_center = _game._map_current_runi_center(cur_tier)

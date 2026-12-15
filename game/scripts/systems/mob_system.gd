@@ -13,6 +13,10 @@ var _last_pack_id: String = ""
 var _pending_rebuild: bool = false
 var _pending_block: Array = []
 
+## «Страж пустоты»: порог поглощения (доля макс. HP) и доля урона сверх порога, которая всё же проходит.
+const VOID_CAP_THRESHOLD_PCT := 0.15
+const VOID_CAP_EXCESS_PASS := 0.4
+
 func configure(game: Variant) -> void:
 	_game = game
 	_state = {"entangle": 0}
@@ -812,9 +816,16 @@ func modify_incoming(e: Dictionary, amount: int) -> int:
 				_text_at(e, "Лопата −3", Color(0.8, 0.8, 0.9))
 				return maxi(1, amount - 3)
 			"void_cap":
-				if amount > 8:
+				# Порог растёт вместе со здоровьем моба (на 90–100 этажах у него ~1000 HP, а не 26):
+				# раньше удар в 2000 превращался в 8. Теперь до порога урон проходит целиком,
+				# а избыток над порогом пустота поглощает лишь частично.
+				var void_max: int = maxi(1, int(e.get("max_hp", 26)))
+				var void_thr: int = maxi(8, int(ceil(float(void_max) * VOID_CAP_THRESHOLD_PCT)))
+				if amount > void_thr:
 					_text_at(e, "Пустота поглощает", Color(0.7, 0.5, 1.0))
-					return 8
+					if void_max <= 60:
+						return void_thr
+					return void_thr + int(ceil(float(amount - void_thr) * VOID_CAP_EXCESS_PASS))
 			"phase_dodge":
 				if bool(e.get("dodge_ready", true)):
 					e["dodge_ready"] = false

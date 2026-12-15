@@ -3,6 +3,11 @@ extends "res://scripts/core/game_module_base.gd"
 ## Extracted combat responsibilities.
 ## Method bodies are migrated from the original GameRoot without gameplay/content changes.
 
+## Заморозка героя: блок «ледяного панциря» (доля макс. HP) и потолок потерь HP за фазу врагов.
+const FREEZE_SHELL_BLOCK_PCT := 0.20
+const FREEZE_SHELL_LOSS_PCT := 0.35
+var _freeze_hp_floor := -1
+
 func _uses_final_boss_arena() -> bool:
 	return _game.floor_num >= _game.MAX_FLOORS and _game.floor_in_biome() == _game.FLOORS_PER_BIOME
 
@@ -630,6 +635,13 @@ func start_turn() -> void:
 	if not _game.is_inside_tree(): return
 	if _game._consume_player_freeze_skip():
 		_game.float_text(_game.player_visual.position + Vector2(-50, -170), "Заморожен! Пропуск 1 хода", Color(0.6, 0.9, 1.0))
+		# «Ледяной панцирь»: пока герой скован льдом, лёд сам прикрывает его — иначе пропущенный ход
+		# означал бесплатный удар всей пачки по пустому блоку (ваншот). Даём блок и потолок потерь за фазу врагов.
+		var shell_block: int = maxi(8, int(ceil(float(_game.player_max_hp) * FREEZE_SHELL_BLOCK_PCT))) + int(_game.armor_per_turn())
+		_game.player_block = int(_game.player_block) + shell_block
+		_freeze_hp_floor = maxi(1, int(_game.player_hp) - maxi(6, int(ceil(float(_game.player_max_hp) * FREEZE_SHELL_LOSS_PCT))))
+		_game.float_text(_game.player_visual.position + Vector2(-50, -200), "Ледяной панцирь: +%d блока" % shell_block, Color(0.65, 0.9, 1.0))
+		_game.update_ui()
 		_game.busy = true
 		if _game.end_btn: _game.end_btn.disabled = true
 		await _game.get_tree().create_timer(1.0).timeout
@@ -1112,6 +1124,9 @@ func _on_end_turn() -> void:
 				_game._architecture_modules["mobs"].post_attack(e)
 			e["block"] = 0
 		_game.enemies[idx] = e
+		# Заморозка: за всю фазу врагов герой не теряет больше потолка «ледяного панциря».
+		if _freeze_hp_floor > 0 and _game.player_freeze_skip_turn_pending and int(_game.player_hp) < _freeze_hp_floor:
+			_game.player_hp = _freeze_hp_floor
 		# Смерть/срабатывание воскрешения обрабатывается до следующего врага.
 		if _game.player_hp <= 0:
 			break
@@ -1119,6 +1134,7 @@ func _on_end_turn() -> void:
 		var revived = _game._try_race_crown_survival()
 		if not revived: revived = _game._try_relic_revive()
 		if not revived: _game.game_over(); return
+	_freeze_hp_floor = -1
 	_game._tick_freeze_resistance_timers()
 	_game._architecture_modules["mobs"].finish_enemy_phase()
 	_game._architecture_modules["mobs"].after_damage()

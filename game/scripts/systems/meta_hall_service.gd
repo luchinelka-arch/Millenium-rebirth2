@@ -10,6 +10,7 @@ extends "res://scripts/core/game_module_base.gd"
 
 const Content = preload("res://scripts/data/meta_content_data.gd")
 const DieScript = preload("res://scripts/ui/d6_die.gd")
+const BigDieScript = preload("res://scripts/ui/poly_die.gd")
 
 const RARITY_RANK := {"common": 0, "uncommon": 0, "rare": 1, "epic": 2, "legendary": 3}
 const GOLD_HERITAGES := ["Наследие золота", "Наследие случая"]
@@ -167,7 +168,7 @@ func buy_node(node_id: String) -> String:
 	hs["echo"] = int(hs["echo"]) - cost
 	(state()["nodes"] as Array).append(node_id)
 	var nkind: String = str(node.get("kind", ""))
-	push_unlock("node", str(node["n"]), str(TRIAL_KIND_RU.get(nkind, "Зал предков")), str(node.get("d", "")), str(Content.BRANCHES[int(node["br"])]["color"]), str(node["n"]))
+	push_unlock("node", str(node["n"]), str(TRIAL_KIND_RU.get(nkind, "Зал предков")), str(node.get("d", "")), str(Content.BRANCHES[int(node["br"])]["color"]), str(node["n"]), "res://assets/ui/hall_nodes/%s.png" % str(node["id"]))
 	_game.unlock_achievement("hall_first")
 	if owned_count() >= Content.NODES.size():
 		_game.unlock_achievement("hall_all_nodes")
@@ -312,8 +313,8 @@ func grant_reward(reward: Dictionary, source: String) -> void:
 	_check_arch_all()
 
 ## Очередь окна «Открыто новое»: элементы хранятся в сохранении и показываются при ближайшей возможности.
-func push_unlock(kind: String, title: String, sub: String, desc: String, color: String, icon: String) -> void:
-	(state()["unlock_q"] as Array).append({"kind": kind, "title": title, "sub": sub, "desc": desc, "color": color, "icon": icon})
+func push_unlock(kind: String, title: String, sub: String, desc: String, color: String, icon: String, pic: String = "") -> void:
+	(state()["unlock_q"] as Array).append({"kind": kind, "title": title, "sub": sub, "desc": desc, "color": color, "icon": icon, "pic": pic})
 
 func pop_unlocks() -> Array:
 	var q: Array = state()["unlock_q"]
@@ -349,7 +350,7 @@ func evaluate_challenges() -> void:
 
 func _complete_challenge(c: Dictionary) -> void:
 	(state()["chall"] as Array).append(str(c["id"]))
-	push_unlock("feat", str(c["name"]), "Свершение", str(c.get("desc", "")), "f2c53d", str(c["name"]))
+	push_unlock("feat", str(c["name"]), "Свершение", str(c.get("desc", "")), "f2c53d", str(c["name"]), "res://assets/ui/feats/%s.png" % str(c["id"]))
 	grant_reward(c["reward"], "Свершение «%s»" % str(c["name"]))
 	var done: int = (state()["chall"] as Array).size()
 	if done >= 5:
@@ -866,13 +867,28 @@ func resolve_card(info: Dictionary) -> Dictionary:
 		evaluate_challenges()
 	return out
 
+## Порог «N+ на d6» переводится на любой кубик: на d20 пятёрка d6 — это 17+, на d100 — 84+.
+func _scaled_thr(thr: int, sides: int) -> int:
+	return int(ceil(float(thr) * float(sides) / 6.0))
+
+## Очки броска: d6 и d20 считаются по грани, d100 — десятками (1–10), чтобы числа не взрывались.
+func _face_pips(face: int, sides: int) -> int:
+	if sides >= 100:
+		return int(ceil(float(face) / 10.0))
+	return face
+
 func _resolve_dice(out: Dictionary) -> void:
+	var sides: int = clampi(int(out.get("roll", 6)), 2, 100)
+	if sides != 6 and sides != 20 and sides != 100:
+		sides = 6
 	var rolls: int = int(out.get("rolls", 1))
 	if int(_battle["dice_turn"]) != int(_battle["turn"]):
 		_battle["dice_turn"] = int(_battle["turn"])
 		rolls += int(_game._relic_value("dice_extra"))
 	rolls = clampi(rolls, 1, 4)
 	var floor_v: int = clampi(int(_hs().bonus("dice_floor")) + int(_game._relic_value("dice_floor")), 1, 5)
+	# Минимальная грань растёт пропорционально размеру кубика.
+	var floor_s: int = int(ceil(float(floor_v - 1) * float(sides) / 6.0)) + 1
 	var plus: int = int(_hs().bonus("dice_plus")) + int(_game._relic_value("dice_plus"))
 	var star_pct: float = (_hs().bonus("dice_crit_pct") + float(_game._relic_value("dice_crit_pct"))) / 100.0
 	var force_star: bool = bool(out.get("force_star", false))
@@ -880,57 +896,77 @@ func _resolve_dice(out: Dictionary) -> void:
 	var pips := 0
 	var best := 0
 	var faces: Array = []
+	var low_cut: int = maxi(1, int(floor(float(sides) / 3.0)))   # d6: 1–2, d20: 1–6, d100: 1–33
 	for i in rolls:
 		var seq: Array = []
-		var r: Dictionary = _roll_die(floor_v, star_pct, force_star)
+		var r: Dictionary = _roll_die(floor_s, star_pct, force_star, sides)
 		seq.append(r)
-		if int(r["face"]) <= 2 and int(_battle["rerolls"]) > 0:
+		if int(r["face"]) <= low_cut and int(_battle["rerolls"]) > 0:
 			_battle["rerolls"] = int(_battle["rerolls"]) - 1
-			r = _roll_die(floor_v, star_pct, force_star)
+			r = _roll_die(floor_s, star_pct, force_star, sides)
 			seq.append(r)
 		seqs.append(seq)
 		var face: int = int(r["face"])
 		faces.append(face)
 		best = maxi(best, face)
-		var p: int = face + plus
+		var p: int = _face_pips(face, sides) + plus
 		if bool(r["star"]):
 			p *= 2
 		pips += p
-		counter_add("d6_rolls")
-		if face == 6:
-			counter_add("d6_six")
+		if sides == 6:
+			counter_add("d6_rolls")
+			if face == 6:
+				counter_add("d6_six")
+		elif sides == 20:
+			counter_add("d20_rolls")
+			if face == 20:
+				counter_add("d20_nat20")
+		else:
+			counter_add("d100_rolls")
+			if face == 100:
+				counter_add("d100_max")
 	if counter("d6_rolls") >= 50: _game.unlock_achievement("d6_rolls_50")
 	if counter("d6_six") >= 10: _game.unlock_achievement("d6_six_10")
-	await _animate_dice(seqs)
+	if counter("d20_nat20") >= 3: _game.unlock_achievement("d20_nat20_3")
+	if counter("d100_max") >= 1: _game.unlock_achievement("d100_max_1")
+	await _animate_dice(seqs, sides)
 	if int(_game._relic_value("dice_heal")) > 0:
 		_game.player_hp = mini(int(_game.player_max_hp), int(_game.player_hp) + int(_game._relic_value("dice_heal")) * rolls)
 	var last: int = int(_battle["last_pips"])
 	_battle["last_pips"] = pips
-	_fold_pips(out, pips, faces, best, last)
-	_game.float_text(Vector2(_game.VW * 0.5 - 60.0, _game.VH * 0.26), "d6: %s  →  %d" % [" + ".join(faces.map(func(f): return str(f))), pips], Color("e8d4ff"))
+	_fold_pips(out, pips, faces, best, last, sides)
+	_game.float_text(Vector2(_game.VW * 0.5 - 60.0, _game.VH * 0.26), "d%d: %s  →  %d" % [sides, " + ".join(faces.map(func(f): return str(f))), pips], Color("e8d4ff"))
 
-func _roll_die(floor_v: int, star_pct: float, force_star: bool) -> Dictionary:
-	var face: int = maxi(randi_range(1, 6), floor_v)
-	var star: bool = face == 6 and (force_star or randf() < star_pct)
+func _roll_die(floor_v: int, star_pct: float, force_star: bool, sides: int = 6) -> Dictionary:
+	var face: int = maxi(randi_range(1, sides), floor_v)
+	face = mini(face, sides)
+	var star: bool = face == sides and (force_star or randf() < star_pct)
 	return {"face": face, "star": star}
 
-func _fold_pips(out: Dictionary, pips: int, faces: Array, best: int, last_pips: int) -> void:
+func _fold_pips(out: Dictionary, pips: int, faces: Array, best: int, last_pips: int, sides: int = 6) -> void:
 	if int(out.get("dmg_pip", 0)) > 0: out["dmg"] = int(out.get("dmg", 0)) + int(out["dmg_pip"]) * pips
 	if int(out.get("block_pip", 0)) > 0: out["block"] = int(out.get("block", 0)) + int(out["block_pip"]) * pips
 	if int(out.get("heal_pip", 0)) > 0: out["heal"] = int(out.get("heal", 0)) + int(out["heal_pip"]) * pips
 	if int(out.get("poison_pip", 0)) > 0: out["poison"] = int(out.get("poison", 0)) + int(out["poison_pip"]) * pips
 	if int(out.get("gold_pip", 0)) > 0: _game.gold = int(_game.gold) + int(out["gold_pip"]) * pips
 	if int(out.get("dmg_per_last_roll", 0)) > 0: out["dmg"] = int(out.get("dmg", 0)) + int(out["dmg_per_last_roll"]) * last_pips
-	if int(out.get("on6_dmg", 0)) > 0 and best == 6: out["dmg"] = int(out.get("dmg", 0)) + int(out["on6_dmg"])
+	if int(out.get("on6_dmg", 0)) > 0 and best >= sides: out["dmg"] = int(out.get("dmg", 0)) + int(out["on6_dmg"])
 	if int(out.get("double_bonus_dmg", 0)) > 0 and faces.size() >= 2 and faces.all(func(f): return int(f) == int(faces[0])):
 		out["dmg"] = int(out.get("dmg", 0)) + int(out["double_bonus_dmg"])
-	if int(out.get("energy_if", 0)) > 0 and best >= int(out["energy_if"]): _game.energy = int(_game.energy) + 1
-	if int(out.get("draw_if", 0)) > 0 and best >= int(out["draw_if"]): out["draw"] = int(out.get("draw", 0)) + int(out.get("draw_if_n", 1))
+	# d20: «натуральная 20» и «провал» (1) — отдельные эффекты карт.
+	if int(out.get("nat20_dmg", 0)) > 0 and faces.has(20): out["dmg"] = int(out.get("dmg", 0)) + int(out["nat20_dmg"])
+	if int(out.get("nat1_block", 0)) > 0 and faces.has(1): out["block"] = int(out.get("block", 0)) + int(out["nat1_block"])
+	# d100: «куш» (96+) и «осечка» (≤10).
+	if int(out.get("jackpot_gold", 0)) > 0 and best >= 96: _game.gold = int(_game.gold) + int(out["jackpot_gold"])
+	if int(out.get("jackpot_dmg", 0)) > 0 and best >= 96: out["dmg"] = int(out.get("dmg", 0)) + int(out["jackpot_dmg"])
+	if int(out.get("miss_block", 0)) > 0 and best <= 10: out["block"] = int(out.get("block", 0)) + int(out["miss_block"])
+	if int(out.get("energy_if", 0)) > 0 and best >= _scaled_thr(int(out["energy_if"]), sides): _game.energy = int(_game.energy) + 1
+	if int(out.get("draw_if", 0)) > 0 and best >= _scaled_thr(int(out["draw_if"]), sides): out["draw"] = int(out.get("draw", 0)) + int(out.get("draw_if_n", 1))
 	if int(out.get("reroll_gain", 0)) > 0: _battle["rerolls"] = int(_battle["rerolls"]) + int(out["reroll_gain"])
-	for k in ["roll", "rolls", "dmg_pip", "block_pip", "heal_pip", "poison_pip", "gold_pip"]:
+	for k in ["roll", "rolls", "dmg_pip", "block_pip", "heal_pip", "poison_pip", "gold_pip", "nat20_dmg", "nat1_block", "jackpot_gold", "jackpot_dmg", "miss_block"]:
 		out.erase(k)
 
-func _animate_dice(seqs: Array) -> void:
+func _animate_dice(seqs: Array, sides: int = 6) -> void:
 	if _game == null or not (_game is Node) or not _game.is_inside_tree():
 		return
 	var layer := Control.new()
@@ -940,12 +976,14 @@ func _animate_dice(seqs: Array) -> void:
 	layer.z_as_relative = false
 	_game.add_child(layer)
 	var n: int = seqs.size()
-	var die_size := 124.0
+	var die_size := 124.0 if sides == 6 else 150.0
 	var gap := 22.0
 	var x0: float = (_game.VW - (float(n) * die_size + float(n - 1) * gap)) * 0.5
 	var dice: Array = []
 	for i in n:
-		var d: Control = DieScript.new()
+		var d: Control = DieScript.new() if sides == 6 else BigDieScript.new()
+		if sides != 6:
+			d.set("sides", sides)
 		d.size = Vector2(die_size, die_size)
 		d.position = Vector2(x0 + float(i) * (die_size + gap), _game.VH * 0.30)
 		layer.add_child(d)
@@ -1134,38 +1172,35 @@ func trial_relic_allowed(relic_name: String) -> bool:
 		return false
 	return str(_game.RELICS[relic_name].get("arch", "")) in (t["relic_arch"] as Array)
 
-## Проверяется после каждой победы над боссом. true — испытание завершено, обычную награду выдавать не надо.
+## Этаж, на котором засчитывается испытание: дойти до конца 50-го этажа (победа) или погибнуть на нём/позже.
+const TRIAL_FLOOR := 50
+
+## Проверяется после каждой победы в бою. Испытание засчитывается, когда пройден 50-й этаж;
+## забег при этом НЕ обрывается — игра продолжается дальше как обычно. Всегда возвращает false.
 func finish_trial_if_done() -> bool:
 	var t: Dictionary = active_trial()
 	if t.is_empty() or _game.run_finished:
 		return false
-	if int(_game.quest_counters.get("boss_kills", 0)) < int(t["bosses"]):
+	if bool(_game.run_stats.get("trial_awarded", false)):
 		return false
-	_game.run_finished = true
-	_game.busy = true
-	_game.delete_save_file()
-	_hs().finish_run("win", "")
-	# Тот же путь, что у концовок: сначала экран итогов (с наградой за испытание), затем меню.
-	_game._architecture_modules["story"]._finish_ending_comic(false)
-	return true
+	if int(_game.floor_num) - 1 < TRIAL_FLOOR:
+		return false
+	_award_trial(t)
+	_game._show_dialogue("Испытание «%s» пройдено! Награда получена — забег продолжается." % str(t["name"]), 4.0)
+	return false
 
-## Итог забега-испытания. Победа засчитывается, если побеждено нужное число боссов.
-func on_trial_end(outcome: String, rs: Dictionary) -> Dictionary:
-	var t: Dictionary = active_trial()
-	if t.is_empty():
-		return {}
+## Выдаёт награду испытания (один раз за забег и один раз за первое прохождение).
+func _award_trial(t: Dictionary) -> bool:
+	if bool(_game.run_stats.get("trial_awarded", false)):
+		return false
+	_game.run_stats["trial_awarded"] = true
 	var tid: String = str(t["id"])
-	var bosses: int = int(_game.quest_counters.get("boss_kills", 0))
-	var cleared: int = clampi(int(_game.floor_num) - 1, 0, int(_game.MAX_FLOORS))
 	var row: Dictionary = {"wins": int(trial_stat(tid)["wins"]), "best_floor": int(trial_stat(tid)["best_floor"])}
-	row["best_floor"] = maxi(int(row["best_floor"]), cleared)
-	var won: bool = outcome == "win" or bosses >= int(t["bosses"])
-	var first: bool = won and int(row["wins"]) == 0
-	if won:
-		row["wins"] = int(row["wins"]) + 1
+	var first: bool = int(row["wins"]) == 0
+	row["wins"] = int(row["wins"]) + 1
 	state()["trials"][tid] = row
 	if first:
-		push_unlock("trial", str(t["name"]), "Испытание пройдено", "Первое прохождение: награда получена.", str(t["color"]), str(t["name"]))
+		push_unlock("trial", str(t["name"]), "Испытание пройдено", "Первое прохождение: награда получена.", str(t["color"]), str(t["name"]), "res://assets/ui/trials/%s.png" % str(t.get("emblem", "")))
 		grant_reward(t["reward"], "Испытание «%s»" % str(t["name"]))
 		_game.unlock_achievement("trial_first")
 		_game.unlock_achievement(str(t["ach"]))
@@ -1176,7 +1211,28 @@ func on_trial_end(outcome: String, rs: Dictionary) -> Dictionary:
 			_game.unlock_achievement("trial_all")
 	evaluate_challenges()
 	_game.save_meta()
-	return {"won": won, "first": first, "bosses": bosses, "need": int(t["bosses"])}
+	return first
+
+## Итог забега-испытания. Победа засчитывается, если забег дошёл до 50-го этажа:
+## пройден 50-й этаж, пройдена вся игра или игрок погиб на 50-м этаже и позже.
+func on_trial_end(outcome: String, rs: Dictionary) -> Dictionary:
+	var t: Dictionary = active_trial()
+	if t.is_empty():
+		return {}
+	var tid: String = str(t["id"])
+	var cleared: int = clampi(int(_game.floor_num) - 1, 0, int(_game.MAX_FLOORS))
+	var reached: int = clampi(int(_game.floor_num), 0, int(_game.MAX_FLOORS))
+	var already: bool = bool(_game.run_stats.get("trial_awarded", false))
+	var won: bool = already or outcome == "win" or reached >= TRIAL_FLOOR
+	var first := false
+	if won and not already:
+		first = _award_trial(t)
+	var row: Dictionary = {"wins": int(trial_stat(tid)["wins"]), "best_floor": int(trial_stat(tid)["best_floor"])}
+	row["best_floor"] = maxi(int(row["best_floor"]), cleared)
+	state()["trials"][tid] = row
+	evaluate_challenges()
+	_game.save_meta()
+	return {"won": won, "first": first, "floor": reached, "need": TRIAL_FLOOR}
 
 # ------------------------------------------------------------------ конец забега
 

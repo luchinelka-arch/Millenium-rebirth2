@@ -21,14 +21,8 @@ func build_ui() -> void:
 	_game._build_battle_atmosphere()
 	# Осветляем именно оригинальную нижнюю часть арта биома, не рисуя поверх неё новый пол.
 	_game._build_battle_floor(_game._battle_ground_y())
-	var b: Dictionary = _game.biome()
-	for pos in [Vector2(0.30 * _game.VW, 0.22 * _game.VH), Vector2(0.68 * _game.VW, 0.22 * _game.VH)]:
-		var glow = Polygon2D.new()
-		glow.polygon = _game.circle(70)
-		glow.position = pos
-		glow.color = b["glow"]
-		_game.add_child(glow)
-		_game.torch_glows.append(glow)
+	# V93: жёсткие круги-«факелы» убраны — свет боя (виньетка, свет героя, цветной свет биома и живое
+	# пламя на самих факелах фона) строит ambient_fx.decorate_battle → _battle_lighting.
 	var ground = _game._battle_ground_y()
 	var pshadow = Polygon2D.new()
 	pshadow.polygon = _game.circle(56)
@@ -57,6 +51,8 @@ func build_ui() -> void:
 		_game.runi_battle_sprite.animation_finished.connect(_game._on_runi_animation_finished)
 		_game.player_visual.add_child(_game.runi_battle_sprite)
 		_game.runi_battle_sprite.play("idle")
+		# V93: светящиеся глаза, ореол и частицы выбранного облика.
+		RuniFx.attach(_game.runi_battle_sprite, _game._runi_skin_id())
 	else:
 		_game.runi_battle_sprite = null
 		var hspr = Sprite2D.new()
