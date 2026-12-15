@@ -1588,37 +1588,77 @@ func show_deck_panel() -> void:
 			continue
 		var role_header := Label.new()
 		role_header.name = "DeckArchiveGroupTitle_" + role_name
-		role_header.text = "◆  %s  ·  %d ВИДОВ" % [role_name, role_cards.size()]
+		var role_total := 0
+		for rc in role_cards:
+			role_total += int(counts[str(rc)])
+		role_header.text = "◆  %s  ·  %d ВИДОВ  ·  %d КАРТ" % [role_name, role_cards.size(), role_total]
 		role_header.custom_minimum_size = Vector2(1040.0, 28.0)
 		role_header.add_theme_font_size_override("font_size", 15)
 		role_header.add_theme_color_override("font_color", Color("d4b8ee"))
 		archive_sections.add_child(role_header)
 		var grid := HFlowContainer.new()
 		grid.name = "DeckArchiveCardGrid_" + role_name
-		grid.add_theme_constant_override("h_separation", 14)
-		grid.add_theme_constant_override("v_separation", 16)
+		grid.add_theme_constant_override("h_separation", 12)
+		grid.add_theme_constant_override("v_separation", 12)
 		grid.custom_minimum_size = Vector2(1080.0, 0.0)
 		archive_sections.add_child(grid)
 		for card_name_value in role_cards:
 			var card_name := str(card_name_value)
+			var copies: int = int(counts[card_name])
+			# V93: карта в держателе — за ней «стопка» из рубашек (если копий несколько),
+			# а в правом верхнем углу золотой значок «x2», «x10» поверх рамки.
+			var cell := Control.new()
+			cell.name = "DeckCell_%s" % card_name.validate_filename()
+			cell.custom_minimum_size = Vector2(200.0, 274.0)
+			cell.mouse_filter = Control.MOUSE_FILTER_PASS
+			var layers: int = 0 if copies <= 1 else (1 if copies == 2 else 2)
+			for li in range(layers, 0, -1):
+				var back := Panel.new()
+				back.position = Vector2(4.0 + float(li) * 5.0, 10.0 - float(li) * 5.0)
+				back.size = Vector2(186.0, 260.0)
+				back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				var bsb := StyleBoxFlat.new()
+				bsb.bg_color = Color(0.10, 0.06, 0.17, 1.0).lightened(0.04 * float(li))
+				bsb.border_color = Color("8f7440")
+				bsb.set_border_width_all(2)
+				bsb.set_corner_radius_all(12)
+				back.add_theme_stylebox_override("panel", bsb)
+				cell.add_child(back)
 			var card_frame = _game.make_card_frame(_game.card_info(card_name), card_name, false, Vector2(186.0, 260.0))
 			card_frame.name = "DeckCard_%s" % card_name.validate_filename()
 			card_frame.clip_contents = true
-			card_frame.tooltip_text = "%s  ·  ×%d" % [card_name, int(counts[card_name])]
-			var count_badge := Label.new()
-			count_badge.name = "DeckCardCountBadge"
-			count_badge.text = "×%d" % int(counts[card_name])
-			count_badge.position = Vector2(143.0, 7.0)
-			count_badge.size = Vector2(35.0, 22.0)
-			count_badge.add_theme_font_size_override("font_size", 12)
-			count_badge.add_theme_color_override("font_color", Color("fff0b8"))
-			count_badge.add_theme_color_override("font_outline_color", Color("1a1025"))
-			count_badge.add_theme_constant_override("outline_size", 3)
-			count_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			count_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			count_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			card_frame.add_child(count_badge)
-			grid.add_child(card_frame)
+			card_frame.position = Vector2(4.0, 10.0)
+			card_frame.tooltip_text = "%s  ·  копий в колоде: %d" % [card_name, copies]
+			cell.add_child(card_frame)
+			var badge := Panel.new()
+			badge.name = "DeckCardCountBadge"
+			var bw: float = 46.0 if copies < 10 else 56.0
+			badge.size = Vector2(bw, 30.0)
+			badge.position = Vector2(200.0 - bw, 0.0)
+			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var bs := StyleBoxFlat.new()
+			bs.bg_color = Color(0.10, 0.06, 0.02, 0.96) if copies > 1 else Color(0.06, 0.05, 0.10, 0.92)
+			bs.border_color = Color("e0bd79") if copies > 1 else Color("7d6c9a")
+			bs.set_border_width_all(2)
+			bs.set_corner_radius_all(15)
+			bs.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+			bs.shadow_size = 4
+			badge.add_theme_stylebox_override("panel", bs)
+			var count_lbl := Label.new()
+			count_lbl.text = "x%d" % copies
+			count_lbl.position = Vector2.ZERO
+			count_lbl.size = badge.size
+			count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			count_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			count_lbl.add_theme_font_size_override("font_size", 17)
+			count_lbl.add_theme_color_override("font_color", Color("fff0b8") if copies > 1 else Color("c9bcdc"))
+			count_lbl.add_theme_color_override("font_outline_color", Color("1a1025"))
+			count_lbl.add_theme_constant_override("outline_size", 4)
+			count_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			badge.add_child(count_lbl)
+			if copies > 1:  # одиночную карту значком не загромождаем
+				cell.add_child(badge)
+			grid.add_child(cell)
 
 	if shown_card_count == 0:
 		var empty_state = Label.new()
