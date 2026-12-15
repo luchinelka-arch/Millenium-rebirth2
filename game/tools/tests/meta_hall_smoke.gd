@@ -142,7 +142,7 @@ func _run_all() -> void:
 	_check("узел «Азарт» закрыт испытанием", gated != "" and not hall.archetype_open("dice"), gated)
 	game.meta["achievements"].append("dice_10")
 	hall.evaluate_challenges()
-	_check("испытание «Игрок в кости» засчитано", hall.challenge_done("ch_fate"))
+	_check("свершение «Игрок в кости» засчитано", hall.challenge_done("ch_fate"))
 	_check("после испытания узел «Азарт» куплен", str(hall.buy_node("a_dice")) == "" and hall.archetype_open("dice"))
 	_check("карта «Азарта» теперь открыта", _first_card_of(game, "dice") != "" and hall.card_unlocked(_first_card_of(game, "dice")))
 
@@ -171,7 +171,9 @@ func _run_all() -> void:
 	_check("обет v_hp ранг 3 принят", str(hall.set_vow("v_hp", 3)) == "")
 	_check("тяжесть = ранг × вес", hall.heat() == 3 * one_heat, str(hall.heat()))
 	var mult: float = hall.echo_mult_for(hall.heat())
-	_check("множитель Эха = 1 + тяжесть × 0.025", absf(mult - (1.0 + float(hall.heat()) * float(Content.ECHO_PER_HEAT))) < 0.0001, str(mult))
+	_check("Эхо растёт нелинейно: ранг 3 из 5 даёт 8.5%", absf(hall.vow_echo_pct("v_hp", 3) - 8.5) < 0.01, str(hall.vow_echo_pct("v_hp", 3)))
+	_check("множитель Эха = 1 + бонус обетов", absf(mult - (1.0 + hall.echo_total_pct() / 100.0)) < 0.0001, str(mult))
+	_check("бонус растёт всё быстрее: прибавка 5-го ранга больше 1-го", hall.vow_echo_pct("v_hp", 5) - hall.vow_echo_pct("v_hp", 4) > hall.vow_echo_pct("v_hp", 1))
 	var locked_vow := ""
 	for vid in Content.VOWS.keys():
 		if int(Content.VOWS[vid]["pack"]) > 0:
@@ -225,6 +227,26 @@ func _run_all() -> void:
 	var midas_out: Dictionary = await hall.resolve_card({"cost": 1, "arch": "gold", "dmg": 3, "dmg_per_gold": 2, "gold_cap": 8})
 	_check("Мидас: золотые карты на 25% сильнее → ceil(11×1.25) = 14", int(midas_out.get("dmg", 0)) == 14, str(midas_out.get("dmg", 0)))
 	game.player_race = ""
+
+
+	# ---------- испытания (бесплатные забеги)
+	_fresh(game)
+	_check("в Зале 8 испытаний", hall.trial_defs().size() == 8, str(hall.trial_defs().size()))
+	for t in hall.trial_defs():
+		_check("испытание %s: раса существует" % str(t["id"]), game.RACES.has(str(t["race"])), str(t["race"]))
+		var deck_ok := true
+		for cn in t["deck"]:
+			if not game.CARDS.has(str(cn)):
+				deck_ok = false
+		_check("испытание %s: все карты колоды есть в каталоге" % str(t["id"]), deck_ok)
+	_check("вне испытания пулы не ограничены", hall.trial_card_allowed("Бросок кости") and hall.trial_relic_allowed("Кость предка"))
+	game.run_stats = {"trial": "t_gambler"}
+	_check("испытание «Шулер» определяется по метке забега", hall.active_trial_id() == "t_gambler")
+	_check("пул испытания: карта чужого архетипа не проходит", not hall.trial_card_allowed("Удар"), "Удар")
+	game.run_stats = {}
+	hall.push_unlock("card", "Тест", "Карта", "описание", "ffffff", "")
+	_check("очередь «Открыто новое» отдаёт и очищает", hall.pop_unlocks().size() == 1 and hall.pop_unlocks().is_empty())
+	_check("бесплатный забег: статистика пуста", int(hall.trial_stat("t_gambler")["wins"]) == 0)
 
 	_finish()
 

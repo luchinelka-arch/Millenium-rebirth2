@@ -33,6 +33,8 @@ const MODULE_SCRIPTS := {
 	"heritage_ui": preload("res://scripts/ui/heritage_ui.gd"),
 	"hall": preload("res://scripts/systems/meta_hall_service.gd"),
 	"hall_ui": preload("res://scripts/ui/hall_ui.gd"),
+	"vow_gate_ui": preload("res://scripts/ui/vow_gate_ui.gd"),
+	"unlock_ui": preload("res://scripts/ui/unlock_ui.gd"),
 	"compendium": preload("res://scripts/ui/card_compendium_ui.gd"),
 	"player_stats": preload("res://scripts/ui/player_stats_ui.gd"),
 	"run_summary": preload("res://scripts/ui/run_summary_ui.gd"),

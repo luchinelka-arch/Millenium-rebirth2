@@ -451,6 +451,10 @@ func finish_run(outcome: String, ending: String) -> void:
 	var echo_mult: float = 1.0 + bonus("echo_pct") / 100.0
 	if hall_echo != null: echo_mult += float(hall_echo.vow_echo_mult()) - 1.0
 	var total: int = maxi(5, int(round(float(subtotal) * diff_mult * echo_mult)))
+	var trial_name := ""
+	if hall_echo != null and str(hall_echo.active_trial_id()) != "":
+		total = 0
+		trial_name = str(hall_echo.active_trial().get("name", ""))
 	var st: Dictionary = state()
 	st["echo"] = int(st["echo"]) + total
 	var life: Dictionary = st["life"]
@@ -506,12 +510,13 @@ func finish_run(outcome: String, ending: String) -> void:
 		life["win_streak"] = int(life.get("win_streak", 0)) + 1
 		life["best_win_streak"] = maxi(int(life.get("best_win_streak", 0)), int(life["win_streak"]))
 	var ach_run = _game._architecture_modules.get("achievements_v2")
-	if ach_run != null: ach_run.on_run_end(outcome, ending, life)
+	if ach_run != null and trial_name == "": ach_run.on_run_end(outcome, ending, life)
 	var relics_count: int = _game.relics.size()
 	var companions_count: int = _game.companions.size()
 	st["last_run"] = {
 		"outcome": outcome, "ending": ending, "race": race,
 		"heritage": str(_game._race_heritage(race)) if race != "" else "",
+		"trial": trial_name,
 		"difficulty": difficulty_name(), "cleared": cleared, "kills": kills, "bosses": bosses, "elites": elites,
 		"gold": int(qc.get("gold", 0)), "dmg_dealt": int(qc.get("dmg_dealt", 0)), "dmg_taken": int(rs.get("dmg_taken", 0)),
 		"cards": int(rs.get("cards", 0)), "potions": int(rs.get("potions", 0)), "turns": int(rs.get("turns", 0)),

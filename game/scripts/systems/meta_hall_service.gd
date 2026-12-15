@@ -15,6 +15,9 @@ const RARITY_RANK := {"common": 0, "uncommon": 0, "rare": 1, "epic": 2, "legenda
 const GOLD_HERITAGES := ["Наследие золота", "Наследие случая"]
 const IMMEDIATE_KEYS := ["gold", "potion", "max_hp", "flat_dmg", "stone", "regen", "draw", "energy_turn", "crit", "dodge", "thorns"]
 const HUMAN_HERITAGE := "Кровь людей"
+const ARCH_RU := {"dice": "Азарт", "gold": "Золото", "ice": "Лёд", "blood": "Кровь", "burn": "Пепел", "discard": "Отголоски", "curse": "Скверна", "poison": "Яд", "guard": "Страж", "strength": "Сила", "fire": "Огонь"}
+const TRIAL_KIND_RU := {"heritage": "Наследие", "rarity": "Редкость рас", "archetype": "Архетип", "relics": "Реликвии", "cards": "Карты", "vows": "Обеты", "heat_cap": "Тяжесть обетов", "wheel_pick": "Колесо судьбы", "perk": "Дар предков", "relic_gift": "Дар предков", "card_gift": "Дар предков", "forge_gift": "Дар предков"}
+const TRIAL_PENDING_SEC := 60.0
 
 var _node_index: Dictionary = {}
 var _battle: Dictionary = {}
@@ -32,6 +35,10 @@ func state() -> Dictionary:
 	for key in ["nodes", "chall", "arch", "relics", "cards", "archive", "win_heritages", "notices"]:
 		if not (st.get(key, null) is Array):
 			st[key] = []
+	if not (st.get("unlock_q", null) is Array):
+		st["unlock_q"] = []
+	if not (st.get("trials", null) is Dictionary):
+		st["trials"] = {}
 	for key2 in ["vows", "counters"]:
 		if not (st.get(key2, null) is Dictionary):
 			st[key2] = {}
@@ -150,7 +157,7 @@ func buy_node(node_id: String) -> String:
 	match node_state(node):
 		"owned": return "Уже изучено."
 		"locked": return "Сначала изучи соседний узел."
-		"gated": return "Нужно испытание: «%s»." % str(challenge_def(str(node["gate"])).get("name", "?"))
+		"gated": return "Нужно свершение: «%s»." % str(challenge_def(str(node["gate"])).get("name", "?"))
 	if _hs().in_combat_now():
 		return "Во время боя изучать узлы нельзя."
 	var cost: int = node_cost(node)
@@ -159,7 +166,12 @@ func buy_node(node_id: String) -> String:
 		return "Не хватает Эха предков: нужно %d." % cost
 	hs["echo"] = int(hs["echo"]) - cost
 	(state()["nodes"] as Array).append(node_id)
+	var nkind: String = str(node.get("kind", ""))
+	push_unlock("node", str(node["n"]), str(TRIAL_KIND_RU.get(nkind, "Зал предков")), str(node.get("d", "")), str(Content.BRANCHES[int(node["br"])]["color"]), str(node["n"]))
 	_game.unlock_achievement("hall_first")
+	if owned_count() >= Content.NODES.size():
+		_game.unlock_achievement("hall_all_nodes")
+	_check_arch_all()
 	if owned_count() >= 20:
 		_game.unlock_achievement("hall_20")
 	if _all_heritages_open():
@@ -253,6 +265,8 @@ func card_unlocked(card_name: String) -> bool:
 	return archetype_open(arch)
 
 func relic_open(relic_name: String) -> bool:
+	if not trial_relic_allowed(relic_name):
+		return false
 	if not (relic_name in Content.LOCKED_RELICS):
 		return true
 	if _has("relics", relic_name):
@@ -275,17 +289,45 @@ func grant_reward(reward: Dictionary, source: String) -> void:
 		var hs: Dictionary = _hs().state()
 		hs["echo"] = int(hs["echo"]) + int(reward["echo"])
 		parts.append("+%d Эха" % int(reward["echo"]))
+		push_unlock("echo", "+%d Эха предков" % int(reward["echo"]), "Эхо предков", source, "f2c53d", "")
 	for r in reward.get("relics", []):
 		_add_unique("relics", str(r))
 		parts.append("реликвия «%s»" % str(r))
+		var rd: Dictionary = _game.RELICS.get(str(r), {})
+		var rcol: Color = _game.RARITY_COLORS.get(str(rd.get("rarity", "common")), Color("b45adf"))
+		push_unlock("relic", str(r), "Реликвия", str(rd.get("desc", "")), rcol.to_html(false), str(r))
 	for a in reward.get("archetypes", []):
 		_add_unique("arch", str(a))
-		parts.append("архетип «%s»" % str(Content.ARCHETYPES.get(str(a), {}).get("title", a)))
+		var atitle: String = str(ARCH_RU.get(str(a), a))
+		parts.append("архетип «%s»" % atitle)
+		push_unlock("archetype", atitle, "Архетип", "В наградах и магазинах появятся карты этой школы.", "b57cff", atitle)
 	for c in reward.get("cards", []):
 		_add_unique("cards", str(c))
 		parts.append("карта «%s»" % str(c))
+		var cd: Dictionary = _game.CARDS.get(str(c), {})
+		var ccol: Color = _game.RARITY_COLORS.get(str(cd.get("rarity", "common")), Color("b45adf"))
+		push_unlock("card", str(c), "Карта", str(cd.get("desc", "")), ccol.to_html(false), str(c))
 	if not parts.is_empty():
 		_notice("%s: %s" % [source, ", ".join(parts)])
+	_check_arch_all()
+
+## Очередь окна «Открыто новое»: элементы хранятся в сохранении и показываются при ближайшей возможности.
+func push_unlock(kind: String, title: String, sub: String, desc: String, color: String, icon: String) -> void:
+	(state()["unlock_q"] as Array).append({"kind": kind, "title": title, "sub": sub, "desc": desc, "color": color, "icon": icon})
+
+func pop_unlocks() -> Array:
+	var q: Array = state()["unlock_q"]
+	var out: Array = q.duplicate(true)
+	if not q.is_empty():
+		q.clear()
+		_game.save_meta()
+	return out
+
+func _check_arch_all() -> void:
+	for a in Content.LOCKED_ARCHETYPES:
+		if not archetype_open(str(a)):
+			return
+	_game.unlock_achievement("arch_all")
 
 func on_achievement(ach_id: String) -> void:
 	if Content.ACH_REWARDS.has(ach_id):
@@ -307,7 +349,13 @@ func evaluate_challenges() -> void:
 
 func _complete_challenge(c: Dictionary) -> void:
 	(state()["chall"] as Array).append(str(c["id"]))
-	grant_reward(c["reward"], "Испытание «%s»" % str(c["name"]))
+	push_unlock("feat", str(c["name"]), "Свершение", str(c.get("desc", "")), "f2c53d", str(c["name"]))
+	grant_reward(c["reward"], "Свершение «%s»" % str(c["name"]))
+	var done: int = (state()["chall"] as Array).size()
+	if done >= 5:
+		_game.unlock_achievement("feat_5")
+	if done >= Content.CHALLENGES.size():
+		_game.unlock_achievement("feat_all")
 	_game.save_meta()
 
 func archive_count(src: String) -> int:
@@ -367,6 +415,8 @@ func heat() -> int:
 	return heat_of(state()["vows"])
 
 func echo_mult_for(h: int) -> float:
+	if h == heat():
+		return 1.0 + echo_total_pct() / 100.0
 	return 1.0 + float(h) * float(Content.ECHO_PER_HEAT)
 
 func set_vow(vid: String, rank: int) -> String:
@@ -408,13 +458,52 @@ func _vow_value(effect: String) -> int:
 		var v: Dictionary = Content.VOWS[str(vid)]
 		if str(v["effect"]) == effect:
 			total += int(rv[vid]) * int(v["per"])
-	return total
+	return total + trial_mod(effect)
 
 func run_heat() -> int:
 	return heat_of(run_vows())
 
 func vow_echo_mult() -> float:
-	return echo_mult_for(run_heat())
+	return 1.0 + _echo_pct_of(run_vows()) / 100.0
+
+## Доля полного бонуса обета для ранга rank из max_rank (кривая из Content.ECHO_RANK_CURVE, 0..1).
+func _curve_at(rank: int, max_rank: int) -> float:
+	var curve: Array = Content.ECHO_RANK_CURVE
+	if max_rank <= 0 or curve.size() < 2:
+		return 0.0
+	var pos: float = clampf(float(rank) / float(max_rank), 0.0, 1.0) * float(curve.size() - 1)
+	var lo: int = clampi(int(floor(pos)), 0, curve.size() - 1)
+	var hi: int = mini(lo + 1, curve.size() - 1)
+	return lerpf(float(curve[lo]), float(curve[hi]), pos - float(lo))
+
+## Процент Эха, который даёт обет vid на ранге rank. Низкие ранги дают мало, последние — много.
+func vow_echo_pct(vid: String, rank: int) -> float:
+	var v: Dictionary = Content.VOWS.get(vid, {})
+	if v.is_empty() or rank <= 0:
+		return 0.0
+	var full: float = float(int(v["heat"]) * int(v["max"])) * float(Content.ECHO_FULL_PER_HEAT)
+	return full * _curve_at(clampi(rank, 0, int(v["max"])), int(v["max"]))
+
+## Для экрана обетов: total_pct — бонус текущего ранга, next_pct — прибавка за следующий ранг.
+func vow_echo_info(vid: String, rank: int) -> Dictionary:
+	var v: Dictionary = Content.VOWS.get(vid, {})
+	if v.is_empty():
+		return {"total_pct": 0.0, "next_pct": 0.0}
+	var cur: float = vow_echo_pct(vid, rank)
+	var nxt: float = 0.0
+	if rank < int(v["max"]):
+		nxt = vow_echo_pct(vid, rank + 1) - cur
+	return {"total_pct": cur, "next_pct": nxt}
+
+func _echo_pct_of(vows: Dictionary) -> float:
+	var total := 0.0
+	for vid in vows.keys():
+		total += vow_echo_pct(str(vid), int(vows[vid]))
+	return total
+
+## Суммарная прибавка к Эху (в процентах) от обетов, выбранных сейчас в меню.
+func echo_total_pct() -> float:
+	return _echo_pct_of(state()["vows"])
 
 func perk_bonus(key: String) -> float:
 	var total := 0.0
@@ -449,6 +538,9 @@ func apply_run_start() -> void:
 	_apply_vows_at_start(vows)
 	if heat_of(vows) > 0:
 		_game.unlock_achievement("vow_first")
+	for vid2 in vows.keys():
+		if int(vows[vid2]) >= int(Content.VOWS[str(vid2)]["max"]):
+			_game.unlock_achievement("vow_max_rank")
 	_game.update_ui()
 
 func _relic_candidates(max_rank: int, school: bool) -> Array:
@@ -906,10 +998,194 @@ func _resolve_gold(out: Dictionary) -> void:
 	for k in ["dmg_per_gold", "block_per_gold", "heal_per_gold", "spend", "dmg_per_spent", "block_per_spent", "heal_per_spent", "gold_gain", "interest", "gold_aura", "gold_cap"]:
 		out.erase(k)
 
+
+# ------------------------------------------------------------------ испытания (бесплатные забеги)
+
+func trial_defs() -> Array:
+	return Content.TRIALS
+
+func trial_def(tid: String) -> Dictionary:
+	for t in Content.TRIALS:
+		if str(t["id"]) == tid:
+			return t
+	return {}
+
+func trial_stat(tid: String) -> Dictionary:
+	var row: Variant = state()["trials"].get(tid, {})
+	if not (row is Dictionary):
+		return {"wins": 0, "best_floor": 0}
+	return {"wins": int(row.get("wins", 0)), "best_floor": int(row.get("best_floor", 0))}
+
+func trial_done(tid: String) -> bool:
+	return int(trial_stat(tid)["wins"]) > 0
+
+func trials_done_count() -> int:
+	var n := 0
+	for t in Content.TRIALS:
+		if trial_done(str(t["id"])):
+			n += 1
+	return n
+
+## Идёт ли сейчас испытание (его id записан в статистике забега). Пусто — обычный забег.
+func active_trial_id() -> String:
+	return str(_game.run_stats.get("trial", ""))
+
+func active_trial() -> Dictionary:
+	var tid: String = active_trial_id()
+	return trial_def(tid) if tid != "" else {}
+
+func can_start_trial() -> String:
+	if _game.player_race != "" and not _hs().run_is_over():
+		return "Сначала закончите текущий забег."
+	return ""
+
+## Запоминает выбранное испытание. Забег начнёт экран через _game._leave_title_and_start(true),
+## а apply_trial_start() подхватит метку, как только игра создаст пустой забег.
+func start_trial(tid: String) -> String:
+	var err: String = can_start_trial()
+	if err != "":
+		return err
+	if trial_def(tid).is_empty():
+		return "Испытание не найдено."
+	state()["pending_trial"] = {"id": tid, "stamp": Time.get_unix_time_from_system()}
+	_game.save_meta()
+	return ""
+
+## Метка ожидающего испытания (снимается при старте забега или по таймауту).
+func pending_trial_id() -> String:
+	var p: Variant = state().get("pending_trial", null)
+	if not (p is Dictionary):
+		return ""
+	if Time.get_unix_time_from_system() - float(p.get("stamp", 0.0)) > TRIAL_PENDING_SEC:
+		state().erase("pending_trial")
+		return ""
+	return str(p.get("id", ""))
+
+func cancel_pending_trial() -> void:
+	if state().has("pending_trial"):
+		state().erase("pending_trial")
+		_game.save_meta()
+
+## Вызывается вместо выбора расы, если запущено испытание. Возвращает true, если испытание применено.
+func apply_trial_start() -> bool:
+	var tid: String = pending_trial_id()
+	if tid == "":
+		return false
+	var t: Dictionary = trial_def(tid)
+	state().erase("pending_trial")
+	if t.is_empty():
+		return false
+	_game.run_stats["trial"] = tid
+	_game.run_stats["vows"] = {}
+	_game.run_stats["heat"] = 0
+	var rname: String = str(t["race"])
+	_game.player_race = rname
+	_game.deck = (t["deck"] as Array).duplicate()
+	_game.hand.clear()
+	_game.discard.clear()
+	_game.exhaust_pile.clear()
+	_game.starter_deck_seeded = true
+	_game._apply_race(rname)
+	var progress: Dictionary = _game._ensure_race_progress(rname)
+	progress["points"] = int(progress.get("points", 0)) + 1
+	_game._store_race_progress(rname, progress)
+	_game._apply_saved_race_progress()
+	_game._architecture_modules["heritage"].apply_all()
+	var mods: Dictionary = t.get("mods", {})
+	var curses: int = int(mods.get("curse_cards", 0))
+	for i in curses:
+		_game.deck.append("Проклятие")
+	var sr: String = str(t.get("start_relic", ""))
+	if sr != "" and _game.RELICS.has(sr) and not (sr in _game.relics):
+		_game._obtain_relic(sr)
+	_battle = {}
+	return true
+
+## Значение усложнения испытания (те же ключи, что у эффектов обетов).
+func trial_mod(effect: String) -> int:
+	var t: Dictionary = active_trial()
+	if t.is_empty():
+		return 0
+	return int((t["mods"] as Dictionary).get(effect, 0))
+
+## Разрешена ли карта наградами текущего испытания. Вне испытания всегда true.
+func trial_card_allowed(card_name: String) -> bool:
+	var t: Dictionary = active_trial()
+	if t.is_empty():
+		return true
+	var base: String = card_name.trim_suffix("+")
+	if base in (t["pool_cards"] as Array):
+		return true
+	if not _game.CARDS.has(base):
+		return false
+	var info: Dictionary = _game.CARDS[base]
+	if bool(info.get("curse", false)):
+		return false
+	return str(info.get("arch", "")) in (t["pool_arch"] as Array)
+
+## Разрешена ли реликвия наградами текущего испытания.
+func trial_relic_allowed(relic_name: String) -> bool:
+	var t: Dictionary = active_trial()
+	if t.is_empty():
+		return true
+	if relic_name in (t["relics"] as Array):
+		return true
+	if not _game.RELICS.has(relic_name):
+		return false
+	return str(_game.RELICS[relic_name].get("arch", "")) in (t["relic_arch"] as Array)
+
+## Проверяется после каждой победы над боссом. true — испытание завершено, обычную награду выдавать не надо.
+func finish_trial_if_done() -> bool:
+	var t: Dictionary = active_trial()
+	if t.is_empty() or _game.run_finished:
+		return false
+	if int(_game.quest_counters.get("boss_kills", 0)) < int(t["bosses"]):
+		return false
+	_game.run_finished = true
+	_game.busy = true
+	_game.delete_save_file()
+	_hs().finish_run("win", "")
+	# Тот же путь, что у концовок: сначала экран итогов (с наградой за испытание), затем меню.
+	_game._architecture_modules["story"]._finish_ending_comic(false)
+	return true
+
+## Итог забега-испытания. Победа засчитывается, если побеждено нужное число боссов.
+func on_trial_end(outcome: String, rs: Dictionary) -> Dictionary:
+	var t: Dictionary = active_trial()
+	if t.is_empty():
+		return {}
+	var tid: String = str(t["id"])
+	var bosses: int = int(_game.quest_counters.get("boss_kills", 0))
+	var cleared: int = clampi(int(_game.floor_num) - 1, 0, int(_game.MAX_FLOORS))
+	var row: Dictionary = {"wins": int(trial_stat(tid)["wins"]), "best_floor": int(trial_stat(tid)["best_floor"])}
+	row["best_floor"] = maxi(int(row["best_floor"]), cleared)
+	var won: bool = outcome == "win" or bosses >= int(t["bosses"])
+	var first: bool = won and int(row["wins"]) == 0
+	if won:
+		row["wins"] = int(row["wins"]) + 1
+	state()["trials"][tid] = row
+	if first:
+		push_unlock("trial", str(t["name"]), "Испытание пройдено", "Первое прохождение: награда получена.", str(t["color"]), str(t["name"]))
+		grant_reward(t["reward"], "Испытание «%s»" % str(t["name"]))
+		_game.unlock_achievement("trial_first")
+		_game.unlock_achievement(str(t["ach"]))
+		var n: int = trials_done_count()
+		if n >= 3:
+			_game.unlock_achievement("trial_3")
+		if n >= Content.TRIALS.size():
+			_game.unlock_achievement("trial_all")
+	evaluate_challenges()
+	_game.save_meta()
+	return {"won": won, "first": first, "bosses": bosses, "need": int(t["bosses"])}
+
 # ------------------------------------------------------------------ конец забега
 
 func on_run_end(outcome: String, ending: String, race: String, rs: Dictionary) -> void:
 	var st: Dictionary = state()
+	if active_trial_id() != "":
+		on_trial_end(outcome, rs)
+		_game.save_meta()
+		return
 	var h: int = int(rs.get("heat", 0))
 	if h > int(st["heat_best"]):
 		st["heat_best"] = h
@@ -919,6 +1195,9 @@ func on_run_end(outcome: String, ending: String, race: String, rs: Dictionary) -
 			(st["win_heritages"] as Array).append(hname)
 		if h >= 10:
 			_game.unlock_achievement("vow_heat_10")
+		var rv_pct: float = _echo_pct_of(rs.get("vows", {}) if rs.get("vows", {}) is Dictionary else {})
+		if rv_pct >= 50.0:
+			_game.unlock_achievement("vow_echo_50")
 		if race == "Мидас": _game.unlock_achievement("midas_win")
 		if race == "Шулер": _game.unlock_achievement("gambler_win")
 	for c in Content.CHALLENGES:
