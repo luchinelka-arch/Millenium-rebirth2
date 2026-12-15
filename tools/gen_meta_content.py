@@ -59,6 +59,22 @@ def const_list(name, lst):
     return "\n".join(out)
 
 
+def _base_names():
+    """Имена карт, реликвий и рас базового каталога (читаем game_catalog_v55_3.gd)."""
+    import re
+    path = os.path.join(HERE, "..", "game", "scripts", "data", "game_catalog_v55_3.gd")
+    txt = open(path, encoding="utf-8").read()
+
+    def block(name):
+        i = txt.index("const %s" % name)
+        j = txt.index("\n}\n", i)
+        return txt[i:j]
+    cards = set(re.findall(r'^\s*"([^"]+)"\s*:\s*\{', block("CARDS"), re.M))
+    relics = set(re.findall(r'^\s*"([^"]+)"\s*:\s*\{', block("RELICS"), re.M))
+    races = set(re.findall(r'^\s*"([^"]+)"\s*:\s*\{"rarity"', block("RACES"), re.M))
+    return cards, relics, races
+
+
 def validate():
     errs = []
     ids = [n["id"] for n in M.NODES]
@@ -111,6 +127,44 @@ def validate():
         for c in a["reward"].get("cards", []):
             if c not in allc:
                 errs.append("Архив %s: нет карты %s" % (a["id"], c))
+    base_cards, base_relics, base_races = _base_names()
+    all_cards = set(allc) | base_cards
+    all_relics = set(M.RELICS) | base_relics
+    all_races = set(M.RACES) | base_races
+    ach_ids = set(M.ACHIEVEMENTS)
+    tids = set()
+    for t in M.TRIALS:
+        tid = t["id"]
+        if tid in tids:
+            errs.append("повтор id испытания %s" % tid)
+        tids.add(tid)
+        if t["race"] not in all_races:
+            errs.append("испытание %s: нет расы %s" % (tid, t["race"]))
+        if len(t["deck"]) != 10:
+            errs.append("испытание %s: в колоде %d карт вместо 10" % (tid, len(t["deck"])))
+        for c in t["deck"]:
+            if c not in all_cards:
+                errs.append("испытание %s: нет карты %s" % (tid, c))
+        for r in t["relics"] + [t["start_relic"]]:
+            if r not in all_relics:
+                errs.append("испытание %s: нет реликвии %s" % (tid, r))
+        for r in t["reward"].get("relics", []):
+            if r not in all_relics:
+                errs.append("испытание %s: нет награды-реликвии %s" % (tid, r))
+        for c in t["reward"].get("cards", []):
+            if c not in all_cards:
+                errs.append("испытание %s: нет награды-карты %s" % (tid, c))
+        if t["ach"] not in ach_ids:
+            errs.append("испытание %s: нет достижения %s" % (tid, t["ach"]))
+        for key in t["mods"]:
+            if not any(v["effect"] == key for v in M.VOWS.values()):
+                errs.append("испытание %s: неизвестное усложнение %s" % (tid, key))
+        if not (1 <= t["bosses"] <= 8):
+            errs.append("испытание %s: странное число боссов" % tid)
+    if len(M.ECHO_RANK_CURVE) != 6 or M.ECHO_RANK_CURVE[0] != 0.0 or M.ECHO_RANK_CURVE[-1] != 1.0:
+        errs.append("кривая Эха должна идти от 0.0 до 1.0 из 6 значений")
+    if any(b < a for a, b in zip(M.ECHO_RANK_CURVE, M.ECHO_RANK_CURVE[1:])):
+        errs.append("кривая Эха должна не убывать")
     for name, tree in M.RACE_TREES.items():
         cnt = sum(len(b["tiers"]) for b in tree["branches"])
         if cnt != 16:
@@ -180,9 +234,13 @@ def render():
     out.append(const_dict("VOWS", M.VOWS))
     out.append("")
     out.append("const ECHO_PER_HEAT := %s" % gd(M.ECHO_PER_HEAT))
+    out.append("const ECHO_RANK_CURVE := %s" % gd(M.ECHO_RANK_CURVE))
+    out.append("const ECHO_FULL_PER_HEAT := %s" % gd(M.ECHO_FULL_PER_HEAT))
     out.append("const BASE_HEAT_CAP := %d" % M.BASE_HEAT_CAP)
     out.append("")
     out.append(const_list("CHALLENGES", M.CHALLENGES))
+    out.append("")
+    out.append(const_list("TRIALS", M.TRIALS))
     out.append("")
     out.append(const_list("ARCHIVE", M.ARCHIVE))
     out.append("")

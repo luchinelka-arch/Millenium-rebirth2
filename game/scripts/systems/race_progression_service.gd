@@ -24,6 +24,7 @@ func _card_allowed_for_selected_heritage(card_name: String) -> bool:
 	var owner = _game._heritage_owner_for_card(card_name)
 	var hall_card: Variant = _game._architecture_modules.get("hall")
 	if hall_card != null and not hall_card.card_unlocked(card_name): return false
+	if hall_card != null and not hall_card.trial_card_allowed(card_name): return false
 	if owner.is_empty() or _game.player_race == "":
 		return true
 	return _game._race_heritage(_game.player_race) == owner

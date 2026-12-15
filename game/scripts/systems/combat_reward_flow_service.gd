@@ -91,6 +91,9 @@ func win_floor() -> void:
 	_game.check_quests()
 	_game.save_meta()
 	_game.map_force_elite = false
+	var hall_trial: Variant = _game._architecture_modules.get("hall")
+	if hall_trial != null and hall_trial.finish_trial_if_done():
+		return
 	_game.save_run_file()
 
 	if _game.floor_num > _game.MAX_FLOORS:

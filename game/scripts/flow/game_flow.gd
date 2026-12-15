@@ -89,6 +89,12 @@ func show_title_screen() -> void:
 		root.add_child(item)
 		_game._reveal_title_button(item, 0.10 + 0.08 * index)
 		index += 1
+	# «Открыто новое»: показать накопленные разблокировки (после итогов забега и испытаний).
+	var unlock_title: Variant = _game._architecture_modules.get("unlock_ui")
+	if unlock_title != null and unlock_title.has_method("show_pending"):
+		_game.get_tree().create_timer(0.8).timeout.connect(func() -> void:
+			if _game.title_screen_layer != null and is_instance_valid(_game.title_screen_layer):
+				unlock_title.show_pending())
 
 func _leave_title_and_start(new_run: bool) -> void:
 	if _game.title_screen_layer and is_instance_valid(_game.title_screen_layer):
@@ -501,7 +507,23 @@ func start_run(is_new_run: bool = true) -> void:
 			_game.start_turn()
 		else:
 			_game.show_map()
-	else: _game.show_race_chooser() # РАСЫ: выбор расы при старте каждого забега (и для старых сейвов без расы)
+	else:
+		var hall_tr: Variant = _game._architecture_modules.get("hall")
+		if hall_tr != null and hall_tr.apply_trial_start():
+			# ИСПЫТАНИЕ: раса, колода и реликвия заданы заранее, выбор расы пропускается.
+			_game.save_meta()
+			_game.save_run_file()
+			_game.update_ui()
+			var trial_info: Dictionary = hall_tr.active_trial()
+			_game._show_dialogue("Испытание «%s». %s" % [str(trial_info.get("name", "")), str(trial_info.get("race_desc", ""))], 4.0)
+			_game.show_intro()
+		else:
+			# ОБЕТЫ: сначала экран обетов (стиль «Договора наказаний»), затем выбор расы.
+			var gate: Variant = _game._architecture_modules.get("vow_gate_ui")
+			if gate != null:
+				gate.show_gate(func() -> void: _game.show_race_chooser())
+			else:
+				_game.show_race_chooser() # РАСЫ: выбор расы при старте каждого забега (и для старых сейвов без расы)
 func _finish_encounter_to_map(overlay: Control = null) -> void:
 	# Идемпотентный выход: повторный клик/сигнал не запускает два перехода.
 	if _game._encounter_return_pending:
