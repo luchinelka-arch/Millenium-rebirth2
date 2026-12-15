@@ -732,6 +732,31 @@ var _crown_msg_ok: bool = true
 func _heritage_svc() -> Variant:
 	return _game._architecture_modules.get("heritage")
 
+## V92: кадр портрета расы «по голове»: ширина целиком, высота по пропорции окна,
+## начало чуть ниже верхнего края (портреты 504×918 — лицо в верхней трети).
+func _portrait_head(tex: Texture2D, box: Vector2) -> Texture2D:
+	if tex == null:
+		return null
+	var key: String = "head:%d:%d:%d" % [tex.get_rid().get_id(), int(box.x), int(box.y)]
+	if _art_cache.has(key):
+		return _art_cache[key] as Texture2D
+	var tw: float = float(tex.get_width())
+	var th: float = float(tex.get_height())
+	var out: Texture2D = tex
+	if tw > 0.0 and th > 0.0:
+		var ch: float = tw * box.y / box.x
+		var rw: float = tw
+		if ch > th:
+			ch = th
+			rw = th * box.x / box.y
+		var y0: float = clampf(th * 0.06, 0.0, th - ch)
+		var at := AtlasTexture.new()
+		at.atlas = tex
+		at.region = Rect2((tw - rw) * 0.5, y0, rw, ch)
+		out = at
+	_art_cache[key] = out
+	return out
+
 func _race_portrait(rname: String) -> Texture2D:
 	var key: String = "race:" + rname
 	if not _art_cache.has(key):
@@ -835,8 +860,8 @@ func _build_crowns() -> void:
 		if pic != null:
 			var pr := TextureRect.new()
 			pr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			pr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			pr.texture = pic
+			pr.stretch_mode = TextureRect.STRETCH_SCALE
+			pr.texture = _portrait_head(pic, Vector2(cw - 16.0, 190.0))
 			pr.position = Vector2(x + 8.0, y + 8.0)
 			pr.size = Vector2(cw - 16.0, 190.0)
 			pr.clip_contents = true
@@ -892,8 +917,8 @@ func _build_crown_detail(hs: Variant) -> void:
 	if pic != null:
 		var pr := TextureRect.new()
 		pr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		pr.texture = pic
+		pr.stretch_mode = TextureRect.STRETCH_SCALE
+		pr.texture = _portrait_head(pic, Vector2(DETAIL_SZ.x - 32.0, 300.0))
 		pr.position = Vector2(ox + 16.0, oy + 16.0)
 		pr.size = Vector2(DETAIL_SZ.x - 32.0, 300.0)
 		pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1192,34 +1217,17 @@ func _close_pick_layer() -> void:
 	_pick_layer = null
 
 func _option_card(layer: Control, opt: Dictionary, rect: Rect2) -> Button:
-	# V91: карточка выбора с медальоном-иконкой (реликвия — своя картинка, дар — медальон Зала).
+	# V92: медальон-иконка строго внутри круга (circle_icon обрезает картинку по кругу).
 	var rarity: String = str(opt.get("rarity", "common"))
 	var col: Color = _game.RARITY_COLORS.get(rarity, Color("b45adf"))
 	layer.add_child(_panel(rect, col, Color(0.05, 0.035, 0.1, 0.95)))
-	var tex: Texture2D = _option_icon(opt, col)
+	var info: Dictionary = _option_icon(opt, col)
+	var tex: Texture2D = info.get("tex") as Texture2D
 	var top: float = 14.0
 	if tex != null:
-		var ring := Panel.new()
-		ring.position = rect.position + Vector2(rect.size.x * 0.5 - 62.0, 16.0)
-		ring.size = Vector2(124, 124)
-		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var rs := StyleBoxFlat.new()
-		rs.bg_color = Color(0.02, 0.015, 0.05, 1.0)
-		rs.border_color = col
-		rs.set_border_width_all(3)
-		rs.set_corner_radius_all(62)
-		rs.shadow_color = Color(col.r, col.g, col.b, 0.45)
-		rs.shadow_size = 14
-		ring.add_theme_stylebox_override("panel", rs)
-		layer.add_child(ring)
-		var ic := TextureRect.new()
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.texture = tex
-		ic.position = ring.position + Vector2(12, 12)
-		ic.size = Vector2(100, 100)
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		layer.add_child(ic)
+		var d: float = 124.0
+		var c: Vector2 = rect.position + Vector2(rect.size.x * 0.5, 16.0 + d * 0.5)
+		layer.add_child(circle_icon(tex, c, d, col, bool(info.get("framed", false))))
 		top = 150.0
 	layer.add_child(_title(str(opt["name"]), 24, INK, Rect2(rect.position + Vector2(16, top), Vector2(rect.size.x - 32.0, 60))))
 	var desc_y: float = top + 66.0
@@ -1228,18 +1236,106 @@ func _option_card(layer: Control, opt: Dictionary, rect: Rect2) -> Button:
 	layer.add_child(b)
 	return b
 
-func _option_icon(opt: Dictionary, col: Color) -> Texture2D:
+## V92: медальоны даров Колеса предков (готовые круглые картинки из hall_nodes).
+const BOON_ICONS := {
+	"b_gold": "g_gold1", "b_potion": "g_pot1", "b_hp": "g_hp2", "b_atk": "g_atk",
+	"b_block": "g_blk", "b_relic_c": "g_rel1", "b_upgrade": "g_forge", "b_regen": "g_hp3",
+	"b_gold2": "g_gold3", "b_hp2": "g_hp1", "b_relic_r": "g_rel2", "b_card_r": "g_card",
+	"b_crit": "h_elf", "b_potion2": "g_pot2", "b_relic_e": "g_rel4", "b_card_e": "g_relS",
+	"b_draw": "e_rev", "b_energy": "rr_leg",
+}
+
+## Возвращает {"tex": Texture2D, "framed": bool}: framed = у картинки уже есть своя круглая рамка.
+func _option_icon(opt: Dictionary, col: Color) -> Dictionary:
 	var nm: String = str(opt.get("name", ""))
+	var bid: String = str(opt.get("id", ""))
+	if BOON_ICONS.has(bid):
+		var bp: String = "res://assets/ui/hall_nodes/%s.png" % str(BOON_ICONS[bid])
+		if ResourceLoader.exists(bp):
+			return {"tex": load(bp) as Texture2D, "framed": true}
 	if _game.RELICS.has(nm):
 		var t: Texture2D = _game.RelicIconLibrary.get_relic_icon(nm)
 		if t == null:
 			t = _game._relic_art_texture(nm, str(opt.get("rarity", "common")))
-		return t
+		return {"tex": t, "framed": false}
 	if _game.RACES.has(nm):
-		return _race_portrait(nm)
+		return {"tex": _race_portrait(nm), "framed": false, "portrait": true}
 	if opt.has("icon_path") and ResourceLoader.exists(str(opt["icon_path"])):
-		return load(str(opt["icon_path"])) as Texture2D
-	return _game.make_game_icon_art(nm, "talent", col, "boon")
+		return {"tex": load(str(opt["icon_path"])) as Texture2D, "framed": false}
+	return {"tex": _game.make_game_icon_art(nm, "talent", col, "boon"), "framed": false}
+
+const CIRCLE_MASK_SHADER := [
+	"shader_type canvas_item;",
+	"uniform float feather = 0.02;",
+	"uniform vec2 focus = vec2(0.5, 0.5);",
+	"uniform float zoom = 1.0;",
+	"void fragment() {",
+	"\tvec2 uv = (UV - 0.5) / zoom + focus;",
+	"\tvec4 c = texture(TEXTURE, clamp(uv, vec2(0.0), vec2(1.0)));",
+	"\tfloat r = distance(UV, vec2(0.5));",
+	"\tc.a *= 1.0 - smoothstep(0.5 - feather, 0.5, r);",
+	"\tCOLOR = c * COLOR;",
+	"}",
+]
+var _circle_shader: Shader = null
+
+func circle_shader() -> Shader:
+	if _circle_shader == null:
+		_circle_shader = Shader.new()
+		_circle_shader.code = "\n".join(PackedStringArray(CIRCLE_MASK_SHADER))
+	return _circle_shader
+
+## V92: иконка в круге фиксированного диаметра d с центром c. Картинка жёстко
+## вписана в квадрат d×d и обрезана кругом, поэтому за кольцо не выходит.
+## framed — у картинки своя рамка: рисуем только мягкое свечение позади.
+## focus/zoom — какую часть картинки показать (для портретов — лицо сверху).
+func circle_icon(tex: Texture2D, c: Vector2, d: float, col: Color, framed: bool = false, focus: Vector2 = Vector2(0.5, 0.5), zoom: float = 1.0) -> Control:
+	var holder := Control.new()
+	holder.position = c - Vector2(d, d) * 0.5
+	holder.size = Vector2(d, d)
+	holder.custom_minimum_size = Vector2(d, d)
+	holder.clip_contents = false
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ring := Panel.new()
+	ring.position = Vector2.ZERO
+	ring.size = Vector2(d, d)
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rs := StyleBoxFlat.new()
+	rs.bg_color = Color(0.02, 0.015, 0.05, 0.0 if framed else 1.0)
+	rs.border_color = col
+	rs.set_border_width_all(0 if framed else 3)
+	rs.set_corner_radius_all(int(d * 0.5))
+	rs.shadow_color = Color(col.r, col.g, col.b, 0.40)
+	rs.shadow_size = 14
+	ring.add_theme_stylebox_override("panel", rs)
+	holder.add_child(ring)
+	var inset: float = 0.0 if framed else 6.0
+	# Картинка родного размера, уменьшенная масштабом: размер не «раздувается».
+	var ic := TextureRect.new()
+	ic.texture = tex
+	ic.position = Vector2(inset, inset)
+	var tsz: Vector2 = Vector2(maxf(1.0, float(tex.get_width())), maxf(1.0, float(tex.get_height())))
+	ic.scale = Vector2((d - inset * 2.0) / tsz.x, (d - inset * 2.0) / tsz.y)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sm := ShaderMaterial.new()
+	sm.shader = circle_shader()
+	sm.set_shader_parameter("focus", focus)
+	sm.set_shader_parameter("zoom", zoom)
+	ic.material = sm
+	holder.add_child(ic)
+	if not framed:
+		var rim := Panel.new()
+		rim.position = Vector2.ZERO
+		rim.size = Vector2(d, d)
+		rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var rr := StyleBoxFlat.new()
+		rr.draw_center = false
+		rr.border_color = col
+		rr.set_border_width_all(3)
+		rr.set_corner_radius_all(int(d * 0.5))
+		rim.add_theme_stylebox_override("panel", rr)
+		holder.add_child(rim)
+	return holder
 
 ## Выбор одного из вариантов. Возвращает номер выбранного.
 func pick_one(title: String, sub: String, options: Array, can_reroll: bool) -> int:
@@ -1287,14 +1383,18 @@ func show_wheel_result(title: String, options: Array, can_reroll: bool) -> Dicti
 		var rarity: String = str(opt.get("rarity", "common"))
 		var col: Color = _game.RARITY_COLORS.get(rarity, Color("b45adf"))
 		var rect := Rect2(x0 + float(i) * (w + gap), 260.0, w, 360.0)
+		rect.size.y = 400.0
 		layer.add_child(_panel(rect, col, Color(0.05, 0.035, 0.1, 0.95)))
-		layer.add_child(_title(str(opt["name"]), 26, INK, Rect2(rect.position + Vector2(16, 14), Vector2(w - 32.0, 70))))
-		layer.add_child(_label(str(opt["desc"]), 19, TEXT, Rect2(rect.position + Vector2(16, 100), Vector2(w - 32.0, 240)), HORIZONTAL_ALIGNMENT_CENTER, true))
-	var ok := _button("ПРИНЯТЬ", GREEN, Rect2((_game.VW - 360.0) * 0.5 - (280.0 if can_reroll else 0.0), 680.0, 360.0, 60), 24)
+		var wi: Dictionary = _option_icon(opt, col)
+		if wi.get("tex") != null:
+			layer.add_child(circle_icon(wi["tex"] as Texture2D, rect.position + Vector2(w * 0.5, 78.0), 120.0, col, bool(wi.get("framed", false))))
+		layer.add_child(_title(str(opt["name"]), 26, INK, Rect2(rect.position + Vector2(16, 148), Vector2(w - 32.0, 60))))
+		layer.add_child(_label(str(opt["desc"]), 19, TEXT, Rect2(rect.position + Vector2(16, 214), Vector2(w - 32.0, 170)), HORIZONTAL_ALIGNMENT_CENTER, true))
+	var ok := _button("ПРИНЯТЬ", GREEN, Rect2((_game.VW - 360.0) * 0.5 - (280.0 if can_reroll else 0.0), 700.0, 360.0, 60), 24)
 	ok.pressed.connect(func() -> void: picked.emit({"reroll": false}))
 	layer.add_child(ok)
 	if can_reroll:
-		var rr := _button("ПЕРЕКРУТИТЬ (1 раз)", VIOLET, Rect2((_game.VW - 360.0) * 0.5 + 280.0, 680.0, 360.0, 60), 22)
+		var rr := _button("ПЕРЕКРУТИТЬ (1 раз)", VIOLET, Rect2((_game.VW - 360.0) * 0.5 + 280.0, 700.0, 360.0, 60), 22)
 		rr.pressed.connect(func() -> void: picked.emit({"reroll": true}))
 		layer.add_child(rr)
 	var res: Dictionary = await picked

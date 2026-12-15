@@ -111,7 +111,7 @@ func embers(parent: Node, pos: Vector2, width: float, amount: int = 40) -> CPUPa
 	return p
 
 ## Медленный клубящийся дым.
-func smoke(parent: Node, pos: Vector2, width: float, amount: int = 14, tint: Color = Color(0.55, 0.45, 0.65), rise: float = 26.0, size_scale: float = 1.0) -> CPUParticles2D:
+func smoke(parent: Node, pos: Vector2, width: float, amount: int = 14, tint: Color = Color(0.55, 0.45, 0.65), rise: float = 26.0, size_scale: float = 1.0, density: float = 0.32, glow_add: bool = false) -> CPUParticles2D:
 	var p := _base(parent, "FxSmoke", pos)
 	p.texture = _puff_texture()
 	p.amount = amount
@@ -132,7 +132,10 @@ func smoke(parent: Node, pos: Vector2, width: float, amount: int = 14, tint: Col
 	curve.add_point(Vector2(0.0, 0.35))
 	curve.add_point(Vector2(1.0, 1.0))
 	p.scale_amount_curve = curve
-	p.color_ramp = _gradient([Color(tint.r, tint.g, tint.b, 0.0), Color(tint.r, tint.g, tint.b, 0.32), Color(tint.r, tint.g, tint.b, 0.0)])
+	p.color_ramp = _gradient([Color(tint.r, tint.g, tint.b, 0.0), Color(tint.r, tint.g, tint.b, density), Color(tint.r, tint.g, tint.b, 0.0)])
+	if glow_add:
+		# V92: подсвеченный дым (сложение цвета) — заметен даже на очень тёмном фоне.
+		p.material = _additive()
 	p.emitting = true
 	return p
 
@@ -278,7 +281,10 @@ func _biome_effects(layer: Node2D, biome: int) -> void:
 			drips(layer, Color("8fb6e8"), 16)
 			glow(layer, Vector2(vw * 0.30, vh * 0.22), 90.0, Color("ffb060"), 0.26)
 			glow(layer, Vector2(vw * 0.68, vh * 0.22), 90.0, Color("ffb060"), 0.26)
-			smoke(layer, Vector2(vw * 0.5, vh * 0.70), vw * 0.6, 8, Color(0.55, 0.55, 0.65), 14.0, 1.4)
+			# V92: дым в глубине коридора (там, где на арте синее свечение) и у пола.
+			smoke(layer, Vector2(vw * 0.5, vh * 0.50), vw * 0.26, 12, Color(0.35, 0.55, 0.95), 10.0, 2.2, 0.20, true)
+			smoke(layer, Vector2(vw * 0.5, vh * 0.66), vw * 0.70, 14, Color(0.62, 0.66, 0.80), 12.0, 2.6, 0.30)
+			glow(layer, Vector2(vw * 0.5, vh * 0.40), 200.0, Color("4a7dff"), 0.16)
 		1:  # Грибные гроты: плывущие споры и светящиеся огоньки.
 			spores(layer, Color("9affc8"), 34)
 			glow(layer, Vector2(vw * 0.22, vh * 0.55), 120.0, Color("4affb0"), 0.20)
@@ -776,8 +782,8 @@ func _enrich_battle(layer: Node, biome: int) -> void:
 	if rays.a > 0.0:
 		god_rays(layer, Vector2(vw * 0.1, -vh * 0.1), vw * 0.7, rays, 0.16)
 	# Два слоя клубящегося дыма у пола по краям арены (не закрывают врагов в центре).
-	smoke(layer, Vector2(vw * 0.12, vh * 0.66), vw * 0.22, 10, smoke_tint, 14.0, 2.2)
-	smoke(layer, Vector2(vw * 0.88, vh * 0.66), vw * 0.22, 10, smoke_tint, 14.0, 2.2)
+	smoke(layer, Vector2(vw * 0.12, vh * 0.66), vw * 0.24, 12, smoke_tint, 14.0, 2.4, 0.38)
+	smoke(layer, Vector2(vw * 0.88, vh * 0.66), vw * 0.24, 12, smoke_tint, 14.0, 2.4, 0.38)
 	fog_drift(layer, vh * 0.70, fog_tint, 0.30, 12.0, vh * 0.30)
 	fog_drift(layer, vh * 0.48, fog_tint, 0.12, 6.0, vh * 0.25)
 	art_particles(layer, kind, full, 16, kdir, 0.75)

@@ -40,7 +40,50 @@ func _burn_shader() -> Shader:
 		_shader.code = "\n".join(PackedStringArray(BURN_SHADER_LINES))
 	return _shader
 
-## Треск и шипение огня ~0.9 с (шум с огибающей + щелчки).
+const BURN_OGG := "res://assets/audio/ambient/card_burn.ogg"
+const BURN_SOFT_OGG := "res://assets/audio/ambient/card_burn_soft.ogg"
+var _ogg: AudioStream = null
+var _ogg_soft: AudioStream = null
+var _burn_player: AudioStreamPlayer = null
+
+## V92: заранее загрузить звук и шейдер (вызывает прогрев в начале боя).
+func prepare() -> void:
+	_burn_shader()
+	if _ogg == null and ResourceLoader.exists(BURN_OGG):
+		_ogg = load(BURN_OGG) as AudioStream
+	if _ogg_soft == null and ResourceLoader.exists(BURN_SOFT_OGG):
+		_ogg_soft = load(BURN_SOFT_OGG) as AudioStream
+	if _ogg == null:
+		burn_sound()
+
+## V92: звук горения играет собственный плеер — его не обрезает лимит общих звуков,
+## а новое сжигание мягко перезапускает звук, а не обрывает его.
+func _play_burn(soft: bool) -> void:
+	if not _game.sfx_on:
+		return
+	prepare()
+	var s: AudioStream = (_ogg_soft if soft else _ogg)
+	if s == null:
+		_game.play_sfx(burn_sound(), -4.0 if soft else 2.0)
+		return
+	var p := AudioStreamPlayer.new()
+	p.stream = s
+	p.bus = "Master"
+	p.volume_db = float(_game.sfx_vol) + (-5.0 if soft else 1.0)
+	_game.add_child(p)
+	p.finished.connect(func() -> void:
+		if is_instance_valid(p): p.queue_free())
+	p.play()
+	# предыдущий треск не рвём, а быстро уводим в тишину
+	if _burn_player != null and is_instance_valid(_burn_player) and _burn_player.playing:
+		var old_p: AudioStreamPlayer = _burn_player
+		var tw: Tween = old_p.create_tween()
+		tw.tween_property(old_p, "volume_db", -40.0, 0.35)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(old_p): old_p.queue_free())
+	_burn_player = p
+
+## Треск и шипение огня (запасной синтез, если файла нет).
 func burn_sound() -> AudioStreamWAV:
 	if _sfx != null:
 		return _sfx
@@ -72,10 +115,11 @@ func burn_sound() -> AudioStreamWAV:
 	return _sfx
 
 ## Сжигание: ghost — копия карты (Control). Возвращает сразу; узел сам удалится.
-func burn(ghost: Control, tint: Color = Color("ff8a2a")) -> void:
+func burn(ghost: Control, tint: Color = Color("ff8a2a"), silent: bool = false) -> void:
 	if ghost == null or not is_instance_valid(ghost):
 		return
-	_game.play_sfx(burn_sound(), 2.0)
+	if not silent:
+		_play_burn(false)
 	_last_flash_ms = Time.get_ticks_msec()
 	var mat := ShaderMaterial.new()
 	mat.shader = _burn_shader()
@@ -157,7 +201,85 @@ func pile_flash() -> void:
 	if now - _last_flash_ms < 250:
 		return
 	_last_flash_ms = now
-	_game.play_sfx(burn_sound(), -4.0)
+	_play_burn(true)
+
+## V92: карта, сожжённая ДРУГОЙ картой или эффектом (из руки или с колоды):
+## показываем её горящую копию — из руки на её месте, с колоды — у стопки колоды.
+## Вызывать ДО того, как карту уберут из руки (чтобы найти её на экране).
+var _queue_delay: float = 0.0
+var _queue_reset_ms: int = 0
+func burn_card_visual(card_name: String, hand_index: int = -1) -> void:
+	if _game == null or not _game.is_inside_tree():
+		return
+	var ghost: Control = null
+	if hand_index >= 0 and _game.has_method("_make_card_flight_ghost"):
+		ghost = _game._make_card_flight_ghost(hand_index)
+	if ghost == null:
+		ghost = _pile_card(card_name)
+	if ghost == null:
+		pile_flash()
+		return
+	# Несколько карт подряд горят «волной», а не все разом.
+	var now: int = Time.get_ticks_msec()
+	if now - _queue_reset_ms > 600:
+		_queue_delay = 0.0
+	_queue_reset_ms = now
+	var delay: float = _queue_delay
+	_queue_delay = minf(_queue_delay + 0.14, 0.7)
+	if delay <= 0.0:
+		burn(ghost, Color("ff8a2a"), false)
+	else:
+		ghost.modulate.a = 0.0
+		var tw: Tween = ghost.create_tween()
+		tw.tween_interval(delay)
+		tw.tween_property(ghost, "modulate:a", 1.0, 0.08)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(ghost):
+				burn(ghost, Color("ff8a2a"), delay > 0.3))
+
+## Копия карты у стопки колоды (для сожжённых «с верха колоды»): рубашка-силуэт карты
+## с картинкой карты, появляется над стопкой «КОЛОДА» и сгорает.
+func _pile_card(card_name: String) -> Control:
+	var info: Dictionary = _game.card_info(card_name) if _game.has_method("card_info") else {}
+	var tex: Texture2D = null
+	if _game.has_method("_card_art_texture"):
+		tex = _game._card_art_texture(info, card_name)
+	var card := Panel.new()
+	card.size = Vector2(150.0, 210.0)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.z_index = 220
+	card.z_as_relative = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.05, 0.14, 1.0)
+	sb.border_color = Color("c9a45c")
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(10)
+	card.add_theme_stylebox_override("panel", sb)
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.position = Vector2(8.0, 8.0)
+		var tsz := Vector2(maxf(1.0, float(tex.get_width())), maxf(1.0, float(tex.get_height())))
+		tr.scale = Vector2(134.0 / tsz.x, 150.0 / tsz.y)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(tr)
+	var lb := Label.new()
+	lb.text = card_name
+	lb.position = Vector2(6.0, 164.0)
+	lb.size = Vector2(138.0, 40.0)
+	lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lb.add_theme_font_size_override("font_size", 14)
+	lb.add_theme_color_override("font_color", Color("f3e3c0"))
+	card.add_child(lb)
+	var anchor := Vector2(24.0, float(_game.VH) - 104.0 - 230.0)
+	for n in _game.get_children():
+		if n is Control and str(n.name).begins_with("PileDrawV69"):
+			anchor = (n as Control).global_position + Vector2(0.0, -230.0)
+			break
+	card.position = anchor + Vector2(randf_range(-8.0, 30.0), randf_range(-10.0, 0.0))
+	_game.add_child(card)
+	return card
 
 func _apply_material(node: Node, mat: Material) -> void:
 	if node is CanvasItem:

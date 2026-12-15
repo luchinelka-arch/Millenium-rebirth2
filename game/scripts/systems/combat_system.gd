@@ -229,6 +229,9 @@ func new_enemy() -> void:
 				if int(holder.get_meta("fx_biome", -1)) != int(_game.biome_index()):
 					holder.set_meta("fx_biome", int(_game.biome_index()))
 					amb_arena.decorate_battle(holder)
+					var amb_snd = _game._architecture_modules.get("battle_ambience")
+					if amb_snd != null:
+						amb_snd.set_battle_active(true)
 	_game.refresh_companions_visual()
 	if is_boss or was_elite: # ПУНКТ 12: боевая тема + реплика Руни на элите/боссе
 		_game.switch_music("battle")
@@ -644,9 +647,12 @@ func start_turn() -> void:
 	_game._architecture_modules["hall"].on_turn_start()
 	# Конец хода: рука уходит в сброс. Карты «Удержание» (retain) остаются в руке.
 	var kept_hand: Array = []
-	for held_card in _game.hand:
+	var bfx_e: Variant = _game._architecture_modules.get("card_burn_fx")
+	for held_i in _game.hand.size():
+		var held_card = _game.hand[held_i]
 		if bool(_game.card_info(str(held_card)).get("retain", false)): kept_hand.append(held_card)
 		elif bool(_game.card_info(str(held_card)).get("ethereal", false)):
+			if bfx_e != null: bfx_e.burn_card_visual(str(held_card), held_i)
 			_game.exhaust_pile.append(held_card)
 			if turn_synergy != null: turn_synergy.on_card_burned(str(held_card))
 		else: _game.discard.append(held_card)

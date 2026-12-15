@@ -44,6 +44,8 @@ const MODULE_SCRIPTS := {
 	"ui_notices": preload("res://scripts/ui/ui_notices.gd"),
 	"ambient_fx": preload("res://scripts/ui/ambient_fx.gd"),
 	"card_burn_fx": preload("res://scripts/ui/card_burn_fx.gd"),
+	"battle_ambience": preload("res://scripts/audio/battle_ambience.gd"),
+	"fx_warmup": preload("res://scripts/ui/warmup_service.gd"),
 	"runi_skins": preload("res://scripts/ui/runi_skins.gd"),
 }
 

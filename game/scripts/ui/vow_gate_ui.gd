@@ -17,11 +17,11 @@ const MUTED := Color("8c8278")
 const HEAD_SUB := Color("d9c8f0")
 const DESIGN := Vector2(1920.0, 1080.0)
 const GRID_RECT := Rect2(60.0, 150.0, 1200.0, 790.0)
-const CARD_SIZE := Vector2(580.0, 150.0)
+const CARD_SIZE := Vector2(580.0, 168.0)
 const SUMMARY_POS := Vector2(1300.0, 150.0)
 const SUMMARY_SIZE := Vector2(560.0, 790.0)
-const PIP_R := 9.0
-const PIP_STEP := 24.0
+const PIP_R := 7.0
+const PIP_STEP := 19.0
 
 var _overlay: Control = null
 var _canvas: Control = null
@@ -263,11 +263,11 @@ func _make_card(vid: String, v: Dictionary, idx: int, animate: bool) -> Control:
 	# V91: у рисованного медальона своя круглая рамка — квадратную подложку не рисуем.
 	var has_art: bool = ResourceLoader.exists("res://assets/ui/vows/vow_%s.png" % vid)
 	if not has_art:
-		var icon_frame: Control = ui.make_panel(Rect2(14.0, 14.0, 120.0, 120.0), frame_col, Color(0.04, 0.03, 0.08, 0.95))
+		var icon_frame: Control = ui.make_panel(Rect2(16.0, 24.0, 120.0, 120.0), frame_col, Color(0.04, 0.03, 0.08, 0.95))
 		icon_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(icon_frame)
 	if rank > 0 and avail:
-		var ring: Panel = _glow_ring(Rect2(14.0, 14.0, 120.0, 120.0), GOLD)
+		var ring: Panel = _glow_ring(Rect2(18.0, 26.0, 116.0, 116.0), GOLD)
 		card.add_child(ring)
 		var pulse: Tween = ring.create_tween()
 		pulse.set_loops()
@@ -284,44 +284,53 @@ func _make_card(vid: String, v: Dictionary, idx: int, animate: bool) -> Control:
 	if icon_tex == null:
 		icon_tex = _game.make_game_icon_art(name_s, "talent", base_col, vid)
 	if icon_tex != null:
+		# V92: медальон уменьшаем масштабом внутри обрезающего держателя —
+		# так размер не зависит от порядка свойств TextureRect и за кружок не выходит.
+		var d: float = 116.0 if drawn else 104.0
+		var holder := Control.new()
+		holder.position = Vector2(76.0, 84.0) - Vector2(d, d) * 0.5
+		holder.size = Vector2(d, d)
+		holder.custom_minimum_size = Vector2(d, d)
+		holder.clip_contents = true
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tr := TextureRect.new()
 		tr.texture = icon_tex
-		tr.position = Vector2(16.0, 16.0) if drawn else Vector2(22.0, 22.0)
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.size = Vector2(116.0, 116.0) if drawn else Vector2(104.0, 104.0)
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.position = Vector2.ZERO
+		var tsz: Vector2 = Vector2(maxf(1.0, float(icon_tex.get_width())), maxf(1.0, float(icon_tex.get_height())))
+		tr.scale = Vector2(d / tsz.x, d / tsz.y)
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if not avail:
 			tr.modulate = Color(0.35, 0.35, 0.4, 1.0)
-		card.add_child(tr)
+		holder.add_child(tr)
+		card.add_child(holder)
 	if not avail:
 		var shade := ColorRect.new()
 		shade.color = Color(0.02, 0.01, 0.05, 0.78)
-		shade.position = Vector2(14.0, 96.0)
+		shade.position = Vector2(16.0, 110.0)
 		shade.size = Vector2(120.0, 28.0)
 		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(shade)
-		card.add_child(ui.make_title("ЗАКРЫТО", 16, MUTED, Rect2(14.0, 96.0, 120.0, 28.0)))
+		card.add_child(ui.make_title("ЗАКРЫТО", 16, MUTED, Rect2(16.0, 110.0, 120.0, 28.0)))
 
-	card.add_child(ui.make_title(name_s, 26, base_col, Rect2(152.0, 14.0, 262.0, 34.0), HORIZONTAL_ALIGNMENT_LEFT))
-	card.add_child(ui.make_text(desc, 17, TEXT if avail else MUTED, Rect2(152.0, 50.0, 268.0, 58.0), HORIZONTAL_ALIGNMENT_LEFT, true))
+	card.add_child(ui.make_title(name_s, 24, base_col, Rect2(152.0, 12.0, 264.0, 34.0), HORIZONTAL_ALIGNMENT_LEFT))
+	card.add_child(ui.make_text(desc, 16, TEXT if avail else MUTED, Rect2(152.0, 50.0, 412.0, 68.0), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	if not avail:
-		card.add_child(ui.make_text("Откроется в Зале предков", 18, MUTED, Rect2(152.0, 112.0, 410.0, 28.0)))
+		card.add_child(ui.make_text("Откроется в Зале предков", 18, MUTED, Rect2(152.0, 126.0, 410.0, 28.0)))
 	else:
 		var info: Dictionary = svc.vow_echo_info(vid, rank)
 		var total: float = float(info.get("total_pct", 0.0))
 		var next_pct: float = float(info.get("next_pct", 0.0))
 
-		var badge_bg: Control = ui.make_panel(Rect2(428.0, 12.0, 140.0, 40.0), GOLD, Color(0.06, 0.04, 0.02, 0.92))
+		var badge_bg: Control = ui.make_panel(Rect2(428.0, 10.0, 140.0, 36.0), GOLD, Color(0.06, 0.04, 0.02, 0.92))
 		badge_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(badge_bg)
-		card.add_child(ui.make_title("+%s%% Эха" % _pct(total), 20, GOLD, Rect2(428.0, 12.0, 140.0, 40.0)))
+		card.add_child(ui.make_title("+%s%% Эха" % _pct(total), 19, GOLD, Rect2(428.0, 10.0, 140.0, 36.0)))
 		if rank < max_rank:
-			card.add_child(ui.make_text("след.: +%s%%" % _pct(next_pct), 15, MUTED, Rect2(428.0, 58.0, 140.0, 22.0), HORIZONTAL_ALIGNMENT_CENTER))
+			card.add_child(ui.make_text("след.: +%s%%" % _pct(next_pct), 15, MUTED, Rect2(424.0, 132.0, 146.0, 22.0), HORIZONTAL_ALIGNMENT_CENTER))
 
 		for k in range(max_rank):
-			var c: Vector2 = Vector2(152.0 + PIP_R + float(k) * PIP_STEP, 128.0)
+			var c: Vector2 = Vector2(156.0 + PIP_R + float(k) * PIP_STEP, 142.0)
 			if k < rank:
 				var halo: Polygon2D = _diamond(c, PIP_R + 6.0, Color(GOLD.r, GOLD.g, GOLD.b, 0.25))
 				card.add_child(halo)
@@ -329,12 +338,12 @@ func _make_card(vid: String, v: Dictionary, idx: int, animate: bool) -> Control:
 			else:
 				card.add_child(_diamond(c, PIP_R, Color(0.22, 0.17, 0.12, 0.9)))
 
-		var minus_btn: Button = ui.make_button("−", Rect2(300.0, 110.0, 40.0, 36.0), LAZUR, 24)
+		var minus_btn: Button = ui.make_button("−", Rect2(258.0, 124.0, 40.0, 36.0), LAZUR, 24)
 		minus_btn.disabled = rank <= 0
 		minus_btn.pressed.connect(_on_step.bind(vid, rank - 1, false))
 		card.add_child(minus_btn)
-		card.add_child(ui.make_title("%d / %d" % [rank, max_rank], 20, GOLD, Rect2(344.0, 110.0, 60.0, 36.0)))
-		var plus_btn: Button = ui.make_button("+", Rect2(408.0, 110.0, 40.0, 36.0), LAZUR, 24)
+		card.add_child(ui.make_title("%d / %d" % [rank, max_rank], 20, GOLD, Rect2(300.0, 124.0, 64.0, 36.0)))
+		var plus_btn: Button = ui.make_button("+", Rect2(366.0, 124.0, 40.0, 36.0), LAZUR, 24)
 		plus_btn.disabled = rank >= max_rank
 		plus_btn.pressed.connect(_on_step.bind(vid, rank + 1, true))
 		card.add_child(plus_btn)

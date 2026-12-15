@@ -577,6 +577,12 @@ func _settings_build_sound_page(content: VBoxContainer) -> void:
 	sound_state.add_theme_color_override("font_color", Color("d0a9eb"))
 	sound_toggle.toggled.connect(func(on: bool) -> void:
 		_game.sfx_on = on
+		var amb_snd = _game._architecture_modules.get("battle_ambience")
+		if amb_snd != null:
+			if on and _game.bg_rect != null and is_instance_valid(_game.bg_rect) and _game.bg_rect.visible:
+				amb_snd.set_battle_active(true)
+			else:
+				amb_snd.refresh_volume()
 		sound_state.text = "ВКЛЮЧЕНЫ" if on else "ВЫКЛЮЧЕНЫ"
 		_game._save_radio_preferences())
 	sound_header.add_child(sound_toggle)
@@ -589,6 +595,8 @@ func _settings_build_sound_page(content: VBoxContainer) -> void:
 	sfx_block.add_child(sfx_note)
 	_game._settings_add_volume_row(sfx_block, "ГРОМКОСТЬ", _game.sfx_vol, func(value: float) -> void:
 		_game.sfx_vol = -34.0 + value * 0.34
+		var amb_snd = _game._architecture_modules.get("battle_ambience")
+		if amb_snd != null: amb_snd.refresh_volume()
 		_game._save_radio_preferences())
 	audio_columns.add_child(music_card)
 	audio_columns.add_child(sfx_card)

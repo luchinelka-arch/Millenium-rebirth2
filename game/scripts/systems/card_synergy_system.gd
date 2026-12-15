@@ -350,6 +350,8 @@ func apply_card_extras(info: Dictionary, targets: Array, played_card: String) ->
 		for i in range(_game.hand.size() - 1, -1, -1):
 			var cn: String = str(_game.hand[i])
 			if _game.CARDS.has(cn.trim_suffix("+")) and bool(_game.CARDS[cn.trim_suffix("+")].get("curse", false)):
+				var bfx_c: Variant = _game._architecture_modules.get("card_burn_fx")
+				if bfx_c != null: bfx_c.burn_card_visual(cn, i)
 				_game.hand.remove_at(i)
 				_game.exhaust_pile.append(cn)
 				eaten += 1
@@ -363,8 +365,11 @@ func apply_card_extras(info: Dictionary, targets: Array, played_card: String) ->
 		_burn_from_hand(int(info["burn_from_hand"]), bool(info.get("burn_random", false)))
 	if int(info.get("burn_top_deck", 0)) > 0:
 		var n := mini(int(info["burn_top_deck"]), _game.deck.size())
+		var bfx_d: Variant = _game._architecture_modules.get("card_burn_fx")
 		for _b in n:
-			_game.exhaust_pile.append(_game.deck.pop_back())
+			var top_card = _game.deck.pop_back()
+			_game.exhaust_pile.append(top_card)
+			if bfx_d != null: bfx_d.burn_card_visual(str(top_card), -1)  # V92: горит над стопкой колоды
 		if n > 0:
 			_on_cards_burned(n)
 			_game.float_text(pos, "Сожжено с колоды: %d" % n, Color("ffb347"))
@@ -460,6 +465,8 @@ func _burn_from_hand(amount: int, random_pick: bool) -> void:
 						pick = i2
 		if pick < 0: break
 		var card_name := str(_game.hand[pick])
+		var bfx_h: Variant = _game._architecture_modules.get("card_burn_fx")
+		if bfx_h != null: bfx_h.burn_card_visual(card_name, pick)  # V92: горит на своём месте в руке
 		_game.hand.remove_at(pick)
 		_game.exhaust_pile.append(card_name)
 		burned += 1
@@ -473,7 +480,7 @@ func on_card_burned(card_name: String) -> void:
 	# V91: звук горения и вспышка у счётчика «Сожжено» для карт, сгоревших не из руки.
 	var bfx: Variant = _game._architecture_modules.get("card_burn_fx")
 	if bfx != null and not _game.hand.has(card_name):
-		bfx.pile_flash()
+		bfx.pile_flash()  # сам пропустит звук, если карту только что показали горящей
 	var relic_fx = _game._architecture_modules.get("relic_fx")
 	if relic_fx != null: relic_fx.on_card_burned(card_name)
 	var cinfo: Dictionary = _game.card_info(card_name)
