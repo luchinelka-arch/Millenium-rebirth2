@@ -85,6 +85,31 @@ func sparks(parent: Node, pos: Vector2, width: float, amount: int = 36, col: Col
 	p.emitting = true
 	return p
 
+## V91: мелкие круглые красно-оранжевые угольки (не спрайты-иконки) — для костра и кузни.
+func embers(parent: Node, pos: Vector2, width: float, amount: int = 40) -> CPUParticles2D:
+	var p := _base(parent, "FxEmbers", pos)
+	p.texture = _soft_texture()
+	p.amount = amount
+	p.lifetime = 2.8
+	p.preprocess = 2.5
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(width * 0.5, 8.0)
+	p.direction = Vector2(0, -1)
+	p.spread = 16.0
+	p.gravity = Vector2(6.0, -30.0)
+	p.initial_velocity_min = 30.0
+	p.initial_velocity_max = 90.0
+	p.orbit_velocity_min = -0.015
+	p.orbit_velocity_max = 0.015
+	p.scale_amount_min = 0.40
+	p.scale_amount_max = 0.85
+	p.color_ramp = _gradient([Color(1.0, 0.85, 0.45, 1.0), Color(1.0, 0.32, 0.10, 0.95), Color(0.75, 0.08, 0.04, 0.0)])
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	p.material = mat
+	p.emitting = true
+	return p
+
 ## Медленный клубящийся дым.
 func smoke(parent: Node, pos: Vector2, width: float, amount: int = 14, tint: Color = Color(0.55, 0.45, 0.65), rise: float = 26.0, size_scale: float = 1.0) -> CPUParticles2D:
 	var p := _base(parent, "FxSmoke", pos)
@@ -207,11 +232,10 @@ func decorate_campfire(overlay: Control) -> void:
 	glow(layer, fire + Vector2(0, -20), 220.0, Color("ff8a2a"), 0.30)
 	glow(layer, fire + Vector2(0, -10), 110.0, Color("ffd27a"), 0.32)
 	smoke(layer, fire + Vector2(0, -90), 60.0, 14, Color(0.42, 0.36, 0.48), 34.0, 1.3)
-	sparks(layer, fire + Vector2(0, -24), 90.0, 44, Color("ff9a3a"))
+	embers(layer, fire + Vector2(0, -30), 110.0, 46)
 	# Фонари на стене.
 	for lp in [Vector2(0.162, 0.33), Vector2(0.363, 0.555)]:
 		glow(layer, Vector2(vw * lp.x, vh * lp.y), 60.0, Color("ffb35a"), 0.26)
-	motes(layer, Color("ffcf8a"), 22)
 	_enrich(layer, "campfire")
 
 ## Бой: общий слой (пепел/пылинки + туман) и ОТДЕЛЬНЫЙ набор эффектов для каждого биома.
@@ -225,7 +249,9 @@ func decorate_battle(parent: Node) -> void:
 		old.queue_free()
 	var layer := Node2D.new()
 	layer.name = "AmbientFxLayer"
-	layer.z_index = -5
+	# V91: z_index = 0 — держатель уже стоит в дереве сразу после фона и виньетки; прежний −5
+	# прятал все эффекты боя ПОД фоновой картинкой, поэтому в бою «ничего не было».
+	layer.z_index = 0
 	parent.add_child(layer)
 	var biome: int = int(_game.biome_index()) if _game.has_method("biome_index") else 0
 	var tint := Color("cdb8ff")
@@ -453,10 +479,12 @@ func decorate_shop(overlay: Control) -> void:
 	var layer := _layer(overlay, 1)
 	var vw := _vw()
 	var vh := _vh()
-	glow(layer, Vector2(vw * 0.18, vh * 0.30), 150.0, Color("ffc070"), 0.26)
-	glow(layer, Vector2(vw * 0.36, vh * 0.20), 110.0, Color("ffb050"), 0.22)
-	smoke(layer, Vector2(vw * 0.22, vh * 0.56), 40.0, 6, Color(0.8, 0.75, 0.7), 24.0, 0.8)
-	motes(layer, Color("ffe0a0"), 20)
+	# V91: без лучей — тёплый свет ламп и стелющийся табачный/ладанный дым.
+	glow(layer, Vector2(vw * 0.18, vh * 0.30), 150.0, Color("ffc070"), 0.22)
+	glow(layer, Vector2(vw * 0.36, vh * 0.20), 110.0, Color("ffb050"), 0.18)
+	smoke(layer, Vector2(vw * 0.22, vh * 0.56), 50.0, 9, Color(0.72, 0.66, 0.62), 22.0, 1.1)   # трубка торговца
+	smoke(layer, Vector2(vw * 0.80, vh * 0.70), 90.0, 8, Color(0.62, 0.56, 0.60), 16.0, 1.4)   # курильница
+	floor_mist(layer, vh * 0.86, Color(0.55, 0.48, 0.46), 10)
 	_enrich(layer, "shop")
 
 ## Сундук/сокровищница: золотое сияние, поднимающиеся искры.
@@ -672,12 +700,10 @@ func decorate_screen(overlay: Node, preset: String = "title", after_index: int =
 			art_particles(layer, "firefly", full, 14, "drift", 0.8)
 			art_particles(layer, "rune", Rect2(vw * 0.1, vh * 0.2, vw * 0.8, vh * 0.6), 5, "drift", 0.7, Color(1, 1, 1, 0.7))
 		"hall":
-			god_rays(layer, Vector2(vw * 0.15, -vh * 0.08), vw * 0.7, Color("ffe0a0"), 0.22)
 			fog_drift(layer, vh * 0.92, Color("a088d0"), 0.30, 10.0)
 			art_particles(layer, "firefly", full, 18, "drift", 0.8)
 			art_particles(layer, "rune", full, 6, "drift", 0.6, Color(1, 1, 1, 0.6))
 		"archive":
-			god_rays(layer, Vector2(vw * 0.35, -vh * 0.1), vw * 0.6, Color("ffd890"), 0.16, true)
 			art_particles(layer, "ash", full, 16, "down", 0.7, Color(1, 1, 1, 0.6))
 			art_particles(layer, "firefly", full, 8, "drift", 0.6)
 		"vows":
@@ -685,7 +711,6 @@ func decorate_screen(overlay: Node, preset: String = "title", after_index: int =
 			art_particles(layer, "blood", Rect2(0, vh * 0.6, vw, vh * 0.4), 14, "up", 0.8)
 			art_particles(layer, "rune", full, 7, "drift", 0.7, Color(1, 0.7, 0.8, 0.7))
 		"trials":
-			god_rays(layer, Vector2(vw * 0.25, -vh * 0.1), vw * 0.6, Color("c0a0ff"), 0.22)
 			fog_drift(layer, vh * 0.9, Color("9070d0"), 0.32, 14.0)
 			art_particles(layer, "wisp", full, 10, "drift", 0.8)
 			art_particles(layer, "star", full, 12, "drift", 0.6)
@@ -703,16 +728,14 @@ func _enrich(layer: Node, preset: String) -> void:
 	var full := _full_rect()
 	match preset:
 		"shop":
-			god_rays(layer, Vector2(-vw * 0.02, -vh * 0.06), vw * 0.55, Color("ffcf80"), 0.24)
-			art_particles(layer, "firefly", full, 12, "drift", 0.7)
-			fog_drift(layer, vh * 0.93, Color("c0a080"), 0.18, 8.0)
+			fog_drift(layer, vh * 0.90, Color("b09a88"), 0.30, 6.0, vh * 0.22)
+			fog_drift(layer, vh * 0.62, Color("9a8a80"), 0.14, 4.0, vh * 0.30)
 		"dark_shop":
 			fog_drift(layer, vh * 0.90, Color("9050c0"), 0.34, 11.0)
 			art_particles(layer, "willo", Rect2(0, vh * 0.3, vw, vh * 0.6), 7, "drift", 0.8)
 			art_particles(layer, "wisp", full, 8, "drift", 0.7)
 		"campfire":
-			art_particles(layer, "ember", Rect2(vw * 0.4, vh * 0.62, vw * 0.2, vh * 0.1), 26, "up", 0.9)
-			art_particles(layer, "firefly", Rect2(0, vh * 0.2, vw, vh * 0.6), 14, "drift", 0.7)
+			# V91: только дым у земли — никаких рисованных «огоньков»-спрайтов.
 			fog_drift(layer, vh * 0.92, Color("806070"), 0.22, 7.0)
 		"chest":
 			god_rays(layer, Vector2(vw * 0.2, -vh * 0.1), vw * 0.6, Color("ffd060"), 0.30)
@@ -729,6 +752,7 @@ func _enrich(layer: Node, preset: String) -> void:
 
 ## Бой: к частицам биома добавляем туман, лучи и «свои» рисованные частицы.
 func _enrich_battle(layer: Node, biome: int) -> void:
+	# V91: свой дым/туман и «свои» частицы у каждой локации; огня нет там, где ему не место.
 	var vw := _vw()
 	var vh := _vh()
 	var full := _full_rect()
@@ -736,18 +760,28 @@ func _enrich_battle(layer: Node, biome: int) -> void:
 	var kind := "ash"
 	var kdir := "down"
 	var rays := Color(0, 0, 0, 0)
+	var smoke_tint := Color(0.45, 0.42, 0.55)
+	var embers_on := false
 	match biome:
-		0: fog_tint = Color("7a8098"); kind = "ash"; rays = Color("ffc080")
-		1: fog_tint = Color("50b080"); kind = "willo"; kdir = "drift"
-		2: fog_tint = Color("a0c8f0"); kind = "frost"
-		3: fog_tint = Color("905040"); kind = "ember"; kdir = "up"
-		4: fog_tint = Color("9070d0"); kind = "star"; kdir = "drift"; rays = Color("c0a0ff")
-		5: fog_tint = Color("60a040"); kind = "willo"; kdir = "drift"
-		6: fog_tint = Color("e0e8ff"); kind = "star"; kdir = "drift"; rays = Color("f0f4ff")
-		7: fog_tint = Color("f0d890"); kind = "firefly"; kdir = "drift"; rays = Color("ffe090")
-		8: fog_tint = Color("b070e0"); kind = "wisp"; kdir = "drift"
-		9: fog_tint = Color("a03040"); kind = "blood"; kdir = "up"
+		0: fog_tint = Color("7a8098"); kind = "ash"; smoke_tint = Color(0.42, 0.42, 0.50)                 # катакомбы: пыль и сырой дым
+		1: fog_tint = Color("50b080"); kind = "willo"; kdir = "drift"; smoke_tint = Color(0.35, 0.60, 0.45) # грибные гроты: споровый туман
+		2: fog_tint = Color("a0c8f0"); kind = "frost"; smoke_tint = Color(0.70, 0.82, 0.95)                 # лёд: морозная дымка, без огня
+		3: fog_tint = Color("905040"); kind = "ember"; kdir = "up"; smoke_tint = Color(0.40, 0.30, 0.30); embers_on = true # кузня
+		4: fog_tint = Color("9070d0"); kind = "star"; kdir = "drift"; smoke_tint = Color(0.55, 0.45, 0.80)
+		5: fog_tint = Color("60a040"); kind = "willo"; kdir = "drift"; smoke_tint = Color(0.40, 0.55, 0.35) # болото: гнилой туман
+		6: fog_tint = Color("e0e8ff"); kind = "star"; kdir = "drift"; rays = Color("f0f4ff"); smoke_tint = Color(0.85, 0.88, 0.95) # облака
+		7: fog_tint = Color("f0d890"); kind = "firefly"; kdir = "drift"; rays = Color("ffe090"); smoke_tint = Color(0.85, 0.78, 0.60)
+		8: fog_tint = Color("b070e0"); kind = "wisp"; kdir = "drift"; smoke_tint = Color(0.60, 0.45, 0.80)
+		9: fog_tint = Color("a03040"); kind = "blood"; kdir = "up"; smoke_tint = Color(0.45, 0.20, 0.25); embers_on = true
 	if rays.a > 0.0:
-		god_rays(layer, Vector2(vw * 0.1, -vh * 0.1), vw * 0.7, rays, 0.20)
-	fog_drift(layer, vh * 0.72, fog_tint, 0.26, 12.0, vh * 0.30)
+		god_rays(layer, Vector2(vw * 0.1, -vh * 0.1), vw * 0.7, rays, 0.16)
+	# Два слоя клубящегося дыма у пола по краям арены (не закрывают врагов в центре).
+	smoke(layer, Vector2(vw * 0.12, vh * 0.66), vw * 0.22, 10, smoke_tint, 14.0, 2.2)
+	smoke(layer, Vector2(vw * 0.88, vh * 0.66), vw * 0.22, 10, smoke_tint, 14.0, 2.2)
+	fog_drift(layer, vh * 0.70, fog_tint, 0.30, 12.0, vh * 0.30)
+	fog_drift(layer, vh * 0.48, fog_tint, 0.12, 6.0, vh * 0.25)
 	art_particles(layer, kind, full, 16, kdir, 0.75)
+	if biome == 2:
+		snow(layer, 70)
+	if embers_on:
+		embers(layer, Vector2(vw * 0.5, vh * 0.78), vw * 0.9, 30)

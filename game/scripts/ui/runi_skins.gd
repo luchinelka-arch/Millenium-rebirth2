@@ -220,8 +220,8 @@ func show_wardrobe() -> void:
 		# Портрет облика (тёмный силуэт, если закрыт).
 		var pic := TextureRect.new()
 		pic.position = Vector2(-70.0, 18.0)
-		pic.size = Vector2(card_w + 140.0, 380.0)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.size = Vector2(card_w + 140.0, 380.0)
 		pic.texture = preview_texture(sid)
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

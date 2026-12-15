@@ -43,6 +43,7 @@ const MODULE_SCRIPTS := {
 	"quest_rewards": preload("res://scripts/systems/quest_reward_picker.gd"),
 	"ui_notices": preload("res://scripts/ui/ui_notices.gd"),
 	"ambient_fx": preload("res://scripts/ui/ambient_fx.gd"),
+	"card_burn_fx": preload("res://scripts/ui/card_burn_fx.gd"),
 	"runi_skins": preload("res://scripts/ui/runi_skins.gd"),
 }
 

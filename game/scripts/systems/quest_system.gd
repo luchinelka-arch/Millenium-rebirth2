@@ -582,7 +582,14 @@ func _bestiary_normal_stats(def: Dictionary, biome_idx: int) -> Vector2i:
 	return Vector2i(hp_value, dmg_value)
 
 func show_bestiary_panel() -> void:
+	# V91: бестиарий в новом фирменном стиле (рамки Зала предков, медальон-портрет, плитки
+	# характеристик с иконками, поиск). Концепция прежняя: список слева, запись справа.
 	if _game.settings_panel and is_instance_valid(_game.settings_panel): return
+	var o = _game._architecture_modules["ornate"]
+	var GOLD := Color("e8c170")
+	var INK := Color("f3e6c8")
+	var MUTED := Color("8e86a3")
+	var VIOLET := Color("b98cff")
 	var dim = ColorRect.new()
 	dim.size = Vector2(_game.VW, _game.VH)
 	dim.color = Color(0, 0, 0, 0)
@@ -591,124 +598,150 @@ func show_bestiary_panel() -> void:
 	_game.settings_panel = dim
 	dim.set_meta("escape_closable", true)
 	_game._add_scene_backdrop(dim, _game._current_biome_scene_texture(), 0.72)
-	var panel = Panel.new()
-	panel.position = Vector2(_game.VW / 2.0 - 660.0, _game.VH / 2.0 - 405.0)
-	panel.size = Vector2(1320, 810)
-	_game._style_fantasy_panel(panel, Color("101624"), Color("657ba5"), 16)
-	dim.add_child(panel)
-	var title = Label.new()
-	title.text = "БЕСТИАРИЙ ЗАМКА ТЫСЯЧЕЛЕТИЯ"
-	title.position = Vector2(64, 20)
-	title.size = Vector2(860, 30)
-	title.add_theme_font_size_override("font_size", 23)
-	title.add_theme_color_override("font_color", Color("d6c5ff"))
-	panel.add_child(title)
+	var pw: float = 1400.0
+	var ph: float = 880.0
+	var px: float = (_game.VW - pw) * 0.5
+	var py: float = (_game.VH - ph) * 0.5
+	var frame: Panel = o.make_panel(Rect2(px, py, pw, ph), GOLD, Color(0.025, 0.018, 0.05, 0.96))
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.add_child(frame)
+	dim.add_child(o.make_title("БЕСТИАРИЙ ЗАМКА ТЫСЯЧЕЛЕТИЯ", 38, GOLD, Rect2(px, py + 20.0, pw, 50.0)))
 	var catalogue: Array = _game._enemy_catalog()
 	var seen_array: Array = _game.meta.get("enemies_seen", [])
 	var discovered_count = 0
 	for def in catalogue:
 		if str(def.get("name", "")) in seen_array: discovered_count += 1
-	var progress = Label.new()
-	progress.text = "Изучено существ: %d / %d" % [discovered_count, catalogue.size()]
-	progress.position = Vector2(64, 52)
-	progress.size = Vector2(500, 24)
-	progress.add_theme_font_size_override("font_size", 13)
-	progress.add_theme_color_override("font_color", Color("aab8d5"))
-	panel.add_child(progress)
+	dim.add_child(o.make_text("Изучено существ: %d из %d" % [discovered_count, catalogue.size()], 18, Color("cbbfe0"), Rect2(px, py + 72.0, pw, 28.0), HORIZONTAL_ALIGNMENT_CENTER))
+	# Полоса прогресса изучения.
+	var bar_bg := ColorRect.new()
+	bar_bg.color = Color(0.12, 0.09, 0.18, 0.9)
+	bar_bg.position = Vector2(px + pw * 0.5 - 200.0, py + 104.0)
+	bar_bg.size = Vector2(400.0, 6.0)
+	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.add_child(bar_bg)
+	var bar := ColorRect.new()
+	bar.color = GOLD
+	bar.position = bar_bg.position
+	bar.size = Vector2(400.0 * float(discovered_count) / maxf(1.0, float(catalogue.size())), 6.0)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.add_child(bar)
 
-	var list_panel = Panel.new()
-	list_panel.position = Vector2(22, 84)
-	list_panel.size = Vector2(470, 674)
-	_game._style_fantasy_panel(list_panel, Color("151c2d"), Color("465477"), 12)
-	panel.add_child(list_panel)
+	# ---- левая колонка: поиск + список
+	var lx: float = px + 32.0
+	var ly: float = py + 128.0
+	var lw: float = 470.0
+	var lh: float = ph - 128.0 - 104.0
+	var lp: Panel = o.make_panel(Rect2(lx, ly, lw, lh), VIOLET.darkened(0.3), Color(0.035, 0.025, 0.07, 0.92))
+	lp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.add_child(lp)
+	var search := LineEdit.new()
+	search.placeholder_text = "Поиск существа или биома…"
+	search.position = Vector2(lx + 14.0, ly + 14.0)
+	search.size = Vector2(lw - 28.0, 42.0)
+	search.clear_button_enabled = true
+	search.add_theme_font_size_override("font_size", 18)
+	search.add_theme_color_override("font_color", INK)
+	search.add_theme_color_override("font_placeholder_color", MUTED)
+	var ss := StyleBoxFlat.new()
+	ss.bg_color = Color(0.02, 0.014, 0.045, 1.0)
+	ss.border_color = GOLD.darkened(0.35)
+	ss.set_border_width_all(2)
+	ss.set_corner_radius_all(21)
+	ss.content_margin_left = 16
+	ss.content_margin_right = 12
+	search.add_theme_stylebox_override("normal", ss)
+	var sfc := ss.duplicate() as StyleBoxFlat
+	sfc.border_color = GOLD
+	search.add_theme_stylebox_override("focus", sfc)
+	dim.add_child(search)
 	var scroll = ScrollContainer.new()
-	scroll.position = Vector2(10, 10)
-	scroll.size = Vector2(450, 650)
+	scroll.position = Vector2(lx + 10.0, ly + 66.0)
+	scroll.size = Vector2(lw - 20.0, lh - 76.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	list_panel.add_child(scroll)
+	dim.add_child(scroll)
 	var list_box = VBoxContainer.new()
-	list_box.custom_minimum_size = Vector2(432, 0)
-	list_box.add_theme_constant_override("separation", 6)
+	list_box.custom_minimum_size = Vector2(lw - 36.0, 0)
+	list_box.add_theme_constant_override("separation", 8)
 	scroll.add_child(list_box)
 
-	var detail = Panel.new()
-	detail.position = Vector2(510, 84)
-	detail.size = Vector2(786, 674)
-	_game._style_fantasy_panel(detail, Color("171b2b"), Color("665a82"), 12)
-	panel.add_child(detail)
-	var portrait = TextureRect.new()
-	portrait.position = Vector2(292, 28)
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.size = Vector2(190, 190)
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	detail.add_child(portrait)
-	var enemy_title = Label.new()
-	enemy_title.position = Vector2(24, 232)
-	enemy_title.size = Vector2(738, 44)
-	enemy_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	enemy_title.add_theme_font_size_override("font_size", 25)
-	detail.add_child(enemy_title)
-	var enemy_location = Label.new()
-	enemy_location.position = Vector2(24, 276)
-	enemy_location.size = Vector2(738, 28)
-	enemy_location.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	enemy_location.add_theme_font_size_override("font_size", 14)
-	enemy_location.add_theme_color_override("font_color", Color("c5b6ed"))
-	detail.add_child(enemy_location)
-	var stats_lbl = Label.new()
-	stats_lbl.name = "BestiaryStatsList"
-	stats_lbl.position = Vector2(48.0, 324.0)
-	stats_lbl.size = Vector2(690.0, 92.0)
-	stats_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	stats_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	stats_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stats_lbl.add_theme_font_size_override("font_size", 16)
-	stats_lbl.add_theme_color_override("font_color", Color("f0d99b"))
-	detail.add_child(stats_lbl)
-	var lore_head = Label.new()
-	lore_head.text = "ЗАПИСЬ ИССЛЕДОВАТЕЛЯ"
-	lore_head.position = Vector2(34, 438)
-	lore_head.size = Vector2(716, 26)
-	lore_head.add_theme_font_size_override("font_size", 13)
-	lore_head.add_theme_color_override("font_color", Color("e1c27b"))
-	detail.add_child(lore_head)
-	var lore_scroll = ScrollContainer.new()
-	lore_scroll.position = Vector2(34, 470)
-	lore_scroll.size = Vector2(716, 132)
-	lore_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	lore_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	lore_scroll.clip_contents = true
-	detail.add_child(lore_scroll)
-	var lore_lbl = Label.new()
-	lore_lbl.size = Vector2(690, 0)
-	lore_lbl.custom_minimum_size = Vector2(690, 0)
-	lore_lbl.add_theme_font_size_override("font_size", 14)
-	lore_lbl.add_theme_color_override("font_color", Color("d5dced"))
-	lore_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lore_lbl.clip_text = false
-	lore_scroll.add_child(lore_lbl)
-	var warning = Label.new()
-	warning.position = Vector2(34, 612)
-	warning.size = Vector2(716, 34)
-	warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	warning.add_theme_font_size_override("font_size", 11)
-	warning.add_theme_color_override("font_color", Color("8f9ab5"))
-	detail.add_child(warning)
+	# ---- правая колонка: запись
+	var dx: float = lx + lw + 24.0
+	var dy: float = ly
+	var dw: float = pw - (dx - px) - 32.0
+	var dh: float = lh
+	var dp: Panel = o.make_panel(Rect2(dx, dy, dw, dh), GOLD.darkened(0.25), Color(0.035, 0.025, 0.07, 0.92))
+	dp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.add_child(dp)
+	var detail := Control.new()
+	detail.position = Vector2(dx, dy)
+	detail.size = Vector2(dw, dh)
+	detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.add_child(detail)
+
+	var stat_tile := func(parent: Control, rect: Rect2, icon_key: String, caption: String, value: String, tint: Color) -> void:
+		var t: Panel = o.make_panel(rect, tint.darkened(0.2), Color(0.02, 0.014, 0.04, 0.95))
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(t)
+		var ic := TextureRect.new()
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.texture = load("res://assets/ui/hall_nodes/%s.png" % icon_key) as Texture2D
+		ic.position = rect.position + Vector2(14.0, (rect.size.y - 44.0) * 0.5)
+		ic.size = Vector2(44.0, 44.0)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(ic)
+		parent.add_child(o.make_text(caption, 14, MUTED, Rect2(rect.position + Vector2(68.0, 8.0), Vector2(rect.size.x - 80.0, 22.0))))
+		parent.add_child(o.make_title(value, 26, tint, Rect2(rect.position + Vector2(68.0, 28.0), Vector2(rect.size.x - 80.0, 34.0)), HORIZONTAL_ALIGNMENT_LEFT))
 
 	var update_detail = func(def: Dictionary) -> void:
+		for c in detail.get_children():
+			c.queue_free()
 		var nm = str(def.get("name", "Неизвестное существо"))
 		var discovered: bool = nm in _game.meta.get("enemies_seen", [])
 		var boss = bool(def.get("boss", false))
 		var biome_idx = clampi(int(def.get("biome", 0)), 0, _game.BIOMES.size() - 1)
+		var accent: Color = Color("ff7a5a") if boss else GOLD
+		# Медальон-портрет.
+		var ring := Panel.new()
+		ring.position = Vector2(dw * 0.5 - 110.0, 22.0)
+		ring.size = Vector2(220.0, 220.0)
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var rs := StyleBoxFlat.new()
+		rs.bg_color = Color(0.015, 0.01, 0.035, 1.0)
+		rs.border_color = accent if discovered else MUTED
+		rs.set_border_width_all(3)
+		rs.set_corner_radius_all(110)
+		rs.shadow_color = Color(accent.r, accent.g, accent.b, 0.35 if discovered else 0.0)
+		rs.shadow_size = 18
+		ring.add_theme_stylebox_override("panel", rs)
+		detail.add_child(ring)
+		var portrait = TextureRect.new()
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		portrait.position = ring.position + Vector2(26.0, 26.0)
+		portrait.size = Vector2(168.0, 168.0)
 		portrait.texture = _game._enemy_journal_texture(def, discovered)
-		portrait.modulate = Color.WHITE if discovered else Color(0.55, 0.57, 0.66, 0.82)
-		enemy_title.text = nm if discovered else "НЕИЗВЕСТНОЕ СУЩЕСТВО"
-		enemy_title.add_theme_color_override("font_color", Color("f0d99b") if discovered else Color("8e95a8"))
-		enemy_location.text = ("Босс · " if boss else "Обитатель · ") + str(_game.BIOMES[biome_idx].get("name", "Замок")) if discovered else "Запись появится после первой встречи"
+		portrait.modulate = Color.WHITE if discovered else Color(0.30, 0.28, 0.38, 0.9)
+		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		detail.add_child(portrait)
+		detail.add_child(o.make_title(nm if discovered else "НЕИЗВЕСТНОЕ СУЩЕСТВО", 32, INK if discovered else MUTED, Rect2(24.0, 252.0, dw - 48.0, 44.0)))
+		var loc: String = ((("Босс · " if boss else "Обитатель · ") + str(_game.BIOMES[biome_idx].get("name", "Замок"))) if discovered else "Запись появится после первой встречи")
+		detail.add_child(o.make_text(loc, 17, accent if discovered else MUTED, Rect2(24.0, 296.0, dw - 48.0, 26.0), HORIZONTAL_ALIGNMENT_CENTER))
 		var normal_stats = _game._bestiary_normal_stats(def, biome_idx)
-		stats_lbl.text = "HP %d | [УРОН] %d" % [normal_stats.x, normal_stats.y] if discovered else "HP ??? | [УРОН] ???"
+		var tw: float = (dw - 48.0 - 16.0 * 2.0) / 3.0
+		stat_tile.call(detail, Rect2(24.0, 336.0, tw, 70.0), "g_hp1", "Здоровье", str(normal_stats.x) if discovered else "???", Color("ff6b6b"))
+		stat_tile.call(detail, Rect2(24.0 + tw + 16.0, 336.0, tw, 70.0), "g_atk", "Урон", str(normal_stats.y) if discovered else "???", Color("ffb35a"))
+		stat_tile.call(detail, Rect2(24.0 + (tw + 16.0) * 2.0, 336.0, tw, 70.0), "e_win2" if boss else "a_curse", "Ранг", ("Босс" if boss else "Обычный") if discovered else "???", VIOLET)
+		detail.add_child(o.make_title("ЗАПИСЬ ИССЛЕДОВАТЕЛЯ", 20, GOLD, Rect2(24.0, 420.0, dw - 48.0, 28.0)))
+		var sep := ColorRect.new()
+		sep.color = Color(GOLD.r, GOLD.g, GOLD.b, 0.4)
+		sep.position = Vector2(dw * 0.25, 452.0)
+		sep.size = Vector2(dw * 0.5, 1.0)
+		sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		detail.add_child(sep)
 		var mutation_notes = "\n\nМУТАЦИИ ЭТОГО СУЩЕСТВА\n"
 		var mutation_book: Dictionary = _game.meta.get("enemy_mutations_seen", {})
 		var recorded_mutations: Array = mutation_book.get(nm, [])
@@ -719,57 +752,83 @@ func show_bestiary_panel() -> void:
 			for mutation_key in recorded_mutations:
 				var mutation_data: Dictionary = _game.MUTATION_DEFS.get(str(mutation_key), {})
 				if not mutation_data.is_empty(): mutation_notes += "• %s — %s\n" % [str(mutation_data.get("title", "")), str(mutation_data.get("desc", ""))]
+		var lore_scroll = ScrollContainer.new()
+		lore_scroll.position = Vector2(34.0, 462.0)
+		lore_scroll.size = Vector2(dw - 68.0, dh - 462.0 - 56.0)
+		lore_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		lore_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		lore_scroll.clip_contents = true
+		detail.add_child(lore_scroll)
+		var lore_lbl = Label.new()
+		lore_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lore_lbl.custom_minimum_size = Vector2(dw - 90.0, 0)
+		lore_lbl.size = Vector2(dw - 90.0, 0)
+		lore_lbl.add_theme_font_size_override("font_size", 16)
+		lore_lbl.add_theme_color_override("font_color", Color("ddd5ea"))
 		lore_lbl.text = (_game._enemy_journal_lore(def) + mutation_notes) if discovered else "В старых книгах это существо упоминается лишь силуэтом. Найдите его в бою, чтобы открыть портрет, характеристики и заметку исследователя."
-		warning.text = "Запись открыта" if discovered else "Неизученная запись · встретить в соответствующем биоме"
+		lore_scroll.add_child(lore_lbl)
+		detail.add_child(o.make_text("Запись открыта" if discovered else "Неизученная запись · встретить в соответствующем биоме", 14, Color("9fe0bb") if discovered else MUTED, Rect2(24.0, dh - 44.0, dw - 48.0, 26.0), HORIZONTAL_ALIGNMENT_CENTER))
 
+	var rows: Array = []
 	for def_value in catalogue:
 		var def: Dictionary = def_value
 		var nm = str(def.get("name", ""))
 		var discovered: bool = nm in _game.meta.get("enemies_seen", [])
+		var boss: bool = bool(def.get("boss", false))
+		var bi = clampi(int(def.get("biome", 0)), 0, _game.BIOMES.size() - 1)
+		var zone: String = str(_game.BIOMES[bi].get("name", "Замок"))
 		var row = Button.new()
 		row.text = ""
-		row.custom_minimum_size = Vector2(432, 58)
-		_game.style_button(row, Color("405b69") if discovered else Color("303548"))
+		row.custom_minimum_size = Vector2(lw - 36.0, 66)
+		var rsn := StyleBoxFlat.new()
+		rsn.bg_color = Color(0.06, 0.045, 0.10, 0.95) if discovered else Color(0.04, 0.03, 0.06, 0.9)
+		rsn.border_color = (Color("ff7a5a") if boss else GOLD.darkened(0.35)) if discovered else Color(0.25, 0.22, 0.32)
+		rsn.set_border_width_all(1)
+		rsn.set_corner_radius_all(12)
+		var rsh := rsn.duplicate() as StyleBoxFlat
+		rsh.border_color = GOLD
+		rsh.bg_color = Color(0.10, 0.07, 0.16, 0.98)
+		row.add_theme_stylebox_override("normal", rsn)
+		row.add_theme_stylebox_override("hover", rsh)
+		row.add_theme_stylebox_override("pressed", rsh)
+		row.add_theme_stylebox_override("focus", rsh)
+		var medal := Panel.new()
+		medal.position = Vector2(8, 5)
+		medal.size = Vector2(56, 56)
+		medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ms := StyleBoxFlat.new()
+		ms.bg_color = Color(0.015, 0.01, 0.03, 1.0)
+		ms.border_color = rsn.border_color
+		ms.set_border_width_all(2)
+		ms.set_corner_radius_all(28)
+		medal.add_theme_stylebox_override("panel", ms)
+		row.add_child(medal)
 		var thumb = TextureRect.new()
-		thumb.position = Vector2(6, 5)
+		thumb.position = Vector2(14, 11)
 		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		thumb.size = Vector2(48, 48)
+		thumb.size = Vector2(44, 44)
 		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		thumb.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		thumb.texture = _game._enemy_journal_texture(def, discovered)
-		thumb.modulate = Color.WHITE if discovered else Color(0.55, 0.57, 0.66, 0.82)
+		thumb.modulate = Color.WHITE if discovered else Color(0.30, 0.28, 0.38, 0.9)
 		thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(thumb)
-		var nm_lbl = Label.new()
-		nm_lbl.text = nm if discovered else "Неизвестное существо"
-		nm_lbl.position = Vector2(64, 6)
-		nm_lbl.size = Vector2(344, 23)
-		nm_lbl.add_theme_font_size_override("font_size", 13)
-		nm_lbl.add_theme_color_override("font_color", Color("eef0ff") if discovered else Color("9299aa"))
-		nm_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(nm_lbl)
-		var zone_lbl = Label.new()
-		var bi = clampi(int(def.get("biome", 0)), 0, _game.BIOMES.size() - 1)
-		zone_lbl.text = str(_game.BIOMES[bi].get("name", "Замок")) + (" · БОСС" if bool(def.get("boss", false)) else "")
-		zone_lbl.position = Vector2(64, 30)
-		zone_lbl.size = Vector2(344, 20)
-		zone_lbl.add_theme_font_size_override("font_size", 10)
-		zone_lbl.add_theme_color_override("font_color", Color("abb8d2") if discovered else Color("777f91"))
-		zone_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(zone_lbl)
+		row.add_child(o.make_text(nm if discovered else "Неизвестное существо", 17, INK if discovered else MUTED, Rect2(76, 8, lw - 130.0, 26)))
+		row.add_child(o.make_text(zone + ("  ·  БОСС" if boss else ""), 13, (Color("ff9a7a") if boss else Color("b8a8d6")) if discovered else Color("6f6880"), Rect2(76, 36, lw - 130.0, 22)))
 		var selected_def: Dictionary = def.duplicate(true)
 		row.pressed.connect(func() -> void: update_detail.call(selected_def))
 		list_box.add_child(row)
+		rows.append({"row": row, "key": (nm + " " + zone).to_lower() if discovered else zone.to_lower()})
+	search.text_changed.connect(func(t: String) -> void:
+		var qq: String = t.strip_edges().to_lower()
+		for r in rows:
+			(r["row"] as Control).visible = qq == "" or str(r["key"]).find(qq) >= 0)
 
-	var close = Button.new()
-	close.text = "Закрыть"
-	close.position = Vector2(588, 762)
-	close.size = Vector2(144, 34)
-	_game.style_button(close, Color("d8a83a"))
+	var close: Button = o.make_button("ЗАКРЫТЬ", Rect2(px + pw * 0.5 - 150.0, py + ph - 82.0, 300.0, 56.0), GOLD, 22)
 	close.pressed.connect(func() -> void:
 		dim.queue_free()
 		_game.settings_panel = null)
-	panel.add_child(close)
+	dim.add_child(close)
 	if not catalogue.is_empty(): update_detail.call(catalogue[0])
 
 func _achievement_emblem_texture(achievement_id: String) -> Texture2D:

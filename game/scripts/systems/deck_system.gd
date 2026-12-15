@@ -198,8 +198,11 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 	if _game.player_crown_first_card_free and not _game.race_crown_card_used: _game.race_crown_card_used = true
 	_game.hand.remove_at(i)
 	_game._architecture_modules["heritage"].stat("cards", 1)
-	if bool(info.get("exhaust", false)):
+	var burn_now: bool = bool(info.get("exhaust", false))
+	if burn_now:
 		_game.exhaust_pile.append(card)
+		var bfx0: Variant = _game._architecture_modules.get("card_burn_fx")
+		if bfx0 != null: bfx0.mark_shown()  # звук сыграет сам эффект сгорания этой карты
 		if synergy_mod != null: synergy_mod.on_card_burned(card)
 	else: _game.discard.append(card)
 	# Класс определяется не только по нескольким старым иконкам: для новых и гибридных
@@ -213,7 +216,12 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 	var hall_card_mod: Variant = _game._architecture_modules.get("hall")
 	if hall_card_mod != null and (info.has("roll") or str(info.get("arch", "")) == "gold"):
 		info = await hall_card_mod.resolve_card(info)
-	_game._animate_card_flight_ghost(card_flight_ghost, selected_target_index, info)
+	# V91: сжигаемая карта сгорает на месте (пламя, угольки, пепел, звук) вместо полёта к цели.
+	var burn_fx: Variant = _game._architecture_modules.get("card_burn_fx")
+	if burn_now and burn_fx != null and card_flight_ghost != null and is_instance_valid(card_flight_ghost):
+		burn_fx.burn(card_flight_ghost, info.get("color", Color("ff8a2a")))
+	else:
+		_game._animate_card_flight_ghost(card_flight_ghost, selected_target_index, info)
 	_game._spawn_runi_skill_vfx(info)
 	if bool(info.get("breaks_block", false)):
 		var block_targets: Array[int] = []

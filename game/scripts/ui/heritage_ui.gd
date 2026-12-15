@@ -16,9 +16,10 @@ const KEY_SIZE := 108.0
 const ROOT_SIZE := 128.0
 const VP_POS := Vector2(60.0, 176.0)
 const VP_SIZE := Vector2(1290.0, 820.0)
-const MIN_ZOOM := 0.35
+const MIN_ZOOM := 0.25
 const MAX_ZOOM := 1.5
-const START_ZOOM := 0.6
+const START_ZOOM := 0.5
+var _by_id: Dictionary = {}
 
 var _overlay: Control = null
 var _canvas: Control = null
@@ -343,8 +344,11 @@ func _rebuild_world() -> void:
 	var hs: Variant = _hs()
 	var tree: Dictionary = HeritageData.TREES[_heritage]
 	_positions = {}
+	_by_id = {}
+	for n0 in tree["nodes"]:
+		_by_id[str(n0["id"])] = n0
 	for n in tree["nodes"]:
-		_positions[str(n["id"])] = Vector2(float(n["x"]), float(n["y"]))
+		_positions[str(n["id"])] = _npos(n)
 
 	var lines := Control.new()
 	lines.name = "HeritageLines"
@@ -355,8 +359,8 @@ func _rebuild_world() -> void:
 
 	for lb in tree["labels"]:
 		var bcol: Color = tree["branches"][int(lb["b"])]["color"]
-		_world.add_child(ui.make_title(str(lb["t"]), 34, bcol.lightened(0.15), Rect2(float(lb["x"]) - 240.0, float(lb["y"]) - 34.0, 480.0, 42.0)))
-		_world.add_child(ui.make_text(str(lb["s"]), 18, Color("b5abcc"), Rect2(float(lb["x"]) - 240.0, float(lb["y"]) + 8.0, 480.0, 26.0), HORIZONTAL_ALIGNMENT_CENTER))
+		_world.add_child(ui.make_title(str(lb["t"]), 34, bcol.lightened(0.15), Rect2(float(lb["x"]) * SPREAD - 240.0, float(lb["y"]) * SPREAD - 34.0, 480.0, 42.0)))
+		_world.add_child(ui.make_text(str(lb["s"]), 18, Color("b5abcc"), Rect2(float(lb["x"]) * SPREAD - 240.0, float(lb["y"]) * SPREAD + 8.0, 480.0, 26.0), HORIZONTAL_ALIGNMENT_CENTER))
 
 	for n in tree["nodes"]:
 		var st: String = hs.node_state(_heritage, n)
@@ -368,6 +372,16 @@ func _rebuild_world() -> void:
 		else:
 			_world.add_child(_make_node(n, st, bc))
 	lines.queue_redraw()
+
+## V91: дерево раздвинуто от центра (было впритык: шаг 95 при узле 84) — координаты из данных × SPREAD.
+const SPREAD := 1.45
+func _npos(n: Dictionary) -> Vector2:
+	return Vector2(float(n["x"]), float(n["y"])) * SPREAD
+
+func _nrad(n: Dictionary) -> float:
+	if int(n.get("b", 0)) < 0:
+		return ROOT_SIZE * 0.5
+	return (KEY_SIZE if bool(n.get("k", false)) else NODE_SIZE) * 0.5
 
 func _draw_lines(c: Control) -> void:
 	var hs: Variant = _hs()
@@ -395,7 +409,30 @@ func _draw_lines(c: Control) -> void:
 			else:
 				col = Color(0.36, 0.32, 0.46, 0.55)
 				width = 3.0
-			c.draw_line(_positions[rid], _positions[nid], col, width, true)
+			# V91: плавная ветвь от края до края медальона (не заходит на иконку), тень и светящиеся концы.
+			var pa: Vector2 = _positions[rid]
+			var pb: Vector2 = _positions[nid]
+			var dv: Vector2 = pb - pa
+			var dist: float = dv.length()
+			var ra: float = _nrad(_by_id.get(rid, {})) + 10.0
+			var rb: float = _nrad(n) + 10.0
+			if dist <= ra + rb + 4.0:
+				continue
+			var dir: Vector2 = dv / dist
+			var a: Vector2 = pa + dir * ra
+			var b: Vector2 = pb - dir * rb
+			var bend: Vector2 = Vector2(-dir.y, dir.x) * (b - a).length() * 0.10
+			var pts := PackedVector2Array()
+			for k in 13:
+				var t: float = float(k) / 12.0
+				var u: float = 1.0 - t
+				pts.append(a * (u * u) + (a.lerp(b, 0.5) + bend) * (2.0 * u * t) + b * (t * t))
+			c.draw_polyline(pts, Color(0, 0, 0, 0.55), width + 4.0, true)
+			if a_own and b_own:
+				c.draw_polyline(pts, Color(bc.r, bc.g, bc.b, 0.22), width + 10.0, true)
+			c.draw_polyline(pts, col, width * 0.75, true)
+			c.draw_circle(a, width * 0.7, col)
+			c.draw_circle(b, width * 0.7, col)
 
 func _icon_tex(icon_name: String) -> Texture2D:
 	var path: String = ICON_DIR + icon_name + ".png"
@@ -428,7 +465,7 @@ func _make_root(n: Dictionary, tree: Dictionary) -> Control:
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.size = Vector2(s, s)
 	btn.custom_minimum_size = Vector2(s, s)
-	btn.position = Vector2(float(n["x"]) - s * 0.5, float(n["y"]) - s * 0.5)
+	btn.position = _npos(n) - Vector2(s, s) * 0.5
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var empty := StyleBoxEmpty.new()
 	for state_name in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
@@ -482,7 +519,7 @@ func _make_node(n: Dictionary, st: String, bc: Color) -> Control:
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.size = Vector2(s, s)
 	btn.custom_minimum_size = Vector2(s, s)
-	btn.position = Vector2(float(n["x"]) - s * 0.5, float(n["y"]) - s * 0.5)
+	btn.position = _npos(n) - Vector2(s, s) * 0.5
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.clip_contents = false
 	var empty := StyleBoxEmpty.new()
@@ -517,8 +554,8 @@ func _make_node(n: Dictionary, st: String, bc: Color) -> Control:
 	art.texture = _art_for(n, bc)
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	art.position = Vector2(8.0, 8.0)
-	art.size = Vector2(s - 16.0, s - 16.0)
+	art.position = Vector2(6.0, 6.0)
+	art.size = Vector2(s - 12.0, s - 12.0)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if st == "locked":
 		art.modulate = Color(0.34, 0.32, 0.42, 1.0)
@@ -528,11 +565,24 @@ func _make_node(n: Dictionary, st: String, bc: Color) -> Control:
 		art.modulate = Color.WHITE
 	btn.add_child(art)
 
+	# V91: цена/галочка — плашка под медальоном, не поверх рисунка.
+	var plate := Panel.new()
+	plate.position = Vector2(s * 0.5 - 22.0, s - 6.0)
+	plate.size = Vector2(44.0, 22.0)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ps := StyleBoxFlat.new()
+	ps.bg_color = Color(0.03, 0.02, 0.06, 0.95)
+	ps.border_color = GOLD if st == "owned" else (bc if st == "available" else Color(0.30, 0.27, 0.38))
+	ps.set_border_width_all(1)
+	ps.set_corner_radius_all(10)
+	plate.add_theme_stylebox_override("panel", ps)
+	btn.add_child(plate)
 	var badge := Label.new()
 	badge.text = "✓" if st == "owned" else str(_hs().node_cost(n))
-	badge.position = Vector2(s - 36.0, s - 22.0)
-	badge.size = Vector2(34.0, 20.0)
-	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	badge.position = Vector2(s * 0.5 - 22.0, s - 7.0)
+	badge.size = Vector2(44.0, 22.0)
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.add_theme_font_size_override("font_size", 15)
 	badge.add_theme_color_override("font_color", GREEN if st == "owned" else (GOLD if st == "available" else Color("8a82a0")))

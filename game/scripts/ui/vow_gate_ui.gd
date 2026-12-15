@@ -230,7 +230,7 @@ func _glow_ring(rect: Rect2, col: Color) -> Panel:
 	st.bg_color = Color(0.0, 0.0, 0.0, 0.0)
 	st.border_color = col
 	st.set_border_width_all(2)
-	st.set_corner_radius_all(10)
+	st.set_corner_radius_all(int(minf(rect.size.x, rect.size.y) * 0.5))  # V91: круглое свечение под медальон
 	st.shadow_color = Color(col.r, col.g, col.b, 0.55)
 	st.shadow_size = 12
 	ring.add_theme_stylebox_override("panel", st)
@@ -260,9 +260,12 @@ func _make_card(vid: String, v: Dictionary, idx: int, animate: bool) -> Control:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(bg)
 
-	var icon_frame: Control = ui.make_panel(Rect2(14.0, 14.0, 120.0, 120.0), frame_col, Color(0.04, 0.03, 0.08, 0.95))
-	icon_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(icon_frame)
+	# V91: у рисованного медальона своя круглая рамка — квадратную подложку не рисуем.
+	var has_art: bool = ResourceLoader.exists("res://assets/ui/vows/vow_%s.png" % vid)
+	if not has_art:
+		var icon_frame: Control = ui.make_panel(Rect2(14.0, 14.0, 120.0, 120.0), frame_col, Color(0.04, 0.03, 0.08, 0.95))
+		icon_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(icon_frame)
 	if rank > 0 and avail:
 		var ring: Panel = _glow_ring(Rect2(14.0, 14.0, 120.0, 120.0), GOLD)
 		card.add_child(ring)
@@ -284,8 +287,8 @@ func _make_card(vid: String, v: Dictionary, idx: int, animate: bool) -> Control:
 		var tr := TextureRect.new()
 		tr.texture = icon_tex
 		tr.position = Vector2(16.0, 16.0) if drawn else Vector2(22.0, 22.0)
-		tr.size = Vector2(116.0, 116.0) if drawn else Vector2(104.0, 104.0)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.size = Vector2(116.0, 116.0) if drawn else Vector2(104.0, 104.0)
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if not avail:
@@ -301,7 +304,7 @@ func _make_card(vid: String, v: Dictionary, idx: int, animate: bool) -> Control:
 		card.add_child(ui.make_title("ЗАКРЫТО", 16, MUTED, Rect2(14.0, 96.0, 120.0, 28.0)))
 
 	card.add_child(ui.make_title(name_s, 26, base_col, Rect2(152.0, 14.0, 262.0, 34.0), HORIZONTAL_ALIGNMENT_LEFT))
-	card.add_child(ui.make_text(desc, 17, TEXT if avail else MUTED, Rect2(152.0, 50.0, 410.0, 58.0), HORIZONTAL_ALIGNMENT_LEFT, true))
+	card.add_child(ui.make_text(desc, 17, TEXT if avail else MUTED, Rect2(152.0, 50.0, 268.0, 58.0), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	if not avail:
 		card.add_child(ui.make_text("Откроется в Зале предков", 18, MUTED, Rect2(152.0, 112.0, 410.0, 28.0)))
@@ -315,7 +318,7 @@ func _make_card(vid: String, v: Dictionary, idx: int, animate: bool) -> Control:
 		card.add_child(badge_bg)
 		card.add_child(ui.make_title("+%s%% Эха" % _pct(total), 20, GOLD, Rect2(428.0, 12.0, 140.0, 40.0)))
 		if rank < max_rank:
-			card.add_child(ui.make_text("след.: +%s%%" % _pct(next_pct), 15, MUTED, Rect2(428.0, 56.0, 140.0, 22.0), HORIZONTAL_ALIGNMENT_CENTER))
+			card.add_child(ui.make_text("след.: +%s%%" % _pct(next_pct), 15, MUTED, Rect2(428.0, 58.0, 140.0, 22.0), HORIZONTAL_ALIGNMENT_CENTER))
 
 		for k in range(max_rank):
 			var c: Vector2 = Vector2(152.0 + PIP_R + float(k) * PIP_STEP, 128.0)

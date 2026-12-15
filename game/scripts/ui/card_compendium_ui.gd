@@ -170,11 +170,8 @@ func show_compendium() -> void:
 	_detail_lbl.text = "[color=#f0cf8e]Выберите карту[/color]\n\nНайденные карты можно рассмотреть подробно. Ненайденные скрыты — встретьте их в бою, в награде или в лавке."
 	side.add_child(_detail_lbl)
 
-	var close := Button.new()
-	close.text = "Закрыть"
-	close.position = Vector2(PANEL_SIZE.x / 2.0 - 80, PANEL_SIZE.y - 54)
-	close.size = Vector2(160, 38)
-	_game.style_button(close, Color("d8a83a"))
+	# V91: фирменная кнопка «Закрыть» (как в Зале предков).
+	var close: Button = _game._architecture_modules["ornate"].make_button("ЗАКРЫТЬ", Rect2(PANEL_SIZE.x / 2.0 - 130, PANEL_SIZE.y - 60, 260, 50), Color("e8c170"), 20)
 	close.pressed.connect(func() -> void:
 		dim.queue_free()
 		_game.settings_panel = null)
