@@ -70,6 +70,8 @@ func _make_enemy_from_name(nm: String, elite := false) -> Dictionary:
 	var dmg_floor = 1 if is_loshpedus else (3 if ease_in < 0.5 else 4) + int(run_pos * 1.5)
 	var hp = maxi(hp_floor, int(float(def["hp"]) * 2.65 * depth_hp * v80_hp_mult * _game.difficulty * early_mult))
 	var dmg = maxi(dmg_floor, int(float(def["dmg"]) * 1.80 * depth_dmg * v80_dmg_mult * _game.difficulty * early_mult + 0.5))
+	hp = int(float(hp) * NetSession.hp_mult())
+	dmg = int(ceil(float(dmg) * NetSession.dmg_mult()))
 	if elite:
 		hp = int(float(hp) * 1.6)
 		dmg = int(ceil(float(dmg) * 1.25)) + 2
@@ -183,9 +185,9 @@ func new_enemy() -> void:
 		e["name"] = str(b["boss"])
 		# V80: боссы толще и бьют сильнее: 240 HP / 21 урон на первом, ~980 HP / 52 урона у Хозяина Бездны.
 		var boss_bi: int = _game.biome_index()
-		e["max_hp"] = maxi(20, int((240.0 + 55.0 * boss_bi + 3.0 * boss_bi * boss_bi) * _game.difficulty))
+		e["max_hp"] = maxi(20, int((240.0 + 55.0 * boss_bi + 3.0 * boss_bi * boss_bi) * _game.difficulty * NetSession.hp_mult(true)))
 		e["hp"] = e["max_hp"]
-		e["dmg"] = maxi(2, int((21.0 + 3.5 * boss_bi) * _game.difficulty))
+		e["dmg"] = maxi(2, int((21.0 + 3.5 * boss_bi) * _game.difficulty * NetSession.dmg_mult()))
 		e["style"] = "golem"
 		e["map"] = str(b.get("boss_map", "golem"))
 		e["colors"] = _game.BOSS_COLORS[_game.biome_index() % _game.BOSS_COLORS.size()]

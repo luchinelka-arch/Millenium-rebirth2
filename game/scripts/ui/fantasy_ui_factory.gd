@@ -643,6 +643,9 @@ func build_ui() -> void:
 	_game.potion_btn.visible = false
 	_game.potion_btn.set_meta("v80_removed", true)
 	_game.companion_btn = _game._mk_top_btn("СПУТНИКИ", 0.0, "Твой отряд и способности спутников", func() -> void: _game.show_companions_panel(), "companions")
+	if NetSession.in_run:
+		_game.battle_nav_buttons.erase(_game.companion_btn)
+		_game.companion_btn.visible = false
 	_game.journal_btn = _game._mk_top_btn("БЕСТИАРИЙ", 0.0, "Бестиарий и кодекс существ", func() -> void: _game.show_bestiary_panel(), "bestiary")
 	_game.ach_btn = _game._mk_top_btn("ДОСТИЖЕНИЯ", 0.0, "Достижения забега", func() -> void: _game.show_achievements(), "achievements")
 	_game._layout_battle_navigation()
