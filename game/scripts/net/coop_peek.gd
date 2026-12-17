@@ -342,6 +342,10 @@ func _close_window() -> void:
 	_window = null
 
 
+const Kit = preload("res://scripts/ui/runi_gothic_kit.gd")
+const CARD_W := 140.0
+const CARD_H := 196.0
+
 func _build_window_content() -> void:
 	if _window == null or not is_instance_valid(_window):
 		return
@@ -350,110 +354,142 @@ func _build_window_content() -> void:
 		return
 	var old: Node = _window.get_node_or_null("Body")
 	if old != null:
-		old.queue_free()
-	var body := Panel.new()
+		old.free()
+	var vp: Vector2 = _window.get_viewport_rect().size
+	var bw := minf(1240.0, vp.x - 60.0)
+	var bh := minf(760.0, vp.y - 40.0)
+	var body: Panel = Kit.make_window(_window, Vector2((vp.x - bw) * 0.5, (vp.y - bh) * 0.5), Vector2(bw, bh), "gold")
 	body.name = "Body"
-	body.set_anchors_preset(Control.PRESET_CENTER)
-	body.custom_minimum_size = Vector2(980.0, 640.0)
-	body.size = Vector2(980.0, 640.0)
-	body.position = Vector2(-490.0, -320.0)
-	var bs := StyleBoxFlat.new()
-	bs.bg_color = Color(0.05, 0.03, 0.11, 0.98)
-	bs.border_color = Color("b18b5c")
-	bs.set_border_width_all(3)
-	bs.set_corner_radius_all(14)
-	body.add_theme_stylebox_override("panel", bs)
-	_window.add_child(body)
-
-	var title := _mk_label(26, Color("f0d7a4"))
-	title.text = "СУМКА И КОЛОДА: %s" % _partner_name().to_upper()
-	title.position = Vector2(24.0, 14.0)
-	body.add_child(title)
+	Kit.ribbon(body, "СУМКА И КОЛОДА: %s" % _partner_name().to_upper(), bw * 0.5, -19.0, 560.0, Kit.GOLD_LIGHT, 18)
 
 	var close := Button.new()
 	close.text = "ЗАКРЫТЬ"
-	close.position = Vector2(820.0, 14.0)
-	close.size = Vector2(140.0, 38.0)
+	close.position = Vector2(bw - 190.0, 18.0)
+	close.size = Vector2(150.0, 40.0)
+	close.add_theme_font_size_override("font_size", 18)
+	g._style_clean_gothic_button(close, Color("b79bff"))
 	close.pressed.connect(_close_window)
 	body.add_child(close)
 
 	if _snapshot.is_empty():
-		var wait := _mk_label(20, Color("cdbfe0"))
-		wait.text = "Запрашиваем данные у напарника…"
-		wait.position = Vector2(24.0, 80.0)
-		body.add_child(wait)
+		body.add_child(Kit.label("Запрашиваем данные у напарника…", Vector2(40, 90), Vector2(bw - 80.0, 30), 22, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER, false))
 		return
 
-	var head := _mk_label(16, Color("cdbfe0"))
-	head.text = "%s · HP %d/%d · золото %d · этаж %d · сила %d · шипы %d" % [
+	body.add_child(Kit.label("%s · HP %d/%d · Я-коины %d · этаж %d · сила %d · шипы %d" % [
 		str(_snapshot.get("race", "")), int(_snapshot.get("hp", 0)), int(_snapshot.get("max_hp", 0)),
 		int(_snapshot.get("gold", 0)), int(_snapshot.get("floor", 0)),
-		int(_snapshot.get("strength", 0)), int(_snapshot.get("thorns", 0))]
-	head.position = Vector2(24.0, 54.0)
-	body.add_child(head)
+		int(_snapshot.get("strength", 0)), int(_snapshot.get("thorns", 0))],
+		Vector2(40, 22), Vector2(bw - 260.0, 30), 18, Kit.VIOLET_LIGHT, HORIZONTAL_ALIGNMENT_LEFT, false))
+	Kit.divider(body, 66.0, bw - 120.0, "gold")
 
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(24.0, 90.0)
-	scroll.size = Vector2(932.0, 530.0)
+	scroll.position = Vector2(30.0, 80.0)
+	scroll.size = Vector2(bw - 60.0, bh - 104.0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
 	var col := VBoxContainer.new()
-	col.custom_minimum_size = Vector2(900.0, 0.0)
-	col.add_theme_constant_override("separation", 10)
+	col.custom_minimum_size = Vector2(bw - 90.0, 0.0)
+	col.add_theme_constant_override("separation", 12)
 	scroll.add_child(col)
 
-	_section(col, "ЭКИПИРОВКА", _equip_lines())
-	_section(col, "РЕЛИКВИИ", _list_lines(_snapshot.get("relics", []), g.RELICS))
-	_section(col, "ЗЕЛЬЯ", _list_lines(_snapshot.get("potions", []), g.POTION_DEFS))
+	# Снаряжение, реликвии, зелья — иконки в рамках с названием и подсказкой.
+	var eq: Dictionary = _snapshot.get("equip", {})
+	var eq_items: Array = []
+	for slot in g.EQUIP_SLOTS_ORDER:
+		if eq.has(slot):
+			var ename: String = str(eq[slot])
+			var edef: Dictionary = g.EQUIP_DEFS.get(ename, {})
+			eq_items.append({"name": ename, "desc": str(edef.get("desc", "")), "rarity": str(edef.get("rarity", "common")),
+				"tex": g._equipment_art_texture(ename, str(edef.get("slot", slot)))})
+	_icon_section(col, "ЭКИПИРОВКА", eq_items, bw - 90.0)
 
+	var rel_items: Array = []
+	for rn in _snapshot.get("relics", []):
+		var rd: Dictionary = g.RELICS.get(str(rn), {})
+		rel_items.append({"name": str(rn), "desc": str(rd.get("desc", "")), "rarity": str(rd.get("rarity", "common")),
+			"tex": g._relic_art_texture(str(rn), str(rd.get("rarity", "common")))})
+	_icon_section(col, "РЕЛИКВИИ", rel_items, bw - 90.0)
+
+	var pot_items: Array = []
+	for pn in _snapshot.get("potions", []):
+		var pd: Dictionary = g.POTION_DEFS.get(str(pn), {})
+		var ptex: Texture2D = g.PotionArt.get_texture(pd) if not pd.is_empty() else null
+		if ptex == null:
+			ptex = g._potion_art_texture(pd)
+		pot_items.append({"name": str(pn), "desc": str(pd.get("desc", "")), "rarity": "common", "tex": ptex})
+	_icon_section(col, "ЗЕЛЬЯ", pot_items, bw - 90.0)
+
+	# Колода — настоящие карточки с рамкой, как в руке; число копий — значком в углу.
 	var cards: Dictionary = _snapshot.get("cards", {})
 	var total := 0
 	for k in cards:
 		total += int(cards[k])
-	var lines: Array = []
+	var head := _mk_label(20, Kit.GOLD)
+	head.text = "КОЛОДА (%d карт)" % total
+	col.add_child(head)
+	var grid := HFlowContainer.new()
+	grid.custom_minimum_size = Vector2(bw - 90.0, 0.0)
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	col.add_child(grid)
 	var names: Array = cards.keys()
 	names.sort()
 	for k in names:
 		var cname: String = str(k)
-		var info: Dictionary = g.card_info(cname) if g.CARDS.has(cname) else {}
-		var cost: String = str(info.get("cost", "?"))
-		var desc: String = str(info.get("desc", ""))
-		lines.append("%d× %s  (энергия %s)  %s" % [int(cards[k]), cname, cost, desc])
-	_section(col, "КОЛОДА (%d карт)" % total, lines)
+		if not g.CARDS.has(cname.trim_suffix("+")):
+			continue
+		var info: Dictionary = g.card_info(cname)
+		var holder := Control.new()
+		holder.custom_minimum_size = Vector2(CARD_W, CARD_H)
+		grid.add_child(holder)
+		var card: Button = g.make_card_frame(info, cname, false, Vector2(CARD_W, CARD_H))
+		card.disabled = false
+		card.focus_mode = Control.FOCUS_NONE
+		card.mouse_filter = Control.MOUSE_FILTER_PASS
+		holder.add_child(card)
+		var n: int = int(cards[k])
+		if n > 1:
+			var badge := Kit.label("×%d" % n, Vector2(CARD_W - 46.0, -4.0), Vector2(46.0, 28.0), 18, Kit.GOLD_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false)
+			badge.z_index = 10
+			holder.add_child(badge)
 
 
-func _section(parent: VBoxContainer, title: String, lines: Array) -> void:
-	var t := _mk_label(18, Color("e0bd79"))
+func _icon_section(parent: VBoxContainer, title: String, items: Array, width: float) -> void:
+	var t := _mk_label(20, Kit.GOLD)
 	t.text = title
 	parent.add_child(t)
-	if lines.is_empty():
-		var empty := _mk_label(14, Color("8d86a6"))
+	if items.is_empty():
+		var empty := _mk_label(15, Color("8d86a6"))
 		empty.text = "— пусто —"
 		parent.add_child(empty)
 		return
-	for line in lines:
-		var l := _mk_label(14, Color("e9e2f2"))
-		l.text = str(line)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(880.0, 0.0)
-		parent.add_child(l)
-
-
-func _equip_lines() -> Array:
-	var out: Array = []
-	var eq: Dictionary = _snapshot.get("equip", {})
+	var flow := HFlowContainer.new()
+	flow.custom_minimum_size = Vector2(width, 0.0)
+	flow.add_theme_constant_override("h_separation", 12)
+	flow.add_theme_constant_override("v_separation", 12)
+	parent.add_child(flow)
 	var g: Variant = _g()
-	for slot in g.EQUIP_SLOTS_ORDER:
-		if eq.has(slot):
-			var ename: String = str(eq[slot])
-			var desc: String = str(g.EQUIP_DEFS.get(ename, {}).get("desc", ""))
-			out.append("%s — %s %s" % [str(slot).capitalize(), ename, desc])
-	return out
-
-
-func _list_lines(items: Array, defs: Dictionary) -> Array:
-	var out: Array = []
 	for it in items:
-		var n: String = str(it)
-		var desc: String = str(defs.get(n, {}).get("desc", ""))
-		out.append("%s — %s" % [n, desc] if desc != "" else n)
-	return out
+		var cell := Panel.new()
+		cell.custom_minimum_size = Vector2(112.0, 132.0)
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.07, 0.04, 0.14, 0.96)
+		var rc: Color = g.RARITY_COLORS.get(str(it.get("rarity", "common")), Color("b18b5c"))
+		st.border_color = rc
+		st.set_border_width_all(2)
+		st.set_corner_radius_all(6)
+		cell.add_theme_stylebox_override("panel", st)
+		cell.tooltip_text = "%s\n%s" % [str(it["name"]), str(it["desc"])]
+		flow.add_child(cell)
+		var icon := TextureRect.new()
+		icon.texture = g._fit_ui_icon_texture(it["tex"], Vector2i(76, 76)) if it["tex"] != null else null
+		icon.position = Vector2(18.0, 8.0)
+		icon.size = Vector2(76.0, 76.0)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(icon)
+		var nm := Kit.label(str(it["name"]), Vector2(4.0, 86.0), Vector2(104.0, 44.0), 13, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cell.add_child(nm)

@@ -1206,10 +1206,14 @@ func show_event_room() -> void:
 	if _game.end_btn != null and is_instance_valid(_game.end_btn):
 		_game.end_btn.disabled = true
 	# V85: спутники больше не встречаются в событиях — их приводят поручения доски объявлений.
-	if randf() < 0.24 and not _game.WANDERERS.is_empty():
+	if not NetSession.coop_active() and randf() < 0.24 and not _game.WANDERERS.is_empty():
 		_game._show_wanderer(_game.WANDERERS[randi() % _game.WANDERERS.size()])
 		return
 
+	# Кооп: событие общее для двоих — его выбирает хозяин, исход один на обоих.
+	var coop_ev: Node = NetSession.coop_events() if NetSession.coop_active() else null
+	if coop_ev != null and coop_ev.try_show():
+		return
 	var ev: Dictionary = _game.EVENTS[randi() % _game.EVENTS.size()]
 	var overlay = ColorRect.new()
 	overlay.name = "ReadableEventDialogueOverlay"
@@ -1408,6 +1412,10 @@ func event_resolve(eff: Dictionary, overlay: Control, event_type: String = "neut
 	var start_battle = false
 	var lines: Array[String] = []
 	var pending_rewards: Array = []
+	# Кооп: общий текст исхода события для двоих идёт первой строкой итога.
+	if _game.has_meta("coop_event_story"):
+		lines.append(str(_game.get_meta("coop_event_story")))
+		_game.remove_meta("coop_event_story")
 	# Любое решение имеет базовый результат и скрытый дополнительный бросок.
 	# 70% — без модификатора, 20% — приятный бонус, 10% — осложнение.
 	var event_roll = randf()
