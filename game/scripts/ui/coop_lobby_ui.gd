@@ -39,9 +39,9 @@ func show_lobby() -> void:
 	_ip_edit.text_submitted.connect(func(_t: String) -> void: _on_join())
 	_layer.add_child(_ip_edit)
 
-	_info = _add_label("", Rect2(cx - 700, 430, 1400, 200), 24, Color("fff1c7"))
-	_players_label = _add_label("", Rect2(cx - 500, 650, 1000, 140), 28, Color("b8f0c8"))
-	_err = _add_label("", Rect2(cx - 700, 800, 1400, 50), 24, Color("ff8a7a"))
+	_info = _add_label("", Rect2(cx - 760, 410, 1520, 250), 21, Color("fff1c7"))
+	_players_label = _add_label("", Rect2(cx - 500, 680, 1000, 50), 28, Color("b8f0c8"))
+	_err = _add_label("", Rect2(cx - 700, 760, 1400, 90), 22, Color("ff8a7a"))
 
 	_start_btn = _add_button("НАЧАТЬ ЗАБЕГ", Rect2(cx - 420, 880, 400, 76), Color("f0cf8e"), _on_start)
 	_start_btn.visible = false
@@ -107,21 +107,47 @@ func _on_host() -> void:
 	_host_btn.disabled = true
 	_join_btn.disabled = true
 	_ip_edit.visible = false
-	_info.text = "Игра создана. Ищу внешний адрес…"
+	_info.text = "Игра создана. Открываю порт на роутере и проверяю адрес…\n(это занимает несколько секунд, окно не закрывайте)"
 	_refresh()
-	await _game.get_tree().process_frame
-	await _game.get_tree().process_frame
-	var ext: String = NetSession.try_open_port()
-	if not _alive():
+	if not NetSession.port_result.is_connected(_on_port_result):
+		NetSession.port_result.connect(_on_port_result)
+	NetSession.open_port_async()
+
+
+func _local_line() -> String:
+	var local: PackedStringArray = NetSession.local_addresses()
+	if local.size() == 0:
+		return ""
+	return "В одной домашней сети или через VPN: %s" % ", ".join(local)
+
+
+func _on_port_result(verdict: String, address: String, details: String) -> void:
+	if not _alive() or _mode != "host":
 		return
 	var lines: Array[String] = []
-	var local: PackedStringArray = NetSession.local_addresses()
-	if ext != "":
-		lines.append("Адрес для друга по интернету: %s" % ext)
-	else:
-		lines.append("Автоматически открыть порт не вышло. Для игры по интернету откройте на роутере UDP-порт %d или используйте ZeroTier / Radmin VPN и дайте другу свой адрес из этой сети." % NetSession.PORT)
-	if local.size() > 0:
-		lines.append("Адрес в локальной сети или VPN: %s" % ", ".join(local))
+	match verdict:
+		"ok":
+			lines.append("✔ Порт %d открыт автоматически. Отправьте другу этот адрес:" % NetSession.PORT)
+			lines.append(address)
+		"manual":
+			lines.append("⚠ Роутер нашёлся, но порт открыть не разрешил.")
+			lines.append("Откройте в настройках роутера UDP-порт %d на этот компьютер, затем отправьте другу адрес: %s" % [NetSession.PORT, address])
+		"no_upnp":
+			lines.append("⚠ Автоматически открыть порт не вышло: в роутере выключена функция UPnP (или её нет).")
+			lines.append("Включите UPnP в настройках роутера и создайте игру заново. Либо откройте UDP-порт %d вручную и отправьте другу адрес: %s" % [NetSession.PORT, address])
+		"cgnat":
+			lines.append("✖ У вас «серый» адрес: провайдер делит один внешний адрес на многих клиентов, поэтому подключиться к вам из интернета напрямую нельзя. Роутер тут ни при чём.")
+			lines.append("Что можно сделать:")
+			lines.append("1) Позвонить провайдеру и попросить услугу «белый (выделенный) IP-адрес», обычно она стоит около 100–200 ₽ в месяц.")
+			lines.append("2) Если хозяином может быть друг, у которого адрес не серый, пусть игру создаст он, а вы подключитесь.")
+			lines.append("3) Либо поставить бесплатный ZeroTier или Radmin VPN: тогда адрес хозяина берётся из этой программы.")
+		_:
+			lines.append("✖ Не удалось связаться с интернетом.")
+	if details != "":
+		lines.append("(" + details + ")")
+	var local_line: String = _local_line()
+	if local_line != "":
+		lines.append(local_line)
 	lines.append("Порт %d (UDP). Ждём второго игрока…" % NetSession.PORT)
 	_info.text = "\n".join(lines)
 

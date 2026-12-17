@@ -7,6 +7,8 @@ signal players_changed
 signal joined_lobby
 signal join_failed(reason: String)
 signal run_starting
+## verdict: ok / cgnat / manual / no_upnp / offline; address — внешний адрес для друга ("" если неизвестен).
+signal port_result(verdict: String, address: String, details: String)
 
 const PORT := 24565
 const MAX_PLAYERS := 2
@@ -29,6 +31,9 @@ var external_ip := ""
 
 var _peer: ENetMultiplayerPeer = null
 var _upnp: UPNP = null
+var _port_thread: Thread = null
+var _port_gen := 0
+var _port_wanted := false
 var _votes: Dictionary = {}
 var _authorized := false
 var _pending_map_peer := 0
@@ -49,6 +54,12 @@ func _ready() -> void:
 
 
 # ------------------------------------------------------------------ состояние
+
+func _exit_tree() -> void:
+	if _port_thread != null:
+		_port_thread.wait_to_finish()
+		_port_thread = null
+
 
 func is_host() -> bool:
 	return _peer != null and multiplayer.is_server()
@@ -102,22 +113,124 @@ func join_game(ip: String) -> int:
 	return OK
 
 
-## Пробует автоматически открыть порт на роутере (UPnP). Возвращает внешний IP или "".
-func try_open_port() -> String:
-	_upnp = UPNP.new()
-	var res: int = _upnp.discover(2000, 2, "InternetGatewayDevice")
+## Вид IPv4-адреса: "private" (домашняя сеть), "cgnat" (серый адрес провайдера), "public", "bad".
+func ip_kind(ip: String) -> String:
+	var parts: PackedStringArray = ip.strip_edges().split(".")
+	if parts.size() != 4:
+		return "bad"
+	for p in parts:
+		if not p.is_valid_int() or int(p) < 0 or int(p) > 255:
+			return "bad"
+	var a: int = int(parts[0])
+	var b: int = int(parts[1])
+	if a == 10 or a == 127 or a == 0 or (a == 192 and b == 168) or (a == 172 and b >= 16 and b <= 31) or (a == 169 and b == 254):
+		return "private"
+	if a == 100 and b >= 64 and b <= 127:
+		return "cgnat"
+	return "public"
+
+
+## Запускает в фоне: найти роутер, открыть UDP-порт (UPnP), узнать внешний адрес и понять,
+## не серый ли он. Итог приходит сигналом port_result.
+func open_port_async() -> void:
+	_port_wanted = true
+	if _port_thread != null:
+		return
+	_port_gen += 1
+	_port_thread = Thread.new()
+	_port_thread.start(_port_worker.bind(_port_gen))
+
+
+func _port_worker(gen: int) -> void:
+	var result: Dictionary = {"found": false, "mapped": false, "router_ip": "", "upnp": null, "gen": gen}
+	var u := UPNP.new()
+	var res: int = u.discover(2000, 2, "InternetGatewayDevice")
 	if res != UPNP.UPNP_RESULT_SUCCESS:
-		_upnp = null
-		return ""
-	var gateway: Variant = _upnp.get_gateway()
-	if gateway == null or not gateway.is_valid_gateway():
-		_upnp = null
-		return ""
-	if _upnp.add_port_mapping(PORT, PORT, "Millennium Rebirth Coop", "UDP") != UPNP.UPNP_RESULT_SUCCESS:
-		_upnp = null
-		return ""
-	external_ip = _upnp.query_external_address()
-	return external_ip
+		res = u.discover(3500, 6, "InternetGatewayDevice")
+	if res == UPNP.UPNP_RESULT_SUCCESS:
+		var gw: Variant = u.get_gateway()
+		if gw != null and gw.is_valid_gateway():
+			result["found"] = true
+			var m: int = u.add_port_mapping(PORT, PORT, "Millennium Rebirth Coop", "UDP", 0)
+			if m != UPNP.UPNP_RESULT_SUCCESS:
+				m = u.add_port_mapping(PORT, PORT, "Millennium Rebirth Coop", "UDP", 7200)
+			result["mapped"] = m == UPNP.UPNP_RESULT_SUCCESS
+			result["router_ip"] = str(u.query_external_address())
+			result["upnp"] = u
+	call_deferred("_port_done", result)
+
+
+func _port_done(result: Dictionary) -> void:
+	if _port_thread != null:
+		_port_thread.wait_to_finish()
+		_port_thread = null
+	var u: UPNP = result.get("upnp", null)
+	# сессию закрыли, пока шёл поиск: убираем за собой и молчим
+	if int(result.get("gen", 0)) != _port_gen or _peer == null or not is_host():
+		if u != null and bool(result.get("mapped", false)):
+			u.delete_port_mapping(PORT, "UDP")
+		# игру успели закрыть и создать заново, пока шёл поиск: запускаем поиск ещё раз
+		if _port_wanted and _peer != null and is_host():
+			open_port_async()
+		return
+	_upnp = u if bool(result.get("mapped", false)) else null
+	var public_ip: String = await _lookup_public_ip()
+	if int(result.get("gen", 0)) != _port_gen or _peer == null:
+		return
+	_judge_port(result, public_ip)
+
+
+## Спрашивает у обычного сайта «какой у меня адрес» (одно короткое обращение, ничего не передаём).
+func _lookup_public_ip() -> String:
+	for url in ["https://api.ipify.org", "https://icanhazip.com"]:
+		var http := HTTPRequest.new()
+		http.timeout = 5.0
+		add_child(http)
+		if http.request(url) != OK:
+			http.queue_free()
+			continue
+		var r: Array = await http.request_completed
+		http.queue_free()
+		if int(r[0]) == HTTPRequest.RESULT_SUCCESS and int(r[1]) == 200:
+			var ip: String = (r[3] as PackedByteArray).get_string_from_utf8().strip_edges()
+			if ip_kind(ip) != "bad":
+				return ip
+	return ""
+
+
+func _judge_port(result: Dictionary, public_ip: String) -> void:
+	var found: bool = bool(result.get("found", false))
+	var mapped: bool = bool(result.get("mapped", false))
+	var router_ip: String = str(result.get("router_ip", ""))
+	var router_kind: String = ip_kind(router_ip) if router_ip != "" else "bad"
+	var verdict := ""
+	var address := ""
+	var details := ""
+	if found and router_kind in ["private", "cgnat"]:
+		verdict = "cgnat"
+		details = "Роутер сообщает адрес %s: это «серый» адрес провайдера." % router_ip
+	elif found and router_kind == "public" and public_ip != "" and public_ip != router_ip:
+		verdict = "cgnat"
+		details = "Роутер видит адрес %s, а из интернета вы выглядите как %s: между вами и интернетом ещё одно оборудование провайдера." % [router_ip, public_ip]
+	elif found and mapped and router_kind == "public":
+		verdict = "ok"
+		address = router_ip
+	elif found and mapped and router_kind == "bad" and public_ip != "":
+		verdict = "ok"
+		address = public_ip
+	elif found:
+		verdict = "manual"
+		address = public_ip if public_ip != "" else router_ip
+		details = "Роутер нашёлся, но не разрешил открыть порт."
+	elif public_ip != "":
+		verdict = "no_upnp"
+		address = public_ip
+		details = "Роутер не отвечает на автоматическое открытие порта (UPnP выключен или его нет)."
+	else:
+		verdict = "offline"
+		details = "Не удалось узнать внешний адрес: нет интернета или он закрыт."
+	external_ip = address
+	port_result.emit(verdict, address, details)
 
 
 func local_addresses() -> PackedStringArray:
@@ -142,6 +255,8 @@ func end_session() -> void:
 	_pending_map_peer = 0
 	_pending_map_biome = -1
 	players.clear()
+	_port_gen += 1
+	_port_wanted = false
 	if _upnp != null:
 		_upnp.delete_port_mapping(PORT, "UDP")
 		_upnp = null
@@ -165,7 +280,7 @@ func _on_connected_to_server() -> void:
 
 func _on_connection_failed() -> void:
 	end_session()
-	join_failed.emit("Не удалось подключиться. Проверьте адрес и что хозяин уже создал игру.")
+	join_failed.emit("Не удалось подключиться. Проверьте адрес, что хозяин уже создал игру и что у него открыт UDP-порт %d (лобби хозяина покажет, получилось ли)." % PORT)
 
 
 func _on_server_disconnected() -> void:
