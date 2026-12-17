@@ -382,6 +382,9 @@ func _rpc_lobby(state: Dictionary) -> void:
 func _rpc_start() -> void:
 	in_run = true
 	_votes.clear()
+	var cb_new: Node = battle()
+	if cb_new != null:
+		cb_new.reset()
 	_refresh_status()
 	run_starting.emit()
 	var g: Variant = _main()
