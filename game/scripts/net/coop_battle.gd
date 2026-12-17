@@ -52,6 +52,17 @@ func reset() -> void:
 	_fallen_peers.clear()
 	_dead_peers.clear()
 	NetSession.partner_info = ""
+	var ex_reset: Node = NetSession.extras()
+	if ex_reset != null:
+		ex_reset.on_reset()
+
+
+## Цена воскрешения напарника: «Колокол павших» делает её дешевле на 50.
+func revive_cost() -> int:
+	var g: Variant = _g()
+	if g != null and "Колокол павших" in g.relics:
+		return maxi(0, REVIVE_COST - 50)
+	return REVIVE_COST
 
 
 ## Напарник пал и ждёт воскрешения (для костра).
@@ -139,6 +150,10 @@ func on_turn_started() -> void:
 	_ready_for_snapshots = true
 	if _dead_local:
 		_apply_ghost()
+	else:
+		var ex_turn: Node = NetSession.extras()
+		if ex_turn != null:
+			ex_turn.on_turn_start()
 	if NetSession.is_host():
 		_broadcast("turn")
 	else:
@@ -262,6 +277,9 @@ func on_victory() -> void:
 	_pending = {}
 	_dead_peers.clear()
 	_done_bid = maxi(_done_bid, _bid)
+	var ex_won: Node = NetSession.extras()
+	if ex_won != null:
+		ex_won.on_battle_won()
 	if NetSession.SHARED_BATTLE and NetSession.in_run and NetSession.players.size() >= 2:
 		rpc("_rpc_won", won_bid)
 
@@ -326,15 +344,15 @@ func _rpc_fallen() -> void:
 			_dead_peers[id] = true
 			_host_mark_ended(id)
 			_host_check_all_dead()
-	NetSession.toast("Напарник пал. Доведи бой и воскреси его у костра за %d Я-коинов." % REVIVE_COST, 6.0)
+	NetSession.toast("Напарник пал. Доведи бой и воскреси его у костра за %d Я-коинов." % revive_cost(), 6.0)
 
 
 ## Воскресить павшего напарника (кнопка у костра): платит тот, кто жив.
 func revive_partner() -> bool:
 	var g: Variant = _g()
-	if g == null or not partner_is_fallen() or int(g.gold) < REVIVE_COST:
+	if g == null or not partner_is_fallen() or int(g.gold) < revive_cost():
 		return false
-	g.gold = int(g.gold) - REVIVE_COST
+	g.gold = int(g.gold) - revive_cost()
 	_partner_fallen = false
 	NetSession.partner_info = ""
 	if NetSession.is_host():
@@ -401,6 +419,9 @@ func on_partner_left() -> void:
 	_dead_peers.clear()
 	_in_battle = false
 	NetSession.partner_info = ""
+	var ex_left: Node = NetSession.extras()
+	if ex_left != null:
+		ex_left.on_reset()
 	var g: Variant = _g()
 	if g == null:
 		return
@@ -548,11 +569,11 @@ func _send_hero() -> void:
 	var g: Variant = _g()
 	if g == null or not active():
 		return
-	rpc("_rpc_hero", int(g.player_hp), int(g.player_max_hp), int(g.player_block), _ended_local)
+	rpc("_rpc_hero", int(g.player_hp), int(g.player_max_hp), int(g.player_block), _ended_local, int(g.energy), int(g.max_energy))
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_hero(hp: int, max_hp: int, block: int, ended: bool) -> void:
+func _rpc_hero(hp: int, max_hp: int, block: int, ended: bool, energy: int = 0, max_energy: int = 0) -> void:
 	var text := "HP %d/%d" % [hp, max_hp]
 	if hp <= 0:
 		text = "пал — воскресите у костра"
@@ -562,6 +583,9 @@ func _rpc_hero(hp: int, max_hp: int, block: int, ended: bool) -> void:
 		text += " · ход завершён" if ended else " · ходит"
 	NetSession.partner_info = text
 	NetSession._refresh_status()
+	var ex_hero: Node = NetSession.extras()
+	if ex_hero != null:
+		ex_hero.update_partner(hp, max_hp, block, ended, energy, max_energy)
 
 
 @rpc("any_peer", "call_remote", "reliable")

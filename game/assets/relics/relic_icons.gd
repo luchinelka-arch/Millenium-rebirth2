@@ -64,6 +64,13 @@ const ICON_BY_NAME := {
     "Сердце стужи": "relic_ice_mask.png",
     "Кубок силы": "relic_str_scale.png",
     "Пояс гиганта": "relic_str_ledger.png",
+    "Нить двоих": "coop_thread.png",
+    "Кубок братства": "coop_goblet.png",
+    "Знамя союза": "coop_banner.png",
+    "Походная фляга": "coop_flask.png",
+    "Колокол павших": "coop_bell.png",
+    "Кольца союза": "coop_rings.png",
+    "Щит побратимов": "coop_shield.png",
 }
 
 const RARITY_BY_NAME := {
@@ -124,6 +131,13 @@ const RARITY_BY_NAME := {
     "Сердце стужи": "epic",
     "Кубок силы": "rare",
     "Пояс гиганта": "epic",
+    "Нить двоих": "rare",
+    "Кубок братства": "epic",
+    "Знамя союза": "rare",
+    "Походная фляга": "common",
+    "Колокол павших": "rare",
+    "Кольца союза": "epic",
+    "Щит побратимов": "rare",
 }
 
 static func get_relic_icon(relic_name: String) -> Texture2D:

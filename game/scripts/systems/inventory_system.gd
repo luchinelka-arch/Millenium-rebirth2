@@ -998,6 +998,7 @@ func show_relics_panel() -> void:
 	for r_name_raw in _game.RELICS:
 		var r_name = str(r_name_raw)
 		var rdef: Dictionary = _game.RELICS[r_name]
+		if bool(rdef.get("coop", false)) and not NetSession.coop_active() and not (r_name in _game.relics): continue
 		var rarity = str(rdef.get("rarity", "common"))
 		var owned = r_name in _game.relics
 		var discovered: bool = r_name in _game.meta.get("relics_seen", [])

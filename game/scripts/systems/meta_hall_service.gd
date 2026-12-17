@@ -230,10 +230,28 @@ func locked_races() -> Array:
 			out.append(str(rn))
 	return out
 
+## Архетипы, которые навсегда открывает прохождение своего испытания (Азарт и Золото).
+const TRIAL_OPENS := ["dice", "gold"]
+
+## Внутри испытания его архетипы и реликвии доступны сразу; после первого прохождения
+## Азарт и Золото открываются и в обычном забеге (замки Зала предков остаются для остальных).
+func _trial_opens(field: String, value: String) -> bool:
+	var t: Dictionary = active_trial()
+	if not t.is_empty() and value in (t.get(field, []) as Array):
+		return true
+	if not (value in TRIAL_OPENS):
+		return false
+	for tr in Content.TRIALS:
+		if value in (tr.get(field, []) as Array) and trial_done(str(tr["id"])):
+			return true
+	return false
+
 func archetype_open(arch: String) -> bool:
 	if not (arch in Content.LOCKED_ARCHETYPES):
 		return true
 	if _has("arch", arch):
+		return true
+	if _trial_opens("pool_arch", arch):
 		return true
 	for n in Content.NODES:
 		if str(n["kind"]) == "archetype" and str(n["archetype"]) == arch and owned(str(n["id"])):
@@ -266,11 +284,17 @@ func card_unlocked(card_name: String) -> bool:
 	return archetype_open(arch)
 
 func relic_open(relic_name: String) -> bool:
+	if _game.RELICS.has(relic_name) and bool(_game.RELICS[relic_name].get("coop", false)) and not NetSession.coop_active():
+		return false
 	if not trial_relic_allowed(relic_name):
 		return false
 	if not (relic_name in Content.LOCKED_RELICS):
 		return true
 	if _has("relics", relic_name):
+		return true
+	if _game.RELICS.has(relic_name) and _trial_opens("relic_arch", str(_game.RELICS[relic_name].get("arch", ""))):
+		return true
+	if relic_name in ((active_trial().get("relics", []) as Array) if not active_trial().is_empty() else []):
 		return true
 	for n in Content.NODES:
 		if str(n["kind"]) == "relics" and relic_name in n["relics"] and owned(str(n["id"])):

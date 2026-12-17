@@ -21,6 +21,9 @@ func _heritage_owner_for_card(card_name: String) -> String:
 func _card_allowed_for_selected_heritage(card_name: String) -> bool:
 	# Любая карта с владельцем наследия доступна только соответствующей расе.
 	# Стартовые наборы остаются отдельными и содержат ровно пять карт.
+	var base_card: String = card_name.trim_suffix("+")
+	if _game.CARDS.has(base_card) and bool(_game.CARDS[base_card].get("coop", false)) and not NetSession.coop_active():
+		return false
 	var owner = _game._heritage_owner_for_card(card_name)
 	var hall_card: Variant = _game._architecture_modules.get("hall")
 	if hall_card != null and not hall_card.card_unlocked(card_name): return false

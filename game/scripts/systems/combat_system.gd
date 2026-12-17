@@ -218,6 +218,8 @@ func new_enemy() -> void:
 	if _game.enemies.is_empty(): _game.enemies.append(_game._make_enemy_from_name("Могильщик"))
 	var relic_battle_fx = _game._architecture_modules.get("relic_fx")
 	if relic_battle_fx != null: relic_battle_fx.on_battle_start()
+	var coop_extra_start: Node = NetSession.extras()
+	if coop_extra_start != null: coop_extra_start.on_battle_start()
 	_game._architecture_modules["hall"].on_battle_start_enemies(is_boss)
 	_game._build_enemy_visuals()
 	_game.locked_enemy_index = _first_living_enemy()
