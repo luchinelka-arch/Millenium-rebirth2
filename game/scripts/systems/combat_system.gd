@@ -70,7 +70,7 @@ func _make_enemy_from_name(nm: String, elite := false) -> Dictionary:
 	var dmg_floor = 1 if is_loshpedus else (3 if ease_in < 0.5 else 4) + int(run_pos * 1.5)
 	var hp = maxi(hp_floor, int(float(def["hp"]) * 2.65 * depth_hp * v80_hp_mult * _game.difficulty * early_mult))
 	var dmg = maxi(dmg_floor, int(float(def["dmg"]) * 1.80 * depth_dmg * v80_dmg_mult * _game.difficulty * early_mult + 0.5))
-	hp = int(float(hp) * NetSession.hp_mult())
+	hp = int(float(hp) * NetSession.hp_mult(false, _game.biome_index()))
 	dmg = int(ceil(float(dmg) * NetSession.dmg_mult()))
 	if elite:
 		hp = int(float(hp) * 1.6)
@@ -185,7 +185,7 @@ func new_enemy() -> void:
 		e["name"] = str(b["boss"])
 		# V80: боссы толще и бьют сильнее: 240 HP / 21 урон на первом, ~980 HP / 52 урона у Хозяина Бездны.
 		var boss_bi: int = _game.biome_index()
-		e["max_hp"] = maxi(20, int((240.0 + 55.0 * boss_bi + 3.0 * boss_bi * boss_bi) * _game.difficulty * NetSession.hp_mult(true)))
+		e["max_hp"] = maxi(20, int((240.0 + 55.0 * boss_bi + 3.0 * boss_bi * boss_bi) * _game.difficulty * NetSession.hp_mult(true, boss_bi)))
 		e["hp"] = e["max_hp"]
 		e["dmg"] = maxi(2, int((21.0 + 3.5 * boss_bi) * _game.difficulty * NetSession.dmg_mult()))
 		e["style"] = "golem"
@@ -247,6 +247,8 @@ func new_enemy() -> void:
 	else:
 		_game.switch_music("explore")
 	_game.update_ui()
+	var coop_new: Node = NetSession.battle()
+	if coop_new != null: coop_new.on_new_enemy()
 func _on_enemy_target_button_pressed(enemy_index: int) -> void:
 	if enemy_index < 0 or enemy_index >= _game.enemies.size():
 		return
@@ -850,6 +852,8 @@ func start_turn() -> void:
 	_game.busy = false
 	if _game.end_btn: _game.end_btn.disabled = false
 	_game.update_ui()
+	var coop_turn: Node = NetSession.battle()
+	if coop_turn != null: coop_turn.on_turn_started()
 func _alive_enemies() -> Array:
 	var res: Array = []
 	for e in _game.enemies:
@@ -901,6 +905,9 @@ func _all_enemies_dead() -> bool:
 		if int(e["hp"]) > 0: return false
 	return true
 func _on_end_turn() -> void:
+	# Кооп: «конец хода» нажал один из двоих — враги ждут напарника (см. coop_battle.gd).
+	var coop_battle: Node = NetSession.battle()
+	if coop_battle != null and coop_battle.intercept_end_turn(): return
 	if _game.busy: return
 	_game._close_battle_potion_bag()
 	_game.busy = true
@@ -994,8 +1001,9 @@ func _on_end_turn() -> void:
 			"crystal_shield":
 				if abt % 2 == 0:
 					acted = true
-					eb["block"] = int(eb.get("block", 0)) + 12
-					_game.float_text(_game._enemy_text_pos(eb, Vector2(-40, -150)), "+12 блока", Color(0.6, 0.8, 1.0))
+					var crystal_gain: int = int(12.0 * NetSession.block_mult())
+					eb["block"] = int(eb.get("block", 0)) + crystal_gain
+					_game.float_text(_game._enemy_text_pos(eb, Vector2(-40, -150)), "+%d блока" % crystal_gain, Color(0.6, 0.8, 1.0))
 			"witch_curse":
 				if abt % 3 == 0:
 					acted = true
@@ -1065,8 +1073,9 @@ func _on_end_turn() -> void:
 			_game.player_poison += 2
 			_game.float_text(_game.player_visual.position + Vector2(-50, -150), "Ядовитые споры: яд 2", Color(0.5, 0.9, 0.3))
 		elif bool(e.get("intent_block", false)):
-			e["block"] = int(e.get("block", 0)) + int(e.get("block_intent_amount", 4 + _game.floor_num))
-			_game.float_text(_game._enemy_text_pos(e, Vector2(-40, -150)), "+%d БЛОКА" % int(e.get("block_intent_amount", 4 + _game.floor_num)), Color("61b7ff"))
+			var intent_block_gain: int = int(float(int(e.get("block_intent_amount", 4 + _game.floor_num))) * NetSession.block_mult())
+			e["block"] = int(e.get("block", 0)) + intent_block_gain
+			_game.float_text(_game._enemy_text_pos(e, Vector2(-40, -150)), "+%d БЛОКА" % intent_block_gain, Color("61b7ff"))
 		elif bool(e.get("intent_heal", false)): e["hp"] = mini(int(e["hp"]) + 4, int(e["max_hp"]))
 		else:
 			var atk_base = int(e.get("next", 0))

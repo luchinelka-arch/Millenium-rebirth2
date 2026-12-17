@@ -569,10 +569,16 @@ func _spawn_runi_skill_vfx(info: Dictionary) -> void:
 	_architecture_modules["visual"]._spawn_runi_skill_vfx(info)
 
 func play_card(i: int, forced_target_index: int = -1) -> void:
+	var coop_card: Node = NetSession.battle()
+	var coop_card_open: bool = coop_card != null and coop_card.before_action()
 	await _architecture_modules["deck"].play_card(i, forced_target_index)
+	if coop_card != null: coop_card.after_action(coop_card_open)
 
 func use_potion(i: int) -> void:
+	var coop_potion: Node = NetSession.battle()
+	var coop_potion_open: bool = coop_potion != null and coop_potion.before_action()
 	_architecture_modules["inventory"].use_potion(i)
+	if coop_potion != null: coop_potion.after_action(coop_potion_open)
 
 func _play_boss_summon_voice() -> void:
 	_architecture_modules["audio"]._play_boss_summon_voice()

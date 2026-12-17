@@ -19,7 +19,9 @@ func show_lobby() -> void:
 	_layer.name = "CoopLobby"
 	_layer.position = Vector2.ZERO
 	_layer.size = Vector2(_game.VW, _game.VH)
-	(_layer as ColorRect).color = Color(0.02, 0.02, 0.07, 0.94)
+	(_layer as ColorRect).color = Color(0.02, 0.02, 0.07, 1.0)
+	_layer.z_index = 300
+	_layer.z_as_relative = false
 	_layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(_layer)
 
@@ -114,6 +116,11 @@ func _on_host() -> void:
 	NetSession.open_port_async()
 
 
+func _first_local() -> String:
+	var local: PackedStringArray = NetSession.local_addresses()
+	return local[0] if local.size() > 0 else "этот компьютер"
+
+
 func _local_line() -> String:
 	var local: PackedStringArray = NetSession.local_addresses()
 	if local.size() == 0:
@@ -134,7 +141,10 @@ func _on_port_result(verdict: String, address: String, details: String) -> void:
 			lines.append("Откройте в настройках роутера UDP-порт %d на этот компьютер, затем отправьте другу адрес: %s" % [NetSession.PORT, address])
 		"no_upnp":
 			lines.append("⚠ Автоматически открыть порт не вышло: в роутере выключена функция UPnP (или её нет).")
-			lines.append("Включите UPnP в настройках роутера и создайте игру заново. Либо откройте UDP-порт %d вручную и отправьте другу адрес: %s" % [NetSession.PORT, address])
+			lines.append("1) Откройте настройки роутера (обычно адрес 192.168.х.1 в браузере) и включите UPnP, затем создайте игру заново.")
+			lines.append("2) Либо добавьте в роутере переадресацию UDP-порта %d на этот компьютер (%s)." % [NetSession.PORT, _first_local()])
+			lines.append("Адрес для друга: %s. Проверьте в роутере: если его «внешний (WAN) IP» такой же, адрес белый и всё получится. Если другой, адрес серый, и нужен белый IP у провайдера или VPN." % address)
+			lines.append("Если UPnP включён, а порт не открывается, проверьте, что брандмауэр Windows не блокирует игру в частных сетях.")
 		"cgnat":
 			lines.append("✖ У вас «серый» адрес: провайдер делит один внешний адрес на многих клиентов, поэтому подключиться к вам из интернета напрямую нельзя. Роутер тут ни при чём.")
 			lines.append("Что можно сделать:")
