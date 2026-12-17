@@ -241,8 +241,8 @@ func _trial_opens(field: String, value: String) -> bool:
 		return true
 	if not (value in TRIAL_OPENS):
 		return false
-	for tr in Content.TRIALS:
-		if value in (tr.get(field, []) as Array) and trial_done(str(tr["id"])):
+	for trial_row in Content.TRIALS:
+		if value in (trial_row.get(field, []) as Array) and trial_done(str(trial_row["id"])):
 			return true
 	return false
 
