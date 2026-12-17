@@ -41,9 +41,9 @@ func show_lobby() -> void:
 	_ip_edit.text_submitted.connect(func(_t: String) -> void: _on_join())
 	_layer.add_child(_ip_edit)
 
-	_info = _add_label("", Rect2(cx - 760, 410, 1520, 250), 21, Color("fff1c7"))
-	_players_label = _add_label("", Rect2(cx - 500, 680, 1000, 50), 28, Color("b8f0c8"))
-	_err = _add_label("", Rect2(cx - 700, 760, 1400, 90), 22, Color("ff8a7a"))
+	_info = _add_label("", Rect2(cx - 760, 410, 1520, 320), 19, Color("fff1c7"))
+	_players_label = _add_label("", Rect2(cx - 500, 742, 1000, 44), 28, Color("b8f0c8"))
+	_err = _add_label("", Rect2(cx - 700, 792, 1400, 80), 20, Color("ff8a7a"))
 
 	_start_btn = _add_button("НАЧАТЬ ЗАБЕГ", Rect2(cx - 420, 880, 400, 76), Color("f0cf8e"), _on_start)
 	_start_btn.visible = false
@@ -155,9 +155,18 @@ func _on_port_result(verdict: String, address: String, details: String) -> void:
 			lines.append("✖ Не удалось связаться с интернетом.")
 	if details != "":
 		lines.append("(" + details + ")")
-	var local_line: String = _local_line()
-	if local_line != "":
-		lines.append(local_line)
+	var vpn: PackedStringArray = NetSession.vpn_addresses()
+	if vpn.size() > 0:
+		# Игра через Radmin/Hamachi: внешний адрес не нужен, остальные подсказки только мешают.
+		if verdict != "ok":
+			lines.clear()
+		lines.append("✔ Виртуальная сеть найдена. Другу вводить адрес: %s" % ", ".join(vpn))
+		lines.append("Если друг не может подключиться: на ЭТОМ компьютере разрешите UDP-порт %d в брандмауэре Windows (все профили сети)." % NetSession.PORT)
+		lines.append("Команда для администратора (cmd): netsh advfirewall firewall add rule name=\"Millennium Coop\" dir=in action=allow protocol=UDP localport=%d profile=any" % NetSession.PORT)
+	else:
+		var local_line: String = _local_line()
+		if local_line != "":
+			lines.append(local_line)
 	lines.append("Порт %d (UDP). Ждём второго игрока…" % NetSession.PORT)
 	_info.text = "\n".join(lines)
 

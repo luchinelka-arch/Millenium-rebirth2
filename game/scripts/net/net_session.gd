@@ -278,6 +278,15 @@ func local_addresses() -> PackedStringArray:
 	return out
 
 
+## Адреса виртуальных сетей (Radmin VPN — 26.x.x.x, Hamachi — 25.x.x.x): их друг вводит вместо внешнего адреса.
+func vpn_addresses() -> PackedStringArray:
+	var out := PackedStringArray()
+	for a in local_addresses():
+		if a.begins_with("26.") or a.begins_with("25."):
+			out.append(a)
+	return out
+
+
 func host_start() -> void:
 	if is_host() and players.size() >= MAX_PLAYERS:
 		rpc("_rpc_start")
@@ -318,7 +327,7 @@ func _on_connected_to_server() -> void:
 
 func _on_connection_failed() -> void:
 	end_session()
-	join_failed.emit("Не удалось подключиться. Проверьте адрес, что хозяин уже создал игру и что у него открыт UDP-порт %d (лобби хозяина покажет, получилось ли)." % PORT)
+	join_failed.emit("Не удалось подключиться. Проверьте адрес, что хозяин уже создал игру и что у него открыт UDP-порт %d (лобби хозяина покажет, получилось ли). Если играете через Radmin: на компьютере хозяина разрешите UDP-порт %d в брандмауэре Windows (для всех профилей сети) и проверьте, что хозяин отвечает на пинг." % [PORT, PORT])
 
 
 func _on_server_disconnected() -> void:
