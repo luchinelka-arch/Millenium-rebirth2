@@ -10,6 +10,11 @@ var _host_btn: Button = null
 var _join_btn: Button = null
 var _start_btn: Button = null
 var _resume_btn: Button = null
+var _nick_edit: LineEdit = null
+var _diff_btns: Array = []
+var _trial_pick: OptionButton = null
+var _settings_lbl: Label = null
+const DIFFS := [["Лошпедус", 0.35], ["Легко", 0.8], ["Норма", 1.0], ["Сложно", 1.3]]
 var _mode := ""
 
 
@@ -31,6 +36,16 @@ func show_lobby() -> void:
 	_add_label("Один игрок создаёт игру, второй подключается по его адресу. Расу каждый выбирает себе сам.",
 		Rect2(cx - 700, 160, 1400, 40), 22, Color("c4bad8"))
 
+	_add_label("ВАШ НИК", Rect2(cx - 420, 212, 400, 28), 20, Color("e0bd79"))
+	_nick_edit = LineEdit.new()
+	_nick_edit.placeholder_text = "Как вас зовут в игре?"
+	_nick_edit.max_length = NetSession.NICK_MAX
+	_nick_edit.text = NetSession.load_nick()
+	_nick_edit.position = Vector2(cx - 20, 206)
+	_nick_edit.size = Vector2(440, 40)
+	_nick_edit.add_theme_font_size_override("font_size", 22)
+	_nick_edit.text_changed.connect(func(t: String) -> void: NetSession.set_nick(t))
+	_layer.add_child(_nick_edit)
 	_host_btn = _add_button("СОЗДАТЬ ИГРУ", Rect2(cx - 420, 260, 400, 76), Color("5ec27a"), _on_host)
 	_join_btn = _add_button("ПОДКЛЮЧИТЬСЯ", Rect2(cx + 20, 260, 400, 76), Color("6aa8e8"), _on_join)
 
@@ -42,15 +57,39 @@ func show_lobby() -> void:
 	_ip_edit.text_submitted.connect(func(_t: String) -> void: _on_join())
 	_layer.add_child(_ip_edit)
 
-	_info = _add_label("", Rect2(cx - 760, 410, 1520, 285), 19, Color("fff1c7"))
-	_players_label = _add_label("", Rect2(cx - 500, 700, 1000, 44), 28, Color("b8f0c8"))
-	_err = _add_label("", Rect2(cx - 700, 760, 1400, 28), 20, Color("ff8a7a"))
+	_info = _add_label("", Rect2(cx - 760, 410, 1520, 255), 19, Color("fff1c7"))
+	_players_label = _add_label("", Rect2(cx - 500, 676, 1000, 40), 26, Color("b8f0c8"))
+	_err = _add_label("", Rect2(cx - 700, 852, 1400, 26), 20, Color("ff8a7a"))
 
+	# Общая сложность и режим группы: выбирает хозяин, гость видит выбор.
+	_add_label("СЛОЖНОСТЬ ГРУППЫ", Rect2(cx - 700, 716, 1400, 28), 20, Color("e0bd79"))
+	_diff_btns.clear()
+	for i in DIFFS.size():
+		var db := _add_button(str(DIFFS[i][0]), Rect2(cx - 420 + i * 212, 748, 200, 48), Color("b79bff"), _on_diff.bind(float(DIFFS[i][1])))
+		db.add_theme_font_size_override("font_size", 22)
+		db.toggle_mode = true
+		_diff_btns.append(db)
+	_trial_pick = OptionButton.new()
+	_trial_pick.position = Vector2(cx - 420, 804)
+	_trial_pick.size = Vector2(840, 44)
+	_trial_pick.add_theme_font_size_override("font_size", 22)
+	_trial_pick.add_item("Обычный забег", 0)
+	_trial_pick.set_item_metadata(0, "")
+	var hall_l: Variant = _game._architecture_modules.get("hall")
+	if hall_l != null:
+		var idx := 1
+		for t in hall_l.trial_defs():
+			_trial_pick.add_item("Испытание «%s» — %s" % [str(t["name"]), str(t["tagline"])], idx)
+			_trial_pick.set_item_metadata(idx, str(t["id"]))
+			idx += 1
+	_trial_pick.item_selected.connect(_on_trial_pick)
+	_layer.add_child(_trial_pick)
+	_settings_lbl = _add_label("", Rect2(cx - 700, 760, 1400, 60), 26, Color("f0d7a4"))
 	_start_btn = _add_button("НАЧАТЬ ЗАБЕГ", Rect2(cx - 420, 880, 400, 76), Color("f0cf8e"), _on_start)
 	_start_btn.visible = false
-	_resume_btn = _add_button("ПРОДОЛЖИТЬ ЗАБЕГ", Rect2(cx - 420, 796, 400, 76), Color("e6c27a"), _on_resume)
+	_resume_btn = _add_button("ПРОДОЛЖИТЬ ЗАБЕГ", Rect2(cx + 20, 880, 400, 76), Color("e6c27a"), _on_resume)
 	_resume_btn.visible = false
-	_add_button("НАЗАД", Rect2(cx + 20, 880, 400, 76), Color("b3a6c6"), _on_back)
+	_add_button("НАЗАД", Rect2(cx - 420, 966, 400, 60), Color("b3a6c6"), _on_back)
 
 	var ns: Node = NetSession
 	if not ns.players_changed.is_connected(_refresh):
@@ -59,6 +98,8 @@ func show_lobby() -> void:
 		ns.joined_lobby.connect(_on_joined)
 	if not ns.join_failed.is_connected(_on_failed):
 		ns.join_failed.connect(_on_failed)
+	if not ns.group_settings_changed.is_connected(_refresh):
+		ns.group_settings_changed.connect(_refresh)
 	if not ns.run_starting.is_connected(close_lobby):
 		ns.run_starting.connect(close_lobby)
 	_refresh()
@@ -218,7 +259,22 @@ func _refresh() -> void:
 	if _mode == "":
 		_players_label.text = ""
 	else:
-		_players_label.text = "Игроков в лобби: %d из %d" % [n, NetSession.MAX_PLAYERS]
+		var names: Array = []
+		for pid in NetSession.players:
+			names.append(str(NetSession.players[pid].get("name", "Игрок")))
+		_players_label.text = "В лобби %d из %d: %s" % [n, NetSession.MAX_PLAYERS, ", ".join(names)]
+	var is_h: bool = _mode == "host"
+	for i in _diff_btns.size():
+		var b: Button = _diff_btns[i]
+		b.visible = is_h
+		b.set_pressed_no_signal(is_equal_approx(float(DIFFS[i][1]), NetSession.group_difficulty))
+	_trial_pick.visible = is_h
+	if is_h:
+		for i in _trial_pick.item_count:
+			if str(_trial_pick.get_item_metadata(i)) == NetSession.group_trial:
+				_trial_pick.select(i)
+	_settings_lbl.visible = _mode != "" and not is_h
+	_settings_lbl.text = "Хозяин выбрал: сложность «%s» · %s" % [NetSession.group_difficulty_name(), NetSession.group_trial_name()]
 	_start_btn.visible = _mode == "host"
 	_start_btn.disabled = n < NetSession.MAX_PLAYERS
 	# «Продолжить забег»: только у хозяина и только если у него есть кооп-сохранение
@@ -227,6 +283,16 @@ func _refresh() -> void:
 	_resume_btn.disabled = n < NetSession.MAX_PLAYERS
 	if _resume_btn.visible:
 		_resume_btn.text = "ПРОДОЛЖИТЬ ЗАБЕГ (этаж %d)" % int(saved.get("floor", 1))
+
+
+func _on_diff(value: float) -> void:
+	if _mode == "host":
+		NetSession.set_group_settings(value, NetSession.group_trial)
+
+
+func _on_trial_pick(index: int) -> void:
+	if _mode == "host":
+		NetSession.set_group_settings(NetSession.group_difficulty, str(_trial_pick.get_item_metadata(index)))
 
 
 func _on_start() -> void:

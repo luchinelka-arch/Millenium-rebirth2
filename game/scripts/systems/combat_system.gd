@@ -676,6 +676,11 @@ func start_turn() -> void:
 		else: _game.discard.append(held_card)
 	_game.hand = kept_hand
 	_game.draw_cards(maxi(0, 5 + _game.player_draw_per_turn + int(_game._equipment_bonus("draw")) - kept_hand.size()))
+	if _game.hand.is_empty() and _game._card_inventory_total() == 0 and _game.player_race != "":
+		# Страховка: колода потерялась (старое сохранение) — выдаём стартовую колоду расы и добираем руку.
+		_game.starter_deck_seeded = false
+		_game._ensure_race_starter_deck_integrity()
+		_game.draw_cards(5)
 	if turn_synergy != null: turn_synergy.demon_turn_bonus()
 	var relic_turn_fx = _game._architecture_modules.get("relic_fx")
 	if relic_turn_fx != null: relic_turn_fx.on_turn_start()

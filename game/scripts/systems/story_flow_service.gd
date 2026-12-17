@@ -475,7 +475,7 @@ func show_boss_dialogue() -> void:
 	var overlay = ColorRect.new()
 	overlay.name = "BossDialogueModal"
 	overlay.size = Vector2(_game.VW, _game.VH)
-	overlay.color = Color(0, 0, 0, 0.85)
+	overlay.color = Color(0.02, 0.015, 0.04, 0.98)
 	_game.add_child(overlay)
 	_game.settings_panel = overlay
 	overlay.tree_exiting.connect(func() -> void:
@@ -518,20 +518,16 @@ func show_boss_dialogue() -> void:
 		al.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
 		al.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		overlay.add_child(al)
-	var choices: Array = dlg.get("choices", [
-		{"text": "«Замок вы не тронете!»", "eff": "BOSS_A", "color": Color("5aa8d8"), "hint": "+8 блока", "reply": ""},
-		{"text": "«Тьма съедает вас изнутри»", "eff": "BOSS_B", "color": Color("b8b83a"), "hint": "враг ослаблен", "reply": ""},
-		{"text": "«Я верну замок — чего бы ни стоило»", "eff": "BOSS_C", "color": Color("e8483f"), "hint": "+3 урона", "reply": ""},
-	])
-	for k in choices.size():
-		var btn = Button.new()
-		btn.text = str(choices[k]["text"]) + "\n(" + str(choices[k]["hint"]) + ")"
-		btn.position = Vector2(_game.VW / 2.0 - 290, _game.VH * 0.60 + k * 66) # БОССЫ: кнопки разлиплись, текст не наезжает
-		btn.size = Vector2(580, 56)
-		btn.add_theme_font_size_override("font_size", 14)
-		_game.style_button(btn, choices[k]["color"])
-		btn.pressed.connect(_game._boss_reply.bind(str(choices[k]["eff"]), str(choices[k].get("reply", "")), overlay, boss_text))
-		overlay.add_child(btn)
+	# Выбора перед боссом больше нет: после реплик сразу «В бой!» без бонусов и штрафов.
+	var go = Button.new()
+	go.text = "В бой!"
+	go.position = Vector2(_game.VW / 2.0 - 120, _game.VH * 0.66)
+	go.size = Vector2(240, 60)
+	go.add_theme_font_size_override("font_size", 22)
+	_game.style_button(go, Color("d8a83a"))
+	go.pressed.connect(func() -> void:
+		_escape_boss_dialogue(overlay, ""))
+	overlay.add_child(go)
 
 func _boss_reply(eff: String, reply: String, overlay: Control, player_line: String) -> void:
 	for c in overlay.get_children():
