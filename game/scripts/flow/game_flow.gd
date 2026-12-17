@@ -578,7 +578,10 @@ func _open_map_after_encounter() -> void:
 func _start_event_battle_after_result() -> void:
 	_game.event_battle_active = true
 	# Кооп: бой из события личный — напарник мог выбрать другой вариант и уйти на карту.
-	if NetSession.coop_active():
+	if NetSession.coop_active() and _game.has_meta("coop_shared_event_battle"):
+		# Общее событие для двоих: бой тоже общий, оба входят в него одновременно.
+		_game.remove_meta("coop_shared_event_battle")
+	elif NetSession.coop_active():
 		NetSession.solo_battle = true
 		NetSession.toast("Бой из события — ты сражаешься один, напарник ждёт на карте.", 4.0)
 	_game._traveling = false

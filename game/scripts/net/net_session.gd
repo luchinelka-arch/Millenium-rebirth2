@@ -574,6 +574,7 @@ func _on_server_disconnected() -> void:
 	if cb_gone != null and was_running:
 		cb_gone.on_partner_left()
 	if was_running:
+		release_waits()
 		toast("Хозяин отключился. Забег продолжится без напарника.", 6.0)
 	else:
 		end_session()
@@ -591,6 +592,7 @@ func _on_peer_disconnected(id: int) -> void:
 	if is_host():
 		_broadcast_lobby()
 	if in_run:
+		release_waits()
 		toast("%s отключился. Дальше идёте без него." % pname, 6.0)
 		var cb_left: Node = battle()
 		if cb_left != null:
@@ -783,6 +785,26 @@ func _rpc_coop_event_result(key: String, rolls: Array) -> void:
 		ce.show_result(key, rolls)
 
 
+
+## Напарник ушёл: снимаем всё, что могло ждать его ответа (монета, общее событие, ожидание карты, голоса),
+## чтобы игра не зависала. Вызывается при отключении любой стороны.
+func release_waits(reason: String = "") -> void:
+	_coin_active = false
+	_coin_sides.clear()
+	_coin_votes.clear()
+	if _coin_ui != null and is_instance_valid(_coin_ui):
+		_coin_ui.close()
+	_coin_ui = null
+	_votes.clear()
+	var ce_rel: Node = coop_events()
+	if ce_rel != null:
+		ce_rel.on_partner_gone()
+	if _toast_label != null:
+		_toast_label.visible = false
+	var pk_rel: Node = peek()
+	if pk_rel != null:
+		pk_rel.clear_votes()
+
 # ------------------------------------------------------------------ монета судьбы
 
 var _coin_ui: Node = null
@@ -803,6 +825,13 @@ func _start_coin_flip() -> void:
 	for id in ids:
 		packed.append([int(id), str(_coin_votes[id][0]), int(_coin_votes[id][1]), int(_coin_votes[id][2])])
 	rpc("_rpc_coin_open", packed)
+	# Страховка: игрок не выбрал сторону за 45 секунд — сторона достаётся ему автоматически.
+	get_tree().create_timer(45.0).timeout.connect(func() -> void:
+		if not _coin_active:
+			return
+		for pid in players.keys():
+			if not _coin_sides.has(pid):
+				_host_coin_side(int(pid), "heads" if not _coin_sides.values().has("heads") else "tails"))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -858,7 +887,7 @@ func _host_coin_side(id: int, side: String) -> void:
 		if pid != id and not _coin_sides.has(pid):
 			_coin_sides[pid] = other
 	rpc("_rpc_coin_sides", _coin_sides)
-	if _coin_sides.size() >= players.size():
+	if _coin_sides.size() >= players.size() and players.size() >= 1:
 		var result: String = "heads" if randi() % 2 == 0 else "tails"
 		var winner_id := -1
 		for pid in _coin_sides.keys():

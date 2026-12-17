@@ -64,6 +64,21 @@ func _show_wait(text: String) -> void:
 	_overlay = _make_overlay(g)
 	var l := Kit.label(text, Vector2(0, g.VH * 0.45), Vector2(g.VW, 40), 26, Kit.GOLD_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false)
 	_overlay.add_child(l)
+	# Страховка от зависания: если хозяин так и не прислал событие, через 15 секунд можно уйти на карту.
+	var ov: Control = _overlay
+	get_tree().create_timer(15.0).timeout.connect(func() -> void:
+		if not is_instance_valid(ov) or ov != _overlay or not _ev.is_empty():
+			return
+		var skip := Button.new()
+		skip.text = "ПРОДОЛЖИТЬ БЕЗ СОБЫТИЯ"
+		skip.size = Vector2(420, 60)
+		skip.position = Vector2((g.VW - 420.0) * 0.5, g.VH * 0.45 + 70.0)
+		g._style_clean_gothic_button(skip, Color("b79bff"))
+		skip.pressed.connect(func() -> void:
+			_overlay = null
+			_busy = false
+			g._finish_encounter_to_map(ov))
+		ov.add_child(skip))
 
 
 func _make_overlay(g: Variant) -> Control:
@@ -223,12 +238,19 @@ func _resolve_host() -> void:
 ## Исход приходит обоим одновременно.
 func show_result(key: String, rolls: Array) -> void:
 	var g: Variant = _g()
-	if g == null or _ev.is_empty():
+	if g == null:
 		_busy = false
 		return
-	var out: Dictionary = _ev["outs"].get(key, {})
+	var out: Dictionary = _ev["outs"].get(key, {}) if not _ev.is_empty() else {}
 	if out.is_empty():
+		# Событие у этого игрока не открывалось (сбой связи): выходим на карту, а не висим в ожидании.
+		var stuck := _overlay
+		_overlay = null
+		_ev = {}
 		_busy = false
+		if g.has_meta("coop_event_story"):
+			g.remove_meta("coop_event_story")
+		g._finish_encounter_to_map(stuck)
 		return
 	var eff: Dictionary = (out["eff"] as Dictionary).duplicate(true)
 	var text: String = str(out["text"])
@@ -246,7 +268,39 @@ func show_result(key: String, rolls: Array) -> void:
 	# Эффект применяется каждому у себя: числа считаются так же, как у обычных событий.
 	# Перед применением вставляем общий текст исхода первой строкой итога.
 	g.set_meta("coop_event_story", text)
+	# Бой из такого события — общий для двоих (оба получили один и тот же исход).
+	if eff.has("start_battle"):
+		g.set_meta("coop_shared_event_battle", true)
 	g.event_resolve(eff, overlay, ev_type)
+
+
+## Напарник ушёл посреди события: решаем его в одиночку по ответу, который есть, иначе выходим на карту.
+func on_partner_gone() -> void:
+	if _busy == false and _ev.is_empty():
+		return
+	var g: Variant = _g()
+	if g == null:
+		return
+	if not _ev.is_empty() and _my_pick >= 0 and NetSession.is_host():
+		_answers[1] = _my_pick
+		var rule: String = str(_ev["rule"])
+		var key := "split"
+		match rule:
+			"match": key = ("same%d" % _my_pick)
+			"riddle": key = "win" if _my_pick == int(_ev["correct"]) else "fail"
+			"differ": key = "fail"
+			"dice": key = "fail"
+		show_result(key, [])
+		return
+	if _overlay != null and is_instance_valid(_overlay):
+		var ov := _overlay
+		_overlay = null
+		_ev = {}
+		_busy = false
+		g._finish_encounter_to_map(ov)
+		return
+	_busy = false
+	_ev = {}
 
 
 ## Сброс при выходе из коопа.
