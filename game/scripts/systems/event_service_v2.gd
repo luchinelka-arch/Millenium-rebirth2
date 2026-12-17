@@ -74,7 +74,7 @@ func show_event(ev_in: Dictionary, overlay: Control) -> void:
 		var by: float = y0 + float(i) * step
 		var btn: Button = Button.new()
 		btn.name = "EventChoice%d" % i
-		btn.text = str(ch.get("text", "Продолжить"))
+		btn.text = _game.event_choice_text(str(ch.get("text", "Продолжить")), eff, ev_type) if not _eff_has_dice(eff) else str(ch.get("text", "Продолжить"))
 		btn.position = Vector2(btn_x, by)
 		btn.size = Vector2(btn_w, btn_h)
 		btn.pivot_offset = Vector2(btn_w * 0.5, btn_h * 0.5)
@@ -89,7 +89,7 @@ func show_event(ev_in: Dictionary, overlay: Control) -> void:
 		info.size = Vector2(btn_w, 34)
 		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		scroll.add_child(info)
-		var chips: Array = Kit.effect_chips(eff)
+		var chips: Array = Kit.effect_chips(_game.event_effect_preview(eff, ev_type))
 		if _eff_has_dice(eff):
 			chips = [{"key": "dice", "text": "бросок d20: исход решит судьба", "good": true}]
 		if chips.is_empty():

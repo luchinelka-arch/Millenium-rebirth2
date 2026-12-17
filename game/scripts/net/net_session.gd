@@ -14,6 +14,8 @@ const PORT := 24565
 const MAX_PLAYERS := 2
 const PROTOCOL := 2
 const COOP_SAVE_PATH := "user://runi_coop.save"
+const PROFILE_PATH := "user://coop_profile.cfg"
+const NICK_MAX := 16
 
 ## Общий бой (этап 2): оба героя ходят одновременно против одних и тех же врагов.
 ## Если что-то пойдёт не так, поставьте false: каждый будет драться у себя на экране.
@@ -34,6 +36,12 @@ var partner_info := ""
 var in_run := false
 ## Личный бой из события: игрок дерётся один, напарник в это время идёт по карте (иначе — софт-лок).
 var solo_battle := false
+## Ник этого игрока: хранится на компьютере, показывается напарнику и в бою.
+var my_nick := ""
+## Общие настройки группы: выбирает хозяин в лобби, гость видит их и получает при старте.
+var group_difficulty := 1.0
+var group_trial := ""
+signal group_settings_changed
 ## Номер общего забега: один и тот же у обоих игроков, по нему сверяются сохранения при «Продолжить забег».
 var run_id := ""
 ## true, пока кооп-забег загружается из сохранения (start_run берёт файл сохранения, а не начинает заново).
@@ -140,6 +148,107 @@ func block_mult() -> float:
 
 # ------------------------------------------------------------------ лобби
 
+# ------------------------------------------------------------------ общие настройки группы
+
+func set_group_settings(diff: float, trial: String) -> void:
+	if not is_host():
+		return
+	group_difficulty = diff
+	group_trial = trial
+	group_settings_changed.emit()
+	if _peer != null:
+		rpc("_rpc_group_settings", diff, trial)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_group_settings(diff: float, trial: String) -> void:
+	group_difficulty = diff
+	group_trial = trial
+	group_settings_changed.emit()
+
+
+func group_difficulty_name() -> String:
+	if group_difficulty <= 0.4:
+		return "Лошпедус"
+	if group_difficulty <= 0.9:
+		return "Легко"
+	if group_difficulty <= 1.1:
+		return "Норма"
+	return "Сложно"
+
+
+func group_trial_name() -> String:
+	if group_trial == "":
+		return "Обычный забег"
+	var g: Variant = _main()
+	if g != null:
+		var hall: Variant = g._architecture_modules.get("hall")
+		if hall != null:
+			var d: Dictionary = hall.trial_def(group_trial)
+			if not d.is_empty():
+				return "Испытание «%s»" % str(d.get("name", group_trial))
+	return "Испытание"
+
+
+# ------------------------------------------------------------------ ник игрока
+
+func load_nick() -> String:
+	if my_nick != "":
+		return my_nick
+	var cf := ConfigFile.new()
+	if cf.load(PROFILE_PATH) == OK:
+		my_nick = clean_nick(str(cf.get_value("profile", "nick", "")))
+	return my_nick
+
+
+func set_nick(value: String) -> void:
+	my_nick = clean_nick(value)
+	var cf := ConfigFile.new()
+	cf.load(PROFILE_PATH)
+	cf.set_value("profile", "nick", my_nick)
+	cf.save(PROFILE_PATH)
+	# уже в лобби — сообщаем напарнику новый ник
+	if _peer != null and not players.is_empty():
+		if is_host():
+			players[1]["name"] = nick_or(my_nick, "Хозяин")
+			_broadcast_lobby()
+		else:
+			rpc_id(1, "_rpc_nick", my_nick)
+
+
+func clean_nick(value: String) -> String:
+	var t: String = value.strip_edges().replace("\n", " ").replace("\t", " ")
+	if t.length() > NICK_MAX:
+		t = t.substr(0, NICK_MAX)
+	return t
+
+
+func nick_or(value: String, fallback: String) -> String:
+	return value if value.strip_edges() != "" else fallback
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_nick(nick: String) -> void:
+	if not is_host():
+		return
+	var id: int = multiplayer.get_remote_sender_id()
+	if players.has(id):
+		players[id]["name"] = nick_or(clean_nick(nick), "Гость")
+		_broadcast_lobby()
+
+
+## Имя игрока по номеру соединения (для надписей в бою).
+func name_of(id: int) -> String:
+	if players.has(id):
+		return str(players[id].get("name", "Игрок"))
+	return "Игрок"
+
+
+func my_name() -> String:
+	return name_of(my_id())
+
+
+
 func host_game() -> int:
 	end_session()
 	_peer = ENetMultiplayerPeer.new()
@@ -148,7 +257,7 @@ func host_game() -> int:
 		_peer = null
 		return err
 	multiplayer.multiplayer_peer = _peer
-	players = {1: {"name": "Хозяин", "race": ""}}
+	players = {1: {"name": nick_or(load_nick(), "Хозяин"), "race": "", "skin": "default"}}
 	players_changed.emit()
 	return OK
 
@@ -305,7 +414,7 @@ func vpn_addresses() -> PackedStringArray:
 
 func host_start() -> void:
 	if is_host() and players.size() >= MAX_PLAYERS:
-		rpc("_rpc_start", "%d_%d" % [Time.get_unix_time_from_system(), randi() % 100000])
+		rpc("_rpc_start", "%d_%d" % [Time.get_unix_time_from_system(), randi() % 100000], group_difficulty, group_trial)
 
 
 ## Что записано в кооп-сохранении этого компьютера: {} если сохранения нет.
@@ -404,8 +513,14 @@ func end_session() -> void:
 	var cbr: Node = battle()
 	if cbr != null:
 		cbr.reset()
+	_coin_active = false
+	if _coin_ui != null and is_instance_valid(_coin_ui):
+		_coin_ui.close()
+	_coin_ui = null
 	in_run = false
 	resume_pending = false
+	group_difficulty = 1.0
+	group_trial = ""
 	_votes.clear()
 	_authorized = false
 	_pending_map_peer = 0
@@ -431,7 +546,7 @@ func _on_peer_connected(_id: int) -> void:
 
 
 func _on_connected_to_server() -> void:
-	rpc_id(1, "_rpc_hello", PROTOCOL)
+	rpc_id(1, "_rpc_hello", PROTOCOL, load_nick())
 
 
 func _on_connection_failed() -> void:
@@ -473,7 +588,7 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_hello(protocol: int) -> void:
+func _rpc_hello(protocol: int, nick: String = "") -> void:
 	if not is_host():
 		return
 	var id: int = multiplayer.get_remote_sender_id()
@@ -484,7 +599,11 @@ func _rpc_hello(protocol: int) -> void:
 		if _peer != null:
 			_peer.disconnect_peer(id)
 		return
-	players[id] = {"name": "Гость", "race": "", "skin": "default"}
+	var guest_name: String = nick_or(clean_nick(nick), "Гость")
+	if players.has(1) and str(players[1].get("name", "")) == guest_name:
+		guest_name += " (2)"
+	players[id] = {"name": guest_name, "race": "", "skin": "default"}
+	rpc_id(id, "_rpc_group_settings", group_difficulty, group_trial)
 	_broadcast_lobby()
 
 
@@ -511,11 +630,13 @@ func _rpc_lobby(state: Dictionary) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_start(new_run_id: String = "") -> void:
+func _rpc_start(new_run_id: String = "", diff: float = 1.0, trial: String = "") -> void:
 	in_run = true
 	resume_pending = false
 	run_id = new_run_id
 	solo_battle = false
+	group_difficulty = diff
+	group_trial = trial
 	_votes.clear()
 	var cb_new: Node = battle()
 	if cb_new != null:
@@ -524,6 +645,11 @@ func _rpc_start(new_run_id: String = "") -> void:
 	run_starting.emit()
 	var g: Variant = _main()
 	if g != null:
+		# Общая сложность группы и (если выбрано) испытание действуют у обоих игроков.
+		g.difficulty = diff
+		var hall: Variant = g._architecture_modules.get("hall")
+		if hall != null and trial != "" and hall.has_method("start_trial"):
+			hall.start_trial(trial)
 		g._leave_title_and_start(true)
 
 
@@ -613,10 +739,130 @@ func _check_votes() -> void:
 		if p[0] != chosen[0] or int(p[1]) != int(chosen[1]) or int(p[2]) != int(chosen[2]):
 			same = false
 	if not same:
-		chosen = picks[randi() % picks.size()]
-		rpc("_rpc_toast", "Голоса разошлись, путь выбран случайно.", 4.0)
+		# Пути разошлись — решает бросок монеты: каждый берёт сторону, побеждает выпавшая.
+		_start_coin_flip()
+		return
 	_votes.clear()
 	rpc("_rpc_go", str(chosen[0]), int(chosen[1]), int(chosen[2]))
+
+
+
+# ------------------------------------------------------------------ монета судьбы
+
+var _coin_ui: Node = null
+var _coin_sides: Dictionary = {}   # id -> "heads" / "tails" (только у хозяина)
+var _coin_votes: Dictionary = {}   # id -> [kind, tier, idx] (только у хозяина)
+var _coin_active := false
+
+
+func _start_coin_flip() -> void:
+	if _coin_active:
+		return
+	_coin_active = true
+	_coin_sides.clear()
+	_coin_votes = _votes.duplicate(true)
+	_votes.clear()
+	var ids: Array = players.keys()
+	var packed: Array = []
+	for id in ids:
+		packed.append([int(id), str(_coin_votes[id][0]), int(_coin_votes[id][1]), int(_coin_votes[id][2])])
+	rpc("_rpc_coin_open", packed)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_coin_open(packed: Array) -> void:
+	var g: Variant = _main()
+	if g == null:
+		return
+	var mine := ""
+	var theirs := ""
+	var their_name := "Напарник"
+	for e in packed:
+		var title: String = str(g._map_kind_title(str(e[1])))
+		if int(e[0]) == my_id():
+			mine = title
+		else:
+			theirs = title
+			if players.has(int(e[0])):
+				their_name = str(players[int(e[0])].get("name", "Напарник"))
+	if _coin_ui != null and is_instance_valid(_coin_ui):
+		_coin_ui.close()
+	var script: Script = load("res://scripts/ui/coin_flip_ui.gd")
+	_coin_ui = script.new()
+	g.add_child(_coin_ui)
+	_coin_ui.open(mine, theirs, their_name)
+	_coin_ui.side_picked.connect(_on_coin_side_picked)
+	var pk_c: Node = peek()
+	if pk_c != null:
+		pk_c.clear_votes()
+
+
+func _on_coin_side_picked(side: String) -> void:
+	if is_host():
+		_host_coin_side(1, side)
+	else:
+		rpc_id(1, "_rpc_coin_side", side)
+	if _coin_ui != null and is_instance_valid(_coin_ui):
+		_coin_ui.set_sides(side, "")
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_coin_side(side: String) -> void:
+	if is_host():
+		_host_coin_side(multiplayer.get_remote_sender_id(), side)
+
+
+func _host_coin_side(id: int, side: String) -> void:
+	if not _coin_active or _coin_sides.has(id) or not (side == "heads" or side == "tails"):
+		return
+	_coin_sides[id] = side
+	# Второму игроку достаётся оставшаяся сторона.
+	var other := "tails" if side == "heads" else "heads"
+	for pid in players.keys():
+		if pid != id and not _coin_sides.has(pid):
+			_coin_sides[pid] = other
+	rpc("_rpc_coin_sides", _coin_sides)
+	if _coin_sides.size() >= players.size():
+		var result: String = "heads" if randi() % 2 == 0 else "tails"
+		var winner_id := -1
+		for pid in _coin_sides.keys():
+			if _coin_sides[pid] == result:
+				winner_id = int(pid)
+		rpc("_rpc_coin_flip", result)
+		var chosen: Array = _coin_votes.get(winner_id, _coin_votes.values()[0])
+		await get_tree().create_timer(3.9).timeout
+		if not _coin_active:
+			return
+		_coin_active = false
+		_coin_votes.clear()
+		_coin_sides.clear()
+		rpc("_rpc_coin_done")
+		rpc("_rpc_go", str(chosen[0]), int(chosen[1]), int(chosen[2]))
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_coin_sides(sides: Dictionary) -> void:
+	if _coin_ui == null or not is_instance_valid(_coin_ui):
+		return
+	var mine: String = str(sides.get(my_id(), ""))
+	var theirs := ""
+	for k in sides.keys():
+		if int(k) != my_id():
+			theirs = str(sides[k])
+	_coin_ui.set_sides(mine, theirs)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_coin_flip(result: String) -> void:
+	if _coin_ui != null and is_instance_valid(_coin_ui):
+		_coin_ui.flip(result, 2.4)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_coin_done() -> void:
+	if _coin_ui != null and is_instance_valid(_coin_ui):
+		_coin_ui.close()
+	_coin_ui = null
 
 
 @rpc("authority", "call_local", "reliable")

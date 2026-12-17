@@ -41,7 +41,7 @@ var _lbl_hp: Label = null
 var _lbl_info: Label = null
 var _lbl_bond: Label = null
 var _emblem: TextureRect = null
-var _hp_fill: ColorRect = null
+var _hp_fill: Control = null
 var _figure: Node2D = null
 var _shown_race := ""
 var _stats := {"seen": false, "hp": 0, "max_hp": 0, "block": 0, "ended": false, "energy": 0, "max_energy": 0}
@@ -358,13 +358,29 @@ func _ready() -> void:
 	_panel.size = Vector2(330.0, 132.0)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.04, 0.03, 0.10, 0.86)
-	style.border_color = Color("a984d9")
+	style.bg_color = Color(0.055, 0.045, 0.10, 0.90)
+	style.border_color = Color(0.66, 0.52, 0.85, 0.85)
 	style.set_border_width_all(2)
+	style.border_width_left = 5
 	style.set_corner_radius_all(10)
+	style.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	style.shadow_size = 8
 	_panel.add_theme_stylebox_override("panel", style)
 	_panel.visible = false
 	_layer.add_child(_panel)
+	# латунная филигрань по краю — как у панели первого героя
+	var frame_tex: Texture2D = load("res://assets/ui/v60/panels/frame_light.png") as Texture2D
+	if frame_tex != null:
+		var border := NinePatchRect.new()
+		border.name = "RunicFiligree"
+		border.texture = frame_tex
+		border.draw_center = false
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			border.set_patch_margin(side, 14)
+		border.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_panel.add_child(border)
+		border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		border.modulate = Color("e6c99b", 0.7)
 
 	_portrait = TextureRect.new()
 	_portrait.position = Vector2(10.0, 10.0)
@@ -374,7 +390,10 @@ func _ready() -> void:
 	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(_portrait)
 
-	_lbl_name = _make_label(Vector2(74.0, 6.0), 18, Color("fff1c7"))
+	_lbl_name = _make_label(Vector2(74.0, 4.0), 22, Color("ffe5ab"))
+	var letters: Font = load("res://assets/fonts/CormorantSC-Bold.ttf") as Font
+	if letters != null:
+		_lbl_name.add_theme_font_override("font", letters)
 	_lbl_race = _make_label(Vector2(74.0, 30.0), 14, Color("e0d4ed"))
 	_lbl_state = _make_label(Vector2(214.0, 8.0), 15, Color("b8f0c8"))
 	_lbl_state.size = Vector2(108.0, 22.0)
@@ -382,17 +401,30 @@ func _ready() -> void:
 
 	var bar_bg := ColorRect.new()
 	bar_bg.position = Vector2(74.0, 56.0)
-	bar_bg.size = Vector2(244.0, 18.0)
-	bar_bg.color = Color(0.10, 0.04, 0.06, 1.0)
+	bar_bg.size = Vector2(244.0, 20.0)
+	bar_bg.color = Color("171321", 0.98)
 	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(bar_bg)
-	_hp_fill = ColorRect.new()
-	_hp_fill.position = Vector2(74.0, 56.0)
-	_hp_fill.size = Vector2(244.0, 18.0)
-	_hp_fill.color = Color("c44a4a")
-	_hp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_panel.add_child(_hp_fill)
-	_lbl_hp = _make_label(Vector2(74.0, 55.0), 14, Color("ffffff"))
+	var grad := Gradient.new()
+	grad.set_color(0, Color("7a2638"))
+	grad.set_color(1, Color("d6586a"))
+	var grad_tex := GradientTexture2D.new()
+	grad_tex.gradient = grad
+	grad_tex.width = 256
+	grad_tex.height = 20
+	grad_tex.fill_from = Vector2(0.0, 0.0)
+	grad_tex.fill_to = Vector2(1.0, 0.0)
+	var fill_tex := TextureRect.new()
+	fill_tex.texture = grad_tex
+	fill_tex.position = Vector2(74.0, 56.0)
+	fill_tex.size = Vector2(244.0, 20.0)
+	fill_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fill_tex.stretch_mode = TextureRect.STRETCH_SCALE
+	fill_tex.clip_contents = true
+	fill_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(fill_tex)
+	_hp_fill = fill_tex
+	_lbl_hp = _make_label(Vector2(74.0, 57.0), 14, Color("fff0df"))
 	_lbl_hp.size = Vector2(244.0, 20.0)
 	_lbl_hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 

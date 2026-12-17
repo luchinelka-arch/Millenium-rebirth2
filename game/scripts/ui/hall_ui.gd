@@ -1132,7 +1132,7 @@ func _build_trial_detail() -> void:
 	var t: Dictionary = _trial_def(_trial_sel)
 	if t.is_empty():
 		_body.add_child(_panel(Rect2(px, top, pw, ph), GOLD))
-		_body.add_child(_label("Выбери испытание, чтобы увидеть правила и награду.\n\nИспытание — бесплатный забег: Эхо и обеты не тратятся, а первая победа приносит особую награду.", 21, Color("cfc8df"), Rect2(px + 24, top + 28, pw - 48, 300), HORIZONTAL_ALIGNMENT_LEFT, true))
+		_body.add_child(_label("Выбери испытание, чтобы увидеть правила и награду.\n\nИспытание — особый забег без обетов: за него начисляется Эхо предков (по этажам, боссам и сложности), а первая победа приносит особую награду. Испытания можно проходить и вдвоём в кооперативе.", 21, Color("cfc8df"), Rect2(px + 24, top + 28, pw - 48, 300), HORIZONTAL_ALIGNMENT_LEFT, true))
 		return
 	var tc: Color = Color(str(t["color"]))
 	_body.add_child(_panel(Rect2(px, top, pw, ph), tc))

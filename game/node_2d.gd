@@ -877,6 +877,10 @@ func _advance_wanderer_story(next_button: Button, story_label: Label, overlay: C
 func _resolve_wanderer_gift(w: Dictionary) -> void:
 	_architecture_modules["rooms"]._resolve_wanderer_gift(w)
 
+func event_effect_preview(eff: Dictionary, event_type: String = "neutral") -> Dictionary:
+	return _architecture_modules["rooms"].event_effect_preview(eff, event_type)
+func event_choice_text(text: String, eff: Dictionary, event_type: String = "neutral") -> String:
+	return _architecture_modules["rooms"].event_choice_text(text, eff, event_type)
 func event_resolve(eff: Dictionary, overlay: Control, event_type: String = "neutral") -> void:
 	_architecture_modules["rooms"].event_resolve(eff, overlay, event_type)
 

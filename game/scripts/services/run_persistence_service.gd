@@ -84,6 +84,17 @@ func _path() -> String:
 	return NetSession.COOP_SAVE_PATH if NetSession.in_run else _game.RUN_PATH
 func save_run_file() -> void:
 	var qser = {}
+	# Кооп: бой из сохранения не продолжается, поэтому рука, сброс и «сожжённые» карты
+	# сохраняются сразу в колоде — иначе у вернувшегося игрока рука окажется пустой.
+	var save_deck: Array = _game.deck
+	var save_hand: Array = _game.hand
+	var save_discard: Array = _game.discard
+	var save_exhaust: Array = _game.exhaust_pile
+	if NetSession.in_run:
+		save_deck = _game.deck + _game.hand + _game.discard + _game.exhaust_pile
+		save_hand = []
+		save_discard = []
+		save_exhaust = []
 	var resume_battle_checkpoint = _game._is_mid_battle_checkpoint()
 	# Кооп: из середины боя не сохраняем — у двоих он разный. Остаётся прежнее сохранение, до боя.
 	if NetSession.in_run and resume_battle_checkpoint:
@@ -91,7 +102,7 @@ func save_run_file() -> void:
 	var battle_base_max_hp = int(_game._battle_baseline.get("max_hp", _game.player_max_hp)) if not _game._battle_baseline.is_empty() else _game.player_max_hp
 	for k in _game.active_quests: qser[k] = _game.active_quests[k]
 	var data = {"floor":_game.floor_num,"hp":_game.player_hp,"max_hp":_game.player_max_hp,"gold":_game.gold,"max_energy":_game.max_energy,
-		"deck":_game.deck,"hand":_game.hand,"discard":_game.discard,"exhaust_pile":_game.exhaust_pile,"starter_deck_seeded":_game.starter_deck_seeded,
+		"deck":save_deck,"hand":save_hand,"discard":save_discard,"exhaust_pile":save_exhaust,"starter_deck_seeded":_game.starter_deck_seeded,
 		"auto_upgrades":_game.auto_upgrades,
 		"equipment":_game.equipment,"potions":_game.potions,"companions":_game.companions,"relics":_game.relics,
 		"difficulty":_game.difficulty,"block":_game.player_block,"quests":qser,"quest_counters":_game.quest_counters, "run_stats":_game._architecture_modules["heritage"].snapshot(),
@@ -240,6 +251,14 @@ func load_run_file() -> bool:
 	if NetSession.in_run and not NetSession.is_host():
 		# карту и пройденные узлы гостю отдаёт хозяин: так они гарантированно совпадают
 		_game.biome_map = {"biome": -1, "tiers": [], "edges": []}
+	if NetSession.in_run:
+		# Кооп: начинаем с карты, все карты — в колоде.
+		for pile in [_game.hand, _game.discard, _game.exhaust_pile]:
+			for c in pile: _game.deck.append(c)
+		_game.hand.clear(); _game.discard.clear(); _game.exhaust_pile.clear()
+		_game.deck.shuffle()
+		if _game.deck.is_empty() and _game.player_race != "":
+			_game.starter_deck_seeded = false
 	var starter_deck_was_repaired = _game._ensure_race_starter_deck_integrity()
 	if _game.player_race != "":
 		_game._ensure_race_progress(_game.player_race)

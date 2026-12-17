@@ -1,6 +1,7 @@
 extends "res://scripts/core/game_module_base.gd"
 
 const RuniKit = preload("res://scripts/ui/runi_gothic_kit.gd")
+const CAMP_LETTERS = preload("res://assets/fonts/CormorantSC-Bold.ttf")
 
 ## Extracted rooms responsibilities.
 ## Method bodies are migrated from the original GameRoot without gameplay/content changes.
@@ -989,6 +990,10 @@ func shop_potion_price(potion_name: String) -> int:
 func _potion_texture(potion_name: String) -> Texture2D:
 	var info: Dictionary = _game.POTION_DEFS.get(potion_name, {})
 	var icon_key := str(info.get("icon", ""))
+	# Сначала — настоящая иллюстрация бутылки из библиотеки зелий (заглушки только в крайнем случае).
+	var real_art: Texture2D = _game.PotionArt.get_texture(info) if not info.is_empty() else null
+	if real_art != null:
+		return real_art
 	if _game.POTION_ICON_TEXTURES.has(icon_key):
 		return _game.POTION_ICON_TEXTURES[icon_key]
 	return _game.make_game_icon_art(potion_name, "potion", info.get("color", Color("8fc8ff")), icon_key)
@@ -1342,6 +1347,56 @@ func _resolve_wanderer_gift(w: Dictionary) -> void:
 		_game._show_event_result(wanderer_lines, false)
 	else:
 		_game._show_optional_event_rewards(wanderer_rewards, 0, wanderer_lines, false)
+
+## Итоговые числа выбора события — ровно те, что применит event_resolve (глубина, тип события).
+## Окно выбора показывает их же, чтобы «−8 HP» на кнопке не превращалось в «29 урона» в итоге.
+func event_effect_preview(eff_in: Dictionary, event_type: String = "neutral") -> Dictionary:
+	var eff: Dictionary = eff_in.duplicate(true)
+	var is_bad: bool = event_type == "bad"
+	var ev_biome: float = float(_game.biome_index())
+	var reward_scale: float = (1.35 + ev_biome * 0.18) * (1.15 if is_bad else 1.0)
+	if eff.has("gold") and int(eff["gold"]) > 0:
+		eff["gold"] = maxi(12, int(ceil(float(eff["gold"]) * reward_scale)))
+	if eff.has("heal") and int(eff["heal"]) > 0:
+		eff["heal"] = maxi(10, int(ceil(float(eff["heal"]) * (1.25 + ev_biome * 0.12))))
+	if eff.has("block") and int(eff["block"]) > 0:
+		eff["block"] = int(ceil(float(eff["block"]) * (1.3 + ev_biome * 0.12)))
+	if eff.has("max_hp") and int(eff["max_hp"]) > 0:
+		eff["max_hp"] = int(ceil(float(eff["max_hp"]) * 1.25))
+	if eff.has("self_damage"):
+		var sd: int = int(ceil(float(eff["self_damage"]) * (1.0 + ev_biome * 0.08)))
+		eff["self_damage"] = int(ceil(float(sd) * (1.6 if is_bad else 1.0)))
+	return eff
+
+
+## Подпись выбора с итоговыми числами: «Отдать 8 HP» → «Отдать 29 HP», если так посчитает event_resolve.
+func event_choice_text(text: String, eff_in: Dictionary, event_type: String = "neutral") -> String:
+	var prev: Dictionary = event_effect_preview(eff_in, event_type)
+	var rx := RegEx.new()
+	rx.compile("([0-9]+)")
+	var used: Dictionary = {}
+	var out := ""
+	var last := 0
+	for m in rx.search_all(text):
+		var num := int(m.get_string(1))
+		var tail: String = text.substr(m.get_end(1), 16).to_lower()
+		var key := ""
+		if tail.contains("макс"):
+			key = "max_hp"
+		elif tail.contains("коин") or tail.contains("монет"):
+			key = "gold"
+		elif tail.contains("hp") or tail.contains("хп") or tail.contains("урон"):
+			for k in ["self_damage", "heal"]:
+				if eff_in.has(k) and absi(int(eff_in[k])) == num and not used.has(k):
+					key = k
+					break
+		if key == "" or not eff_in.has(key) or used.has(key) or absi(int(eff_in[key])) != num:
+			continue
+		used[key] = true
+		out += text.substr(last, m.get_start(1) - last) + str(absi(int(prev[key])))
+		last = m.get_end(1)
+	return out + text.substr(last)
+
 
 func event_resolve(eff: Dictionary, overlay: Control, event_type: String = "neutral") -> void:
 	if overlay != null and is_instance_valid(overlay):
@@ -2466,30 +2521,53 @@ func _make_campfire_action_button(parent: Control, pos: Vector2, button_size: Ve
 	btn.disabled = disabled
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	# Тёмная «каменная» плашка с тонкой рамкой цвета действия и тёплой подсветкой при наведении.
+	# Оформление как у окон игры: «бархатная» поверхность, золотая кромка, пиксельные уголки.
+	btn.clip_contents = false
 	var dim: float = 0.45 if disabled else 1.0
+	var gold := Color("e0bd79")
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var sb := StyleBoxFlat.new()
-		var base := Color(0.055, 0.04, 0.10, 0.92)
-		var edge := Color(accent.r * 0.8, accent.g * 0.8, accent.b * 0.8, 0.85 * dim)
-		var width := 2
-		if state == "hover":
-			base = Color(accent.r * 0.20 + 0.05, accent.g * 0.20 + 0.04, accent.b * 0.20 + 0.10, 0.97)
-			edge = Color(minf(1.0, accent.r + 0.15), minf(1.0, accent.g + 0.15), minf(1.0, accent.b + 0.15), 1.0)
-			width = 3
+		var sb := RuniKit.surface(Color(0.040, 0.030, 0.075, 0.94), gold, 8, 2)
+		sb.shadow_size = 6
+		sb.shadow_offset = Vector2(0, 3)
+		sb.border_color = Color(gold.r, gold.g, gold.b, 0.55 * dim)
+		if state == "hover" or state == "focus":
+			sb.bg_color = Color(accent.r * 0.16 + 0.06, accent.g * 0.14 + 0.045, accent.b * 0.18 + 0.10, 0.98)
+			sb.border_color = Color(1.0, 0.86, 0.52, 1.0)
+			sb.set_border_width_all(3)
+			sb.shadow_color = Color(accent.r, accent.g, accent.b, 0.45)
+			sb.shadow_size = 16
+			sb.shadow_offset = Vector2.ZERO
 		elif state == "pressed":
-			base = Color(accent.r * 0.30, accent.g * 0.30, accent.b * 0.30, 0.98)
+			sb.bg_color = Color(accent.r * 0.28, accent.g * 0.24, accent.b * 0.30, 0.98)
 		elif state == "disabled":
-			base = Color(0.05, 0.045, 0.075, 0.80)
-			edge = Color(0.35, 0.33, 0.45, 0.55)
-		sb.bg_color = base
-		sb.border_color = edge
-		sb.set_border_width_all(width)
-		sb.border_width_left = 6 if state != "disabled" else 3
-		sb.set_corner_radius_all(10)
-		sb.shadow_color = Color(accent.r, accent.g, accent.b, 0.30 if state == "hover" else 0.12)
-		sb.shadow_size = 12 if state == "hover" else 5
+			sb.bg_color = Color(0.045, 0.040, 0.065, 0.82)
+			sb.border_color = Color(0.40, 0.37, 0.48, 0.50)
 		btn.add_theme_stylebox_override(state, sb)
+	# уголки и цветная метка действия слева
+	var corner_tl: Texture2D = RuniKit.CORNER_GOLD_TL
+	var corner_tr: Texture2D = RuniKit.CORNER_GOLD_TR
+	var cs: float = 34.0
+	var corners: Array = []
+	corners.append(RuniKit._tex_rect(corner_tl, Vector2(-3, -3), Vector2(cs, cs)))
+	corners.append(RuniKit._tex_rect(corner_tr, Vector2(button_size.x - cs + 3.0, -3), Vector2(cs, cs)))
+	corners.append(RuniKit._tex_rect(corner_tl, Vector2(-3, button_size.y - cs + 3.0), Vector2(cs, cs), true))
+	corners.append(RuniKit._tex_rect(corner_tr, Vector2(button_size.x - cs + 3.0, button_size.y - cs + 3.0), Vector2(cs, cs), true))
+	for c in corners:
+		(c as Control).modulate = Color(1, 1, 1, 0.55 if disabled else 0.95)
+		btn.add_child(c)
+	var mark := ColorRect.new()
+	mark.position = Vector2(8, 10)
+	mark.size = Vector2(3, button_size.y - 20.0)
+	mark.color = Color(accent.r, accent.g, accent.b, 0.85 * dim)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(mark)
+	if not disabled:
+		btn.mouse_entered.connect(func() -> void:
+			for c in corners:
+				(c as Control).modulate = Color(1.25, 1.15, 0.9, 1.0))
+		btn.mouse_exited.connect(func() -> void:
+			for c in corners:
+				(c as Control).modulate = Color(1, 1, 1, 0.95))
 	if icon_texture != null:
 		var ring := Panel.new()
 		ring.position = Vector2(16, (button_size.y - 56.0) * 0.5)
@@ -2518,8 +2596,9 @@ func _make_campfire_action_button(parent: Control, pos: Vector2, button_size: Ve
 	heading.size = Vector2(button_size.x - 102.0, 28)
 	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	heading.clip_text = true
-	heading.add_theme_font_size_override("font_size", 17)
-	heading.add_theme_color_override("font_color", Color("f6e6c4") if not disabled else Color("8d86a6"))
+	heading.add_theme_font_override("font", CAMP_LETTERS)
+	heading.add_theme_font_size_override("font_size", 22)
+	heading.add_theme_color_override("font_color", Color("ffe5ab") if not disabled else Color("8d86a6"))
 	heading.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.07))
 	heading.add_theme_constant_override("outline_size", 3)
 	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE

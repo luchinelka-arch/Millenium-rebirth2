@@ -179,22 +179,73 @@ func flame(parent: Node, pos: Vector2, size: float = 1.0, col: Color = Color(1.0
 		fire_light(holder, Vector2(0, -4.0 * size), 24.0 * size + 10.0, hot, 0.30)
 	return holder
 
-## Расставляет пламя по готовому списку точек сцены: [[x, y, size, (цвет)]], x и y — доли экрана.
+## Расставляет свет по готовому списку точек сцены: [[x, y, size, (цвет)]], x и y — доли экрана.
+## Пламя на фонарях нарисовано на самом фоне, поэтому поверх него больше нет «язычков»:
+## только мягкое тёплое свечение с еле заметным дрожанием, центр которого точно на огне.
 func flames_at(parent: Node, points: Array, base_col: Color = Color(1.0, 0.55, 0.12)) -> void:
 	var vw := _vw()
 	var vh := _vh()
 	for pt in points:
 		var c: Color = pt[3] if pt.size() > 3 else base_col
-		flame(parent, Vector2(vw * float(pt[0]), vh * float(pt[1])), float(pt[2]), c)
+		lamp_glow(parent, Vector2(vw * float(pt[0]), vh * float(pt[1])), float(pt[2]), c)
+
+## Освещение вокруг нарисованного огня: широкий мягкий ореол на стене, плотное тёплое ядро
+## точно по пламени и узкий блик, который чуть «дышит». size: 0.4 — свеча, 1.0 — фонарь, 1.5 — жаровня.
+func lamp_glow(parent: Node, pos: Vector2, size: float = 1.0, col: Color = Color(1.0, 0.55, 0.12)) -> Node2D:
+	var holder := Node2D.new()
+	holder.name = "FxLampGlow"
+	holder.position = pos
+	parent.add_child(holder)
+	var hot := Color(minf(1.0, col.r * 0.35 + 0.70), minf(1.0, col.g * 0.40 + 0.60), minf(1.0, col.b * 0.40 + 0.40), 1.0)
+	# 1) широкий свет на камне вокруг фонаря
+	var wide := Sprite2D.new()
+	wide.name = "Spill"
+	wide.texture = _puff_texture()
+	wide.scale = Vector2.ONE * ((150.0 * size + 40.0) / 32.0)
+	wide.modulate = Color(col.r, col.g * 0.85, col.b * 0.7, 0.13)
+	wide.material = _additive()
+	holder.add_child(wide)
+	# 2) тёплое ядро по размеру самого фонаря
+	var mid := Sprite2D.new()
+	mid.name = "Halo"
+	mid.texture = _puff_texture()
+	mid.scale = Vector2.ONE * ((58.0 * size + 18.0) / 32.0)
+	mid.modulate = Color(col.r, col.g, col.b, 0.34)
+	mid.material = _additive()
+	holder.add_child(mid)
+	# 3) яркая точка света на самом пламени
+	var spot := Sprite2D.new()
+	spot.name = "Spot"
+	spot.texture = _puff_texture()
+	spot.scale = Vector2.ONE * ((20.0 * size + 8.0) / 32.0)
+	spot.modulate = Color(hot.r, hot.g, hot.b, 0.40)
+	spot.material = _additive()
+	holder.add_child(spot)
+	var base_w: float = wide.modulate.a
+	var base_m: float = mid.modulate.a
+	var base_s: float = spot.modulate.a
+	var tw: Tween = holder.create_tween().set_loops()
+	var d1: float = randf_range(0.45, 0.8)
+	var d2: float = randf_range(0.35, 0.7)
+	tw.tween_interval(randf() * 0.5)
+	tw.tween_method(func(k: float) -> void:
+		wide.modulate.a = base_w * k
+		mid.modulate.a = base_m * (0.86 + (k - 0.9) * 1.2)
+		spot.modulate.a = base_s * (0.80 + (k - 0.9) * 2.0), 0.9, 1.08, d1).set_trans(Tween.TRANS_SINE)
+	tw.tween_method(func(k: float) -> void:
+		wide.modulate.a = base_w * k
+		mid.modulate.a = base_m * (0.86 + (k - 0.9) * 1.2)
+		spot.modulate.a = base_s * (0.80 + (k - 0.9) * 2.0), 1.08, 0.9, d2).set_trans(Tween.TRANS_SINE)
+	return holder
 
 ## Точки огня на готовых фонах (измерены по картинкам).
 const FIRE_POINTS := {
-	"catacombs": [[0.172, 0.20, 0.8], [0.829, 0.20, 0.8], [0.298, 0.30, 0.5], [0.699, 0.30, 0.5]],
-	"crystal_mines": [[0.654, 0.115, 0.7], [0.813, 0.168, 0.5]],
-	"arena": [[0.058, 0.42, 1.5], [0.937, 0.42, 1.5], [0.112, 0.60, 0.5], [0.846, 0.585, 0.5]],
-	"campfire": [[0.503, 0.762, 1.35], [0.151, 0.345, 0.8]],
-	"shop": [[0.122, 0.225, 0.8], [0.856, 0.15, 0.7], [0.411, 0.605, 0.4], [0.367, 0.41, 0.4], [0.44, 0.555, 0.35], [0.465, 0.575, 0.35]],
-	"event": [[0.203, 0.37, 0.8], [0.844, 0.378, 0.8], [0.893, 0.388, 0.5]],
+	"catacombs": [[0.188, 0.205, 0.9], [0.814, 0.207, 0.9], [0.312, 0.300, 0.55], [0.691, 0.301, 0.55], [0.380, 0.359, 0.35], [0.620, 0.360, 0.35]],
+	"crystal_mines": [[0.656, 0.115, 0.7], [0.813, 0.163, 0.5]],
+	"arena": [[0.064, 0.446, 1.5], [0.934, 0.447, 1.5], [0.108, 0.590, 0.5], [0.840, 0.583, 0.5]],
+	"campfire": [[0.503, 0.762, 1.35], [0.161, 0.348, 0.8]],
+	"shop": [[0.117, 0.227, 0.8], [0.857, 0.158, 0.7], [0.366, 0.415, 0.4], [0.103, 0.477, 0.5], [0.440, 0.559, 0.35], [0.423, 0.612, 0.3], [0.466, 0.580, 0.3]],
+	"event": [[0.222, 0.374, 0.8], [0.844, 0.384, 0.8]],
 }
 
 func _gradient(colors: Array) -> Gradient:
@@ -415,21 +466,72 @@ func decorate_campfire(overlay: Control) -> void:
 
 ## Костёр: основание пламени растянуто вдоль поленьев, язычки качаются в разные стороны.
 func _campfire_blaze(layer: Node, base: Vector2) -> void:
-	var tongues := [
-		{"dx": -34.0, "size": 0.9, "col": Color(1.0, 0.45, 0.10)},
-		{"dx": 0.0, "size": 1.25, "col": Color(1.0, 0.55, 0.14)},
-		{"dx": 32.0, "size": 0.85, "col": Color(1.0, 0.42, 0.08)},
-	]
-	for t in tongues:
-		var holder := flame(layer, base + Vector2(float(t["dx"]), 0.0), float(t["size"]), t["col"], false)
-		# каждый язычок слегка «дышит» по высоте и качается, чтобы пламя не стояло столбом
-		var tw := holder.create_tween().set_loops()
-		var delay: float = randf() * 0.6
-		tw.tween_interval(delay)
-		tw.tween_property(holder, "scale", Vector2(1.08, 0.88), 0.35 + randf() * 0.2).set_trans(Tween.TRANS_SINE)
-		tw.tween_property(holder, "scale", Vector2(0.94, 1.12), 0.30 + randf() * 0.2).set_trans(Tween.TRANS_SINE)
-	# один общий тёплый свет вместо трёх белых пятен
-	fire_light(layer, base + Vector2(0, -26), 120.0, Color("ff9a3a"), 0.26)
+	# Единый живой очаг вместо трёх отдельных «свечек»: широкая тёплая подушка на углях,
+	# две волны пламени (с разными периодами), дрожащий свет и редкие искры.
+	var bed := Node2D.new()
+	bed.name = "FxCampfireBlaze"
+	bed.position = base
+	layer.add_child(bed)
+	# 1) раскалённое ложе углей по ширине поленьев
+	var coals := glow(bed, Vector2(0, 2), 74.0, Color(1.0, 0.36, 0.06), 0.30)
+	coals.scale = Vector2(1.9, 0.55) * coals.scale.x
+	# 2) тело огня: мягкие частицы, поднимаются вверх, сужаются к вершине и качаются
+	var body := CPUParticles2D.new()
+	body.name = "BlazeBody"
+	body.texture = _dot_texture()
+	body.material = _additive()
+	body.local_coords = false
+	body.amount = 46
+	body.lifetime = 1.15
+	body.preprocess = 1.2
+	body.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	body.emission_rect_extents = Vector2(34.0, 3.0)
+	body.direction = Vector2(0, -1)
+	body.spread = 9.0
+	body.gravity = Vector2(0, -52.0)
+	body.initial_velocity_min = 16.0
+	body.initial_velocity_max = 38.0
+	body.damping_min = 4.0
+	body.damping_max = 9.0
+	body.angle_min = -20.0
+	body.angle_max = 20.0
+	body.scale_amount_min = 0.55
+	body.scale_amount_max = 1.05
+	var sc := Curve.new()
+	sc.add_point(Vector2(0.0, 0.45))
+	sc.add_point(Vector2(0.20, 1.0))
+	sc.add_point(Vector2(1.0, 0.04))
+	body.scale_amount_curve = sc
+	body.color_ramp = _gradient([Color(1.0, 0.92, 0.62, 0.0), Color(1.0, 0.78, 0.30, 0.55), Color(1.0, 0.45, 0.10, 0.42), Color(0.55, 0.14, 0.05, 0.0)])
+	body.emitting = true
+	bed.add_child(body)
+	# 3) яркая сердцевина — узкая и низкая
+	var core := CPUParticles2D.new()
+	core.name = "BlazeCore"
+	core.texture = _dot_texture()
+	core.material = _additive()
+	core.local_coords = false
+	core.amount = 18
+	core.lifetime = 0.7
+	core.preprocess = 0.8
+	core.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	core.emission_rect_extents = Vector2(13.0, 2.0)
+	core.direction = Vector2(0, -1)
+	core.spread = 6.0
+	core.gravity = Vector2(0, -36.0)
+	core.initial_velocity_min = 8.0
+	core.initial_velocity_max = 20.0
+	core.scale_amount_min = 0.45
+	core.scale_amount_max = 0.7
+	core.scale_amount_curve = sc
+	core.color_ramp = _gradient([Color(1.0, 1.0, 0.85, 0.0), Color(1.0, 0.93, 0.62, 0.5), Color(1.0, 0.6, 0.2, 0.0)])
+	core.emitting = true
+	bed.add_child(core)
+	# 4) общий тёплый свет: медленно «дышит»
+	var halo := fire_light(layer, base + Vector2(0, -22), 150.0, Color("ff9a3a"), 0.20)
+	var tw := halo.create_tween().set_loops()
+	tw.tween_property(halo, "scale", halo.scale * 1.07, 0.9).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(halo, "scale", halo.scale * 0.95, 0.7).set_trans(Tween.TRANS_SINE)
 
 ## Бой: общий слой (пепел/пылинки + туман) и ОТДЕЛЬНЫЙ набор эффектов для каждого биома.
 ## V86: биомы 0..9 — катакомбы, грибные гроты, ледяные пещеры, кузня, кристаллы, болото,

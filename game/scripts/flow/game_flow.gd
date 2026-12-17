@@ -531,6 +531,8 @@ func start_run(is_new_run: bool = true) -> void:
 			_game.save_meta()
 			_game.save_run_file()
 			_game.update_ui()
+			if NetSession.in_run:
+				NetSession.report_race(_game.player_race)
 			var trial_info: Dictionary = hall_tr.active_trial()
 			_game._show_dialogue("Испытание «%s». %s" % [str(trial_info.get("name", "")), str(trial_info.get("race_desc", ""))], 4.0)
 			_game.show_intro()

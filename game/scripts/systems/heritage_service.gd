@@ -453,7 +453,9 @@ func finish_run(outcome: String, ending: String) -> void:
 	var total: int = maxi(5, int(round(float(subtotal) * diff_mult * echo_mult)))
 	var trial_name := ""
 	if hall_echo != null and str(hall_echo.active_trial_id()) != "":
-		total = 0
+		# Испытание: обеты не действуют, поэтому Эхо считается по заслугам забега и сложности
+		# (без множителей обетов). Раньше здесь стоял 0 — за испытания Эхо не давали вообще.
+		total = maxi(5, int(round(float(subtotal) * diff_mult * (1.0 + bonus("echo_pct") / 100.0))))
 		trial_name = str(hall_echo.active_trial().get("name", ""))
 	var st: Dictionary = state()
 	st["echo"] = int(st["echo"]) + total
