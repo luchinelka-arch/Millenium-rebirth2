@@ -9,6 +9,7 @@ var _ip_edit: LineEdit = null
 var _host_btn: Button = null
 var _join_btn: Button = null
 var _start_btn: Button = null
+var _resume_btn: Button = null
 var _mode := ""
 
 
@@ -41,12 +42,14 @@ func show_lobby() -> void:
 	_ip_edit.text_submitted.connect(func(_t: String) -> void: _on_join())
 	_layer.add_child(_ip_edit)
 
-	_info = _add_label("", Rect2(cx - 760, 410, 1520, 320), 19, Color("fff1c7"))
-	_players_label = _add_label("", Rect2(cx - 500, 742, 1000, 44), 28, Color("b8f0c8"))
-	_err = _add_label("", Rect2(cx - 700, 792, 1400, 80), 20, Color("ff8a7a"))
+	_info = _add_label("", Rect2(cx - 760, 410, 1520, 285), 19, Color("fff1c7"))
+	_players_label = _add_label("", Rect2(cx - 500, 700, 1000, 44), 28, Color("b8f0c8"))
+	_err = _add_label("", Rect2(cx - 700, 760, 1400, 28), 20, Color("ff8a7a"))
 
 	_start_btn = _add_button("НАЧАТЬ ЗАБЕГ", Rect2(cx - 420, 880, 400, 76), Color("f0cf8e"), _on_start)
 	_start_btn.visible = false
+	_resume_btn = _add_button("ПРОДОЛЖИТЬ ЗАБЕГ", Rect2(cx - 420, 796, 400, 76), Color("e6c27a"), _on_resume)
+	_resume_btn.visible = false
 	_add_button("НАЗАД", Rect2(cx + 20, 880, 400, 76), Color("b3a6c6"), _on_back)
 
 	var ns: Node = NetSession
@@ -218,12 +221,25 @@ func _refresh() -> void:
 		_players_label.text = "Игроков в лобби: %d из %d" % [n, NetSession.MAX_PLAYERS]
 	_start_btn.visible = _mode == "host"
 	_start_btn.disabled = n < NetSession.MAX_PLAYERS
+	# «Продолжить забег»: только у хозяина и только если у него есть кооп-сохранение
+	var saved: Dictionary = NetSession.saved_run_info()
+	_resume_btn.visible = _mode == "host" and not saved.is_empty()
+	_resume_btn.disabled = n < NetSession.MAX_PLAYERS
+	if _resume_btn.visible:
+		_resume_btn.text = "ПРОДОЛЖИТЬ ЗАБЕГ (этаж %d)" % int(saved.get("floor", 1))
 
 
 func _on_start() -> void:
 	if _mode != "host" or NetSession.players.size() < NetSession.MAX_PLAYERS:
 		return
 	NetSession.host_start()
+
+
+func _on_resume() -> void:
+	if _mode != "host" or NetSession.players.size() < NetSession.MAX_PLAYERS:
+		return
+	_err.text = ""
+	NetSession.host_resume()
 
 
 func _on_back() -> void:

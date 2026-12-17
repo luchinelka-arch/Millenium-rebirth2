@@ -2464,40 +2464,75 @@ func _make_campfire_action_button(parent: Control, pos: Vector2, button_size: Ve
 	btn.text = ""
 	btn.clip_contents = true
 	btn.disabled = disabled
-	_game.style_button(btn, accent, false)
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	# Тёмная «каменная» плашка с тонкой рамкой цвета действия и тёплой подсветкой при наведении.
+	var dim: float = 0.45 if disabled else 1.0
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var sb := StyleBoxFlat.new()
+		var base := Color(0.055, 0.04, 0.10, 0.92)
+		var edge := Color(accent.r * 0.8, accent.g * 0.8, accent.b * 0.8, 0.85 * dim)
+		var width := 2
+		if state == "hover":
+			base = Color(accent.r * 0.20 + 0.05, accent.g * 0.20 + 0.04, accent.b * 0.20 + 0.10, 0.97)
+			edge = Color(minf(1.0, accent.r + 0.15), minf(1.0, accent.g + 0.15), minf(1.0, accent.b + 0.15), 1.0)
+			width = 3
+		elif state == "pressed":
+			base = Color(accent.r * 0.30, accent.g * 0.30, accent.b * 0.30, 0.98)
+		elif state == "disabled":
+			base = Color(0.05, 0.045, 0.075, 0.80)
+			edge = Color(0.35, 0.33, 0.45, 0.55)
+		sb.bg_color = base
+		sb.border_color = edge
+		sb.set_border_width_all(width)
+		sb.border_width_left = 6 if state != "disabled" else 3
+		sb.set_corner_radius_all(10)
+		sb.shadow_color = Color(accent.r, accent.g, accent.b, 0.30 if state == "hover" else 0.12)
+		sb.shadow_size = 12 if state == "hover" else 5
+		btn.add_theme_stylebox_override(state, sb)
 	if icon_texture != null:
+		var ring := Panel.new()
+		ring.position = Vector2(16, (button_size.y - 56.0) * 0.5)
+		ring.size = Vector2(56, 56)
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var rs := StyleBoxFlat.new()
+		rs.bg_color = Color(accent.r * 0.18, accent.g * 0.18, accent.b * 0.18, 0.9)
+		rs.border_color = Color(accent.r, accent.g, accent.b, 0.55 * dim)
+		rs.set_border_width_all(1)
+		rs.set_corner_radius_all(28)
+		ring.add_theme_stylebox_override("panel", rs)
+		btn.add_child(ring)
 		var icon = TextureRect.new()
-		icon.position = Vector2(12, 11)
+		icon.position = Vector2(4, 4)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.texture = _game._fit_ui_icon_texture(icon_texture, Vector2i(48, 48))
+		icon.texture = icon_texture
 		icon.size = Vector2(48, 48)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		icon.modulate = Color(0.58, 0.60, 0.69, 1.0) if disabled else Color.WHITE
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		icon.modulate = Color(0.55, 0.57, 0.66, 1.0) if disabled else Color.WHITE
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		btn.add_child(icon)
+		ring.add_child(icon)
 	var heading = Label.new()
 	heading.text = title_text
-	heading.position = Vector2(72, 9)
-	heading.size = Vector2(button_size.x - 86.0, 26)
+	heading.position = Vector2(88, 10)
+	heading.size = Vector2(button_size.x - 102.0, 28)
 	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading.clip_text = true
-	heading.add_theme_font_size_override("font_size", 15)
-	heading.add_theme_color_override("font_color", Color("fff0d6"))
-	heading.add_theme_color_override("font_outline_color", Color("080914"))
-	heading.add_theme_constant_override("outline_size", 2)
+	heading.add_theme_font_size_override("font_size", 17)
+	heading.add_theme_color_override("font_color", Color("f6e6c4") if not disabled else Color("8d86a6"))
+	heading.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.07))
+	heading.add_theme_constant_override("outline_size", 3)
 	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(heading)
 	var detail = Label.new()
 	detail.text = description
-	detail.position = Vector2(72, 36)
-	detail.size = Vector2(button_size.x - 88.0, button_size.y - 42.0)
+	detail.position = Vector2(88, 38)
+	detail.size = Vector2(button_size.x - 102.0, button_size.y - 44.0)
 	detail.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.clip_text = true
-	detail.add_theme_font_size_override("font_size", 10)
-	detail.add_theme_color_override("font_color", Color("d5d4e4"))
+	detail.add_theme_font_size_override("font_size", 12)
+	detail.add_theme_color_override("font_color", Color("cfc8e2") if not disabled else Color("6f6a85"))
 	detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(detail)
 	if parent != null:
@@ -2557,10 +2592,13 @@ func show_rest_room() -> void:
 	var forge_icon: Texture2D = _game.CAMP_ACTION_ICONS["forge"]
 	var cleanse_icon: Texture2D = _game.CAMP_ACTION_ICONS["cleanse"]
 	var button_x = 50.0
-	var button_w = 340.0
-	var button_h = 76.0
+	var button_w = 400.0
+	var button_h = 84.0
 	var button_gap = 12.0
-	var first_y = 350.0
+	var first_y = 250.0
+	var gift_icon: Texture2D = _game.CAMP_ACTION_ICONS.get("gift", rest_icon)
+	var revive_icon: Texture2D = _game.CAMP_ACTION_ICONS.get("revive", rest_icon)
+	var leave_icon: Texture2D = _game.CAMP_ACTION_ICONS.get("leave", null)
 
 	var hp_btn = _game._make_campfire_action_button(overlay, Vector2(button_x, first_y), Vector2(button_w, button_h), "ОТДОХНУТЬ", "+%d HP · восстановить 30%% здоровья" % camp_heal, rest_icon, Color("64bf82"), _game.player_hp >= _game.player_max_hp)
 	hp_btn.pressed.connect(func() -> void:
@@ -2598,7 +2636,7 @@ func show_rest_room() -> void:
 	var coop_cb: Node = NetSession.battle()
 	if coop_cb != null and coop_cb.partner_is_fallen():
 		var revive_cost: int = coop_cb.revive_cost()
-		var revive_btn = _game._make_campfire_action_button(overlay, Vector2(button_x, first_y + float(4 + extra_n) * (button_h + button_gap)), Vector2(button_w, button_h), "ВОСКРЕСИТЬ НАПАРНИКА", "%d Я-коинов · встанет с 10%% здоровья" % revive_cost, rest_icon, Color("7fd6c2"), _game.gold < revive_cost)
+		var revive_btn = _game._make_campfire_action_button(overlay, Vector2(button_x, first_y + float(4 + extra_n) * (button_h + button_gap)), Vector2(button_w, button_h), "ВОСКРЕСИТЬ НАПАРНИКА", "%d Я-коинов · встанет с 10%% здоровья" % revive_cost, revive_icon, Color("7fd6c2"), _game.gold < revive_cost)
 		extra_n += 1
 		revive_btn.tooltip_text = "Не хватает Я-коинов" if _game.gold < revive_cost else "Напарник вернётся в бой с 10%% здоровья"
 		revive_btn.pressed.connect(func() -> void:
@@ -2608,18 +2646,12 @@ func show_rest_room() -> void:
 	var coop_ex: Node = NetSession.extras()
 	if coop_ex != null and NetSession.coop_active():
 		var gift_cost: int = coop_ex.GIFT_GOLD
-		var gift_btn = _game._make_campfire_action_button(overlay, Vector2(button_x, first_y + float(4 + extra_n) * (button_h + button_gap)), Vector2(button_w, button_h), "ПОДЕЛИТЬСЯ ЗОЛОТОМ", "Передать напарнику %d Я-коинов" % gift_cost, rest_icon, Color("f2c53d"), _game.gold < gift_cost)
+		var gift_btn = _game._make_campfire_action_button(overlay, Vector2(button_x, first_y + float(4 + extra_n) * (button_h + button_gap)), Vector2(button_w, button_h), "ПОДЕЛИТЬСЯ ЗОЛОТОМ", "Передать напарнику %d Я-коинов" % gift_cost, gift_icon, Color("f2c53d"), _game.gold < gift_cost)
 		extra_n += 1
 		gift_btn.tooltip_text = "Не хватает Я-коинов" if _game.gold < gift_cost else "Напарник получит %d Я-коинов" % gift_cost
 		gift_btn.pressed.connect(func() -> void:
 			if coop_ex.gift_gold() and _game.gold < gift_cost:
 				gift_btn.disabled = true)
 
-	var leave = Button.new()
-	leave.text = "ПОКИНУТЬ ПРИВАЛ"
-	leave.position = Vector2(button_x, first_y + float(4 + extra_n) * (button_h + button_gap) + 10.0)
-	leave.size = Vector2(button_w, 52)
-	leave.add_theme_font_size_override("font_size", 15)
-	_game.style_button(leave, Color("b48a5c"))
+	var leave = _game._make_campfire_action_button(overlay, Vector2(button_x, first_y + float(4 + extra_n) * (button_h + button_gap) + 6.0), Vector2(button_w, 64.0), "ПОКИНУТЬ ПРИВАЛ", "Вернуться на карту", leave_icon, Color("b48a5c"))
 	leave.pressed.connect(func() -> void: _game._finish_encounter_to_map(overlay))
-	overlay.add_child(leave)

@@ -9,6 +9,7 @@ func win_floor() -> void:
 	_game._floor_won_guard = true
 	var coop_win: Node = NetSession.battle()
 	if coop_win != null: coop_win.on_victory()
+	NetSession.solo_battle = false
 	_game.busy = true
 	_game._hide_enemy_visuals_for_reward()
 	_game.play_sfx(_game.sfx_victory, -1.5)

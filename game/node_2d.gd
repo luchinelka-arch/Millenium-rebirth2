@@ -571,7 +571,19 @@ func _spawn_runi_skill_vfx(info: Dictionary) -> void:
 func play_card(i: int, forced_target_index: int = -1) -> void:
 	var coop_card: Node = NetSession.battle()
 	var coop_card_open: bool = coop_card != null and coop_card.before_action()
+	var coop_peek: Node = NetSession.peek()
+	var energy_before: int = energy
+	var hand_before: int = hand.size()
+	var played_name: String = str(hand[i]) if i >= 0 and i < hand.size() else ""
 	await _architecture_modules["deck"].play_card(i, forced_target_index)
+	# Кооп: напарник видит, какую карту я разыграл (карта реально ушла из руки и потратила энергию).
+	if coop_peek != null and played_name != "" and (energy < energy_before or hand.size() < hand_before):
+		var target_name := ""
+		if forced_target_index >= 0 and forced_target_index < enemies.size():
+			target_name = str(enemies[forced_target_index].get("name", ""))
+		elif locked_enemy_index >= 0 and locked_enemy_index < enemies.size():
+			target_name = str(enemies[locked_enemy_index].get("name", ""))
+		coop_peek.announce_card(played_name, target_name)
 	if coop_card != null: coop_card.after_action(coop_card_open)
 
 func use_potion(i: int) -> void:
