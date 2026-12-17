@@ -197,6 +197,31 @@ func _apply_to_live_sprites() -> void:
 
 # ---------------------------------------------------------------- окно «Гардероб Руни»
 
+## Подпись с автоподбором размера шрифта: текст переносится по словам и всегда помещается в рамку.
+func _fit_label(text: String, pos: Vector2, box: Vector2, max_font: int, min_font: int, colour: Color, align: int = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.position = pos
+	l.size = box
+	l.horizontal_alignment = align
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.clip_text = true
+	l.add_theme_color_override("font_color", colour)
+	l.add_theme_color_override("font_outline_color", Color("070510"))
+	l.add_theme_constant_override("outline_size", 2)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var font: Font = ThemeDB.fallback_font
+	var fs := max_font
+	while fs > min_font:
+		var sz: Vector2 = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, box.x, fs)
+		if sz.y <= box.y:
+			break
+		fs -= 1
+	l.add_theme_font_size_override("font_size", fs)
+	return l
+
+
 func show_wardrobe(hero: String = "") -> void:
 	if _layer != null and is_instance_valid(_layer):
 		_layer.queue_free()
@@ -250,7 +275,7 @@ func show_wardrobe(hero: String = "") -> void:
 		_game.play_sfx(_game.sfx_card)
 		show_wardrobe(other))
 	win.add_child(sw)
-	win.add_child(Kit.label("Облики открываются за концовки и достижения. Открыто: %d из %d  ·  листайте колесом мыши или ← →" % [open_n, list.size()], Vector2(40, 34), Vector2(pw - 80.0, 30), 18, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER, false))
+	win.add_child(_fit_label("Облики открываются за концовки и достижения. Открыто: %d из %d  ·  листайте колесом мыши или стрелками" % [open_n, list.size()], Vector2(40, 34), Vector2(pw - 340.0, 30), 18, 13, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 	var fresh: Array = _game.meta.get("runi_skin_new", []) if _game.meta.get("runi_skin_new", []) is Array else []
 	var card_w := 262.0
 	var gap := 22.0
@@ -286,9 +311,9 @@ func show_wardrobe(hero: String = "") -> void:
 		strip.add_child(card)
 		# Портрет облика (тёмный силуэт, если закрыт).
 		var pic := TextureRect.new()
-		pic.position = Vector2(-70.0, 18.0)
+		pic.position = Vector2(-70.0, 14.0)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.size = Vector2(card_w + 140.0, 380.0)
+		pic.size = Vector2(card_w + 140.0, 340.0)
 		pic.texture = preview_texture(sid)
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -299,12 +324,13 @@ func show_wardrobe(hero: String = "") -> void:
 		card.add_child(pic)
 		if open and sid == sel:
 			var bob: Tween = pic.create_tween().set_loops()
-			bob.tween_property(pic, "position:y", 10.0, 1.2).set_trans(Tween.TRANS_SINE)
-			bob.tween_property(pic, "position:y", 18.0, 1.2).set_trans(Tween.TRANS_SINE)
-		card.add_child(Kit.label(str(sd["name"]) if open else "???", Vector2(10, 404), Vector2(card_w - 20.0, 30), 20, col if open else Color(0.6, 0.55, 0.7), HORIZONTAL_ALIGNMENT_CENTER, false))
-		var desc_l: Label = Kit.label(str(sd["desc"]) if open else "Облик скрыт во тьме.", Vector2(16, 440), Vector2(card_w - 32.0, 96), 14, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-		card.add_child(desc_l)
-		card.add_child(Kit.label(("✦ " if open else "🔒 ") + str(sd["unlock"]), Vector2(12, 538), Vector2(card_w - 24.0, 40), 12, Color(0.78, 0.72, 0.88) if open else Color(0.62, 0.55, 0.72), HORIZONTAL_ALIGNMENT_CENTER))
+			bob.tween_property(pic, "position:y", 8.0, 1.2).set_trans(Tween.TRANS_SINE)
+			bob.tween_property(pic, "position:y", 14.0, 1.2).set_trans(Tween.TRANS_SINE)
+		# Тексты подгоняются под отведённое место: длинные названия и описания уменьшают шрифт, но не вылезают за карточку.
+		card.add_child(_fit_label(str(sd["name"]) if open else "???", Vector2(12, 352), Vector2(card_w - 24.0, 56), 20, 14, col if open else Color(0.6, 0.55, 0.7), HORIZONTAL_ALIGNMENT_CENTER))
+		card.add_child(_fit_label(str(sd["desc"]) if open else "Облик скрыт во тьме.", Vector2(16, 412), Vector2(card_w - 32.0, 112), 15, 11, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER))
+		var cond_text: String = ("✦ " + str(sd["unlock"])) if open else ("Как открыть: " + str(sd["unlock"]))
+		card.add_child(_fit_label(cond_text, Vector2(14, 526), Vector2(card_w - 28.0, 52), 14, 10, Color(0.78, 0.72, 0.88) if open else Color(0.7, 0.62, 0.82), HORIZONTAL_ALIGNMENT_CENTER))
 		if fresh.has(sid):
 			var nb: Label = Kit.label("НОВЫЙ!", Vector2(card_w - 92.0, 10), Vector2(80, 24), 14, Color("7dff9a"), HORIZONTAL_ALIGNMENT_CENTER, false)
 			card.add_child(nb)
