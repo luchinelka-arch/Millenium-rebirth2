@@ -597,9 +597,11 @@ func _apply_boss_choice(eff: String) -> void:
 	_game.update_ui()
 
 func game_over() -> void:
+	var coop_end: Node = NetSession.battle()
+	# Кооп: если напарник жив, герой становится «призраком» до победы, забег не заканчивается.
+	if coop_end != null and coop_end.intercept_death(): return
 	if _game.run_finished: return
 	_game.run_finished = true
-	var coop_end: Node = NetSession.battle()
 	if coop_end != null: coop_end.on_game_over()
 	_game.busy = true
 	_game._set_battle_hud_visible(false)

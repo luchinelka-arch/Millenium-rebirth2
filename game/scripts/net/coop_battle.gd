@@ -21,6 +21,15 @@ var _pending: Dictionary = {}      # последний полученный с�
 var _bid := 0                      # номер боя (ведёт хозяин, гость запоминает из снимков)
 var _done_bid := 0                 # последний завершённый бой: старые снимки отбрасываем
 var _over_sent := false
+## Цена воскрешения напарника у костра (Я-коины) и доля здоровья, с которой он встаёт.
+const REVIVE_COST := 150
+const REVIVE_HP_SHARE := 0.10
+
+var _dead_local := false           # мой герой «призрак» в текущем бою (пропускает ход)
+var _fallen_local := false         # мой герой пал и ещё не воскрешён (держится и между боями)
+var _partner_fallen := false       # напарник пал и ещё не воскрешён
+var _fallen_peers: Dictionary = {} # только у хозяина: peer_id -> true, пока герой не воскрешён
+var _dead_peers: Dictionary = {}   # только у хозяина: кто в этом бою считается «закончившим ход»
 
 
 # ------------------------------------------------------------------ служебное
@@ -37,7 +46,17 @@ func reset() -> void:
 	_bid = 0
 	_done_bid = 0
 	_over_sent = false
+	_dead_local = false
+	_fallen_local = false
+	_partner_fallen = false
+	_fallen_peers.clear()
+	_dead_peers.clear()
 	NetSession.partner_info = ""
+
+
+## Напарник пал и ждёт воскрешения (для костра).
+func partner_is_fallen() -> bool:
+	return _partner_fallen and NetSession.in_run and NetSession.players.size() >= 2
 
 
 ## Общий бой включён: кооп-забег, двое игроков на связи, мы в бою.
@@ -104,7 +123,10 @@ func on_new_enemy() -> void:
 	_phase_pass = false
 	_ended.clear()
 	_over_sent = false
+	_dead_local = _fallen_local
+	_dead_peers.clear()
 	if NetSession.is_host():
+		_dead_peers = _fallen_peers.duplicate()
 		_bid += 1
 	if not _pending.is_empty() and int(_pending.get("bid", 0)) <= _done_bid:
 		_pending = {}
@@ -115,11 +137,40 @@ func on_turn_started() -> void:
 	if not active():
 		return
 	_ready_for_snapshots = true
+	if _dead_local:
+		_apply_ghost()
 	if NetSession.is_host():
 		_broadcast("turn")
 	else:
 		_try_apply()
 	_send_hero()
+
+
+## Вернуть живому герою руку и кнопку «Конец хода» (после воскрешения или ухода напарника).
+func _unghost() -> void:
+	var g: Variant = _g()
+	if g == null:
+		return
+	if g.hand_box != null and is_instance_valid(g.hand_box):
+		g.hand_box.visible = true
+	if g.end_btn != null and is_instance_valid(g.end_btn):
+		g.end_btn.disabled = false
+	g.busy = false
+
+
+## Павший герой в бою: руки нет, кнопка хода выключена, ход пропускается.
+func _apply_ghost() -> void:
+	var g: Variant = _g()
+	if g == null:
+		return
+	g.player_hp = 0
+	g.busy = true
+	_ended_local = true
+	if g.end_btn != null and is_instance_valid(g.end_btn):
+		g.end_btn.disabled = true
+	if g.hand_box != null and is_instance_valid(g.hand_box):
+		g.hand_box.visible = false
+	g.update_ui()
 
 
 ## Перед розыгрышем карты или зелья. true — мы открыли «окно действия» и обязаны закрыть его.
@@ -154,7 +205,7 @@ func after_action(started: bool) -> void:
 					d[k] = diff
 					any = true
 		deltas.append(d)
-	if any:
+	if any and not _partner_fallen:
 		if NetSession.is_host():
 			_broadcast("state")
 		else:
@@ -189,23 +240,144 @@ func intercept_end_turn() -> bool:
 	return true
 
 
-## Бой выигран (вызывается из win_floor).
+## Бой выигран (вызывается из win_floor). Победу видит тот, у кого враги умерли первыми:
+## он сообщает напарнику, и тот тоже переходит к наградам. Павший герой встаёт с 1 HP.
 func on_victory() -> void:
 	if not _in_battle:
 		return
+	var won_bid: int = _bid
+	var g: Variant = _g()
+	if _fallen_local and g != null:
+		# вне боя герой числится с 1 HP только для того, чтобы ничего не посчитало его погибшим;
+		# на деле он остаётся павшим, пока напарник не воскресит его у костра
+		g.player_hp = 1
+		if g.hand_box != null and is_instance_valid(g.hand_box):
+			g.hand_box.visible = true
+		NetSession.toast("Победа! Твой герой всё ещё пал — пусть напарник воскресит тебя у костра.", 6.0)
+	_dead_local = false
 	_in_battle = false
 	_ready_for_snapshots = false
 	_ended_local = false
 	_ended.clear()
 	_pending = {}
+	_dead_peers.clear()
 	_done_bid = maxi(_done_bid, _bid)
-	if NetSession.SHARED_BATTLE and NetSession.in_run and NetSession.players.size() >= 2 and NetSession.is_host():
-		# напарнику — последнее состояние (все враги мертвы): он сам перейдёт к наградам
-		rpc("_rpc_snapshot", "state", _bid, _snapshot())
+	if NetSession.SHARED_BATTLE and NetSession.in_run and NetSession.players.size() >= 2:
+		rpc("_rpc_won", won_bid)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_won(_bid_from_partner: int) -> void:
+	# напарник уже победил: у меня бой ещё идёт, закрываем его тем же путём, что и обычную победу
+	if not _in_battle:
+		return
+	var g: Variant = _g()
+	if g == null:
+		return
+	for i in range(g.enemies.size()):
+		g.enemies[i]["hp"] = 0
+	g.update_ui()
+	g.win_floor()
+
+
+## Герой погиб. Если напарник жив, забег продолжается: мой герой пропускает остаток боя и
+## следующие бои, пока напарник не воскресит его у костра. true — настоящий конец забега отменён.
+func intercept_death() -> bool:
+	var coop_on: bool = NetSession.SHARED_BATTLE and NetSession.in_run and NetSession.players.size() >= 2
+	if not coop_on or _over_sent:
+		return false
+	var g: Variant = _g()
+	if g == null:
+		return false
+	if _fallen_local:
+		# призрак второй раз не умирает
+		g.player_hp = 0 if _in_battle else 1
+		return true
+	if _partner_fallen:
+		return false  # напарник уже пал — теперь это настоящий конец забега
+	_fallen_local = true
+	NetSession.toast("Твой герой пал. Напарник сможет воскресить тебя у костра за %d Я-коинов." % REVIVE_COST, 7.0)
+	if _in_battle:
+		_dead_local = true
+		_ready_for_snapshots = true  # павший продолжает видеть бой и получит итог победы
+		_apply_ghost()
+	else:
+		g.player_hp = 1
+		g.update_ui()
+	if NetSession.is_host():
+		_fallen_peers[1] = true
+		if _in_battle:
+			_dead_peers[1] = true
+			_host_mark_ended(1)
+	rpc("_rpc_fallen")
+	return true
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_fallen() -> void:
+	var id: int = multiplayer.get_remote_sender_id()
+	_partner_fallen = true
+	_pending = {}
+	NetSession.partner_info = "пал — воскресите его у костра"
+	NetSession._refresh_status()
+	if NetSession.is_host():
+		_fallen_peers[id] = true
+		if _in_battle:
+			_dead_peers[id] = true
+			_host_mark_ended(id)
+			_host_check_all_dead()
+	NetSession.toast("Напарник пал. Доведи бой и воскреси его у костра за %d Я-коинов." % REVIVE_COST, 6.0)
+
+
+## Воскресить павшего напарника (кнопка у костра): платит тот, кто жив.
+func revive_partner() -> bool:
+	var g: Variant = _g()
+	if g == null or not partner_is_fallen() or int(g.gold) < REVIVE_COST:
+		return false
+	g.gold = int(g.gold) - REVIVE_COST
+	_partner_fallen = false
+	NetSession.partner_info = ""
+	if NetSession.is_host():
+		for id in NetSession.players.keys():
+			if int(id) != 1:
+				_fallen_peers.erase(id)
+				rpc_id(int(id), "_rpc_revived")
+	else:
+		rpc_id(1, "_rpc_revived")
+	NetSession._refresh_status()
+	g.update_ui()
+	NetSession.toast("Напарник воскрешён (%d%% здоровья)." % int(REVIVE_HP_SHARE * 100.0), 5.0)
+	return true
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_revived() -> void:
+	var g: Variant = _g()
+	if g == null or not _fallen_local:
+		return
+	_fallen_local = false
+	_dead_local = false
+	if NetSession.is_host():
+		_fallen_peers.erase(1)
+		_dead_peers.erase(1)
+	g.player_hp = maxi(1, int(ceil(float(g.player_max_hp) * REVIVE_HP_SHARE)))
+	_unghost()
+	g.update_ui()
+	NetSession.toast("Напарник воскресил тебя! Здоровье: %d." % int(g.player_hp), 6.0)
+
+
+## Пали оба в одну фазу: воскрешать некому, забег заканчивается у обоих.
+func _host_check_all_dead() -> void:
+	for id in NetSession.players.keys():
+		if not _dead_peers.get(id, false):
+			return
+	var g: Variant = _g()
+	if g != null and not g.run_finished:
+		_fallen_local = false
+		g.game_over()
 
 
 ## Герой погиб (вызывается из game_over): забег заканчивается у обоих.
-## Воскрешение павшего напарника на следующем этаже — этап 3.
 func on_game_over() -> void:
 	if _over_sent or not (NetSession.in_run and NetSession.players.size() >= 2):
 		return
@@ -215,18 +387,33 @@ func on_game_over() -> void:
 
 ## Напарник отключился: если мы ждали его в конце хода, сразу начинаем ход врагов.
 func on_partner_left() -> void:
-	var waiting: bool = _in_battle and _ended_local
-	_in_battle = false
+	var was_ghost: bool = _fallen_local
+	var waiting: bool = _in_battle and _ended_local and not was_ghost
+	var in_fight: bool = _in_battle
 	_ready_for_snapshots = false
 	_ended_local = false
 	_ended.clear()
 	_pending = {}
+	_dead_local = false
+	_fallen_local = false
+	_partner_fallen = false
+	_fallen_peers.clear()
+	_dead_peers.clear()
+	_in_battle = false
 	NetSession.partner_info = ""
+	var g: Variant = _g()
+	if g == null:
+		return
+	if was_ghost:
+		# воскрешать некому: герой встаёт сам с 10% здоровья и играет дальше один
+		g.player_hp = maxi(1, int(ceil(float(g.player_max_hp) * REVIVE_HP_SHARE)))
+		if in_fight:
+			_unghost()
+		g.update_ui()
+		return
 	if waiting:
-		var g: Variant = _g()
-		if g != null:
-			g.busy = false
-			await g._architecture_modules["combat"]._on_end_turn()
+		g.busy = false
+		await g._architecture_modules["combat"]._on_end_turn()
 
 
 # ------------------------------------------------------------------ конец хода у обоих
@@ -241,7 +428,7 @@ func _host_check_phase() -> void:
 	if not NetSession.is_host() or not _in_battle:
 		return
 	for id in NetSession.players.keys():
-		if not _ended.get(id, false):
+		if not _ended.get(id, false) and not _dead_peers.get(id, false):
 			return
 	_ended.clear()
 	rpc("_rpc_phase")
@@ -263,7 +450,7 @@ func _rpc_partner_ended(id: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _rpc_phase() -> void:
 	var g: Variant = _g()
-	if g == null or not _in_battle:
+	if g == null or not _in_battle or _dead_local:
 		return
 	_ended_local = false
 	_ready_for_snapshots = false
@@ -276,7 +463,7 @@ func _rpc_phase() -> void:
 # ------------------------------------------------------------------ общее состояние врагов
 
 func _broadcast(kind: String) -> void:
-	if not NetSession.is_host() or NetSession.players.size() < 2:
+	if not NetSession.is_host() or NetSession.players.size() < 2 or _dead_local:
 		return
 	rpc("_rpc_snapshot", kind, _bid, _snapshot())
 
@@ -333,7 +520,7 @@ func _merge(g: Variant, snaps: Array) -> void:
 ## Урон/эффекты гостя по врагам приходят хозяину приращениями и складываются с его собственными.
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_delta(names: Array, deltas: Array) -> void:
-	if not NetSession.is_host() or not _in_battle:
+	if not NetSession.is_host() or not _in_battle or _dead_local:
 		return
 	var g: Variant = _g()
 	if g == null:
@@ -367,9 +554,12 @@ func _send_hero() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_hero(hp: int, max_hp: int, block: int, ended: bool) -> void:
 	var text := "HP %d/%d" % [hp, max_hp]
-	if block > 0:
-		text += " · блок %d" % block
-	text += " · ход завершён" if ended else " · ходит"
+	if hp <= 0:
+		text = "пал — воскресите у костра"
+	else:
+		if block > 0:
+			text += " · блок %d" % block
+		text += " · ход завершён" if ended else " · ходит"
 	NetSession.partner_info = text
 	NetSession._refresh_status()
 

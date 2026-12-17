@@ -2593,9 +2593,22 @@ func show_rest_room() -> void:
 		overlay.queue_free()
 		_game._show_curse_removal_chooser())
 
+	# Кооп: павшего напарника можно воскресить за золото (он встаёт с 10% здоровья).
+	var revive_shown := false
+	var coop_cb: Node = NetSession.battle()
+	if coop_cb != null and coop_cb.partner_is_fallen():
+		revive_shown = true
+		var revive_cost: int = coop_cb.REVIVE_COST
+		var revive_btn = _game._make_campfire_action_button(overlay, Vector2(button_x, first_y + 4.0 * (button_h + button_gap)), Vector2(button_w, button_h), "ВОСКРЕСИТЬ НАПАРНИКА", "%d Я-коинов · встанет с 10%% здоровья" % revive_cost, rest_icon, Color("7fd6c2"), _game.gold < revive_cost)
+		revive_btn.tooltip_text = "Не хватает Я-коинов" if _game.gold < revive_cost else "Напарник вернётся в бой с 10%% здоровья"
+		revive_btn.pressed.connect(func() -> void:
+			if coop_cb.revive_partner():
+				revive_btn.disabled = true
+				status.text = "ЗДОРОВЬЕ  %d / %d     ЭНЕРГИЯ  %d / %d" % [_game.player_hp, _game.player_max_hp, _game.max_energy, _game.max_energy])
+
 	var leave = Button.new()
 	leave.text = "ПОКИНУТЬ ПРИВАЛ"
-	leave.position = Vector2(button_x, first_y + 4.0 * (button_h + button_gap) + 10.0)
+	leave.position = Vector2(button_x, first_y + (5.0 if revive_shown else 4.0) * (button_h + button_gap) + 10.0)
 	leave.size = Vector2(button_w, 52)
 	leave.add_theme_font_size_override("font_size", 15)
 	_game.style_button(leave, Color("b48a5c"))
