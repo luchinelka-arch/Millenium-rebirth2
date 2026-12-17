@@ -14,14 +14,20 @@ const PORT := 24565
 const MAX_PLAYERS := 2
 const PROTOCOL := 1
 
-## Включать ТОЛЬКО когда будет готов общий бой (этап 2): сейчас каждый игрок сражается
-## у себя на экране, и усиленные враги были бы просто тяжелее без помощи напарника.
-const SHARED_BATTLE := false
+## Общий бой (этап 2): оба героя ходят одновременно против одних и тех же врагов.
+## Если что-то пойдёт не так, поставьте false: каждый будет драться у себя на экране.
+const SHARED_BATTLE := true
 
-## Ребаланс врагов для коопа (применяется, пока в забеге двое игроков и бой общий).
-const COOP_HP_MULT := 1.7
-const COOP_BOSS_HP_MULT := 1.9
-const COOP_DMG_MULT := 1.2
+## Баланс по образцу Slay the Spire 2 (2 игрока): здоровье врагов растёт, а сила их ударов нет:
+## враги бьют каждого героя отдельно. В StS2 здоровье ×2,2 в первом акте, ×2,4 дальше, ×2,6 у последнего босса;
+## у нас 10 локаций, поэтому множитель плавно растёт от ×2,2 до ×2,6.
+const COOP_HP_FIRST := 2.2
+const COOP_HP_LAST := 2.6
+const COOP_BOSS_HP_BONUS := 0.1
+const COOP_BLOCK_MULT := 2.0
+
+## Подпись о напарнике в углу экрана (здоровье, ход), заполняет CoopBattle.
+var partner_info := ""
 
 ## true с момента старта общего забега и до выхода на титульный экран.
 var in_run := false
@@ -51,6 +57,10 @@ func _ready() -> void:
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 	_build_hud()
+	var cb := Node.new()
+	cb.name = "CoopBattle"
+	cb.set_script(load("res://scripts/net/coop_battle.gd"))
+	add_child(cb)
 
 
 # ------------------------------------------------------------------ состояние
@@ -75,15 +85,26 @@ func _main() -> Variant:
 	return get_tree().current_scene
 
 
-func hp_mult(is_boss: bool = false) -> float:
+func battle() -> Node:
+	return get_node_or_null("CoopBattle")
+
+
+## Множитель здоровья врагов. biome — номер локации 0..9.
+func hp_mult(is_boss: bool = false, biome: int = 0) -> float:
 	if SHARED_BATTLE and in_run and players.size() >= 2:
-		return COOP_BOSS_HP_MULT if is_boss else COOP_HP_MULT
+		var t: float = clampf(float(biome) / 9.0, 0.0, 1.0)
+		return lerpf(COOP_HP_FIRST, COOP_HP_LAST, t) + (COOP_BOSS_HP_BONUS if is_boss else 0.0)
 	return 1.0
 
 
+## Урон врагов в коопе НЕ растёт: как в StS2, они просто бьют каждого героя.
 func dmg_mult() -> float:
+	return 1.0
+
+
+func block_mult() -> float:
 	if SHARED_BATTLE and in_run and players.size() >= 2:
-		return COOP_DMG_MULT
+		return COOP_BLOCK_MULT
 	return 1.0
 
 
@@ -249,6 +270,9 @@ func host_start() -> void:
 
 
 func end_session() -> void:
+	var cbr: Node = battle()
+	if cbr != null:
+		cbr.reset()
 	in_run = false
 	_votes.clear()
 	_authorized = false
@@ -287,6 +311,9 @@ func _on_server_disconnected() -> void:
 	var was_running: bool = in_run
 	players.clear()
 	players_changed.emit()
+	var cb_gone: Node = battle()
+	if cb_gone != null and was_running:
+		cb_gone.on_partner_left()
 	if was_running:
 		toast("Хозяин отключился. Забег продолжится без напарника.", 6.0)
 	else:
@@ -306,6 +333,9 @@ func _on_peer_disconnected(id: int) -> void:
 		_broadcast_lobby()
 	if in_run:
 		toast("%s отключился. Дальше идёте без него." % pname, 6.0)
+		var cb_left: Node = battle()
+		if cb_left != null:
+			cb_left.on_partner_left()
 		_check_votes()
 	_refresh_status()
 
@@ -607,6 +637,8 @@ func _refresh_status() -> void:
 		partner_seen = true
 		var race: String = str(players[id].get("race", ""))
 		text += " · %s: %s" % [str(players[id].get("name", "Игрок")), race if race != "" else "выбирает расу…"]
+		if partner_info != "":
+			text += " (%s)" % partner_info
 	if not partner_seen:
 		text += " · напарник вышел"
 	_status.text = text

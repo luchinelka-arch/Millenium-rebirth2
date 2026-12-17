@@ -7,6 +7,8 @@ func win_floor() -> void:
 	# Защита: зелье/ожог/карта могут добить последнего врага повторно — награда выдаётся один раз.
 	if _game._floor_won_guard: return
 	_game._floor_won_guard = true
+	var coop_win: Node = NetSession.battle()
+	if coop_win != null: coop_win.on_victory()
 	_game.busy = true
 	_game._hide_enemy_visuals_for_reward()
 	_game.play_sfx(_game.sfx_victory, -1.5)

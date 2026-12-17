@@ -496,7 +496,7 @@ func apply_player_start() -> void:
 
 ## Блок союзникам выдаём после хода всех врагов: иначе атака следующего врага его бы обнулила.
 func _give_block(target: Dictionary, amount: int) -> void:
-	_pending_block.append({"t": target, "a": amount})
+	_pending_block.append({"t": target, "a": int(float(amount) * NetSession.block_mult())})
 
 func finish_enemy_phase() -> void:
 	for item in _pending_block:
