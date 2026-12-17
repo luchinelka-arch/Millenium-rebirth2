@@ -12,7 +12,8 @@ signal port_result(verdict: String, address: String, details: String)
 
 const PORT := 24565
 const MAX_PLAYERS := 2
-const PROTOCOL := 1
+const PROTOCOL := 2
+const COOP_SAVE_PATH := "user://runi_coop.save"
 
 ## Общий бой (этап 2): оба героя ходят одновременно против одних и тех же врагов.
 ## Если что-то пойдёт не так, поставьте false: каждый будет драться у себя на экране.
@@ -31,6 +32,12 @@ var partner_info := ""
 
 ## true с момента старта общего забега и до выхода на титульный экран.
 var in_run := false
+## Личный бой из события: игрок дерётся один, напарник в это время идёт по карте (иначе — софт-лок).
+var solo_battle := false
+## Номер общего забега: один и тот же у обоих игроков, по нему сверяются сохранения при «Продолжить забег».
+var run_id := ""
+## true, пока кооп-забег загружается из сохранения (start_run берёт файл сохранения, а не начинает заново).
+var resume_pending := false
 ## peer_id -> {"name": String, "race": String}
 var players: Dictionary = {}
 var external_ip := ""
@@ -65,6 +72,10 @@ func _ready() -> void:
 	ex.name = "CoopExtras"
 	ex.set_script(load("res://scripts/net/coop_extras.gd"))
 	add_child(ex)
+	var pk := Node.new()
+	pk.name = "CoopPeek"
+	pk.set_script(load("res://scripts/net/coop_peek.gd"))
+	add_child(pk)
 
 
 # ------------------------------------------------------------------ состояние
@@ -98,6 +109,11 @@ func extras() -> Node:
 	return get_node_or_null("CoopExtras")
 
 
+## Просмотр колоды друга и плашки «партнёр разыграл карту / выбрал путь».
+func peek() -> Node:
+	return get_node_or_null("CoopPeek")
+
+
 ## Идёт кооп-забег с двумя игроками (от этого зависят кооп-карты и кооп-реликвии).
 func coop_active() -> bool:
 	return SHARED_BATTLE and in_run and players.size() >= 2
@@ -105,7 +121,7 @@ func coop_active() -> bool:
 
 ## Множитель здоровья врагов. biome — номер локации 0..9.
 func hp_mult(is_boss: bool = false, biome: int = 0) -> float:
-	if SHARED_BATTLE and in_run and players.size() >= 2:
+	if SHARED_BATTLE and in_run and players.size() >= 2 and not solo_battle:
 		var t: float = clampf(float(biome) / 9.0, 0.0, 1.0)
 		return lerpf(COOP_HP_FIRST, COOP_HP_LAST, t) + (COOP_BOSS_HP_BONUS if is_boss else 0.0)
 	return 1.0
@@ -117,7 +133,7 @@ func dmg_mult() -> float:
 
 
 func block_mult() -> float:
-	if SHARED_BATTLE and in_run and players.size() >= 2:
+	if SHARED_BATTLE and in_run and players.size() >= 2 and not solo_battle:
 		return COOP_BLOCK_MULT
 	return 1.0
 
@@ -289,14 +305,107 @@ func vpn_addresses() -> PackedStringArray:
 
 func host_start() -> void:
 	if is_host() and players.size() >= MAX_PLAYERS:
-		rpc("_rpc_start")
+		rpc("_rpc_start", "%d_%d" % [Time.get_unix_time_from_system(), randi() % 100000])
+
+
+## Что записано в кооп-сохранении этого компьютера: {} если сохранения нет.
+func saved_run_info() -> Dictionary:
+	if not FileAccess.file_exists(COOP_SAVE_PATH):
+		return {}
+	var f := FileAccess.open(COOP_SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return {}
+	var data: Variant = JSON.parse_string(f.get_as_text())
+	if not (data is Dictionary) or str(data.get("coop_run_id", "")) == "":
+		return {}
+	return {"id": str(data["coop_run_id"]), "floor": int(data.get("floor", 1)), "race": str(data.get("player_race", ""))}
+
+
+## Хозяин: продолжить сохранённый забег. Сначала спрашиваем гостя, есть ли у него то же сохранение.
+func host_resume() -> void:
+	if not is_host() or players.size() < MAX_PLAYERS:
+		return
+	var info: Dictionary = saved_run_info()
+	if info.is_empty():
+		toast("У вас нет сохранённого совместного забега.", 4.0)
+		return
+	rpc("_rpc_resume_query", str(info["id"]))
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_resume_query(id: String) -> void:
+	var mine: Dictionary = saved_run_info()
+	var ok: bool = not mine.is_empty() and str(mine["id"]) == id
+	rpc_id(1, "_rpc_resume_answer", id, ok)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_resume_answer(id: String, ok: bool) -> void:
+	if not is_host():
+		return
+	if not ok:
+		toast("У напарника нет сохранения этого забега (или оно от другого забега). Начните новый.", 7.0)
+		return
+	rpc("_rpc_start_resume", id)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_start_resume(id: String) -> void:
+	in_run = true
+	resume_pending = true
+	run_id = id
+	solo_battle = false
+	_votes.clear()
+	var cb_res: Node = battle()
+	if cb_res != null:
+		cb_res.reset()
+	_refresh_status()
+	run_starting.emit()
+	var g: Variant = _main()
+	if g != null:
+		g._leave_title_and_start(false)
+
+
+## Меню паузы: сохранить забег и выйти в кооп-лобби; напарника зовём сделать то же самое.
+func leave_to_lobby_saving() -> void:
+	if not in_run:
+		return
+	if _peer != null and players.size() >= MAX_PLAYERS:
+		rpc("_rpc_partner_to_lobby")
+		await get_tree().create_timer(0.35).timeout
+	_go_lobby_saved()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_partner_to_lobby() -> void:
+	if not in_run:
+		return
+	toast("Напарник вышел в лобби. Забег сохранён.", 3.0)
+	await get_tree().create_timer(0.6).timeout
+	_go_lobby_saved()
+
+
+func _go_lobby_saved() -> void:
+	var g: Variant = _main()
+	if g == null:
+		return
+	# сохранение и возврат на титульный экран (там же закрывается сетевая сессия)
+	g._return_to_title_preserve_progress()
+	var lobby: Variant = g._architecture_modules.get("coop_lobby")
+	if lobby != null:
+		lobby.show_lobby()
 
 
 func end_session() -> void:
+	solo_battle = false
+	var pk_end: Node = peek()
+	if pk_end != null:
+		pk_end.on_reset()
 	var cbr: Node = battle()
 	if cbr != null:
 		cbr.reset()
 	in_run = false
+	resume_pending = false
 	_votes.clear()
 	_authorized = false
 	_pending_map_peer = 0
@@ -375,7 +484,7 @@ func _rpc_hello(protocol: int) -> void:
 		if _peer != null:
 			_peer.disconnect_peer(id)
 		return
-	players[id] = {"name": "Гость", "race": ""}
+	players[id] = {"name": "Гость", "race": "", "skin": "default"}
 	_broadcast_lobby()
 
 
@@ -402,8 +511,11 @@ func _rpc_lobby(state: Dictionary) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_start() -> void:
+func _rpc_start(new_run_id: String = "") -> void:
 	in_run = true
+	resume_pending = false
+	run_id = new_run_id
+	solo_battle = false
 	_votes.clear()
 	var cb_new: Node = battle()
 	if cb_new != null:
@@ -420,21 +532,26 @@ func _rpc_start() -> void:
 func report_race(rname: String) -> void:
 	if not in_run or _peer == null:
 		return
+	var skin: String = "default"
+	var g: Variant = _main()
+	if g != null:
+		skin = str(g._runi_skin_id())
 	if is_host():
-		_host_set_race(1, rname)
+		_host_set_race(1, rname, skin)
 	else:
-		rpc_id(1, "_rpc_report_race", rname)
+		rpc_id(1, "_rpc_report_race", rname, skin)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_report_race(rname: String) -> void:
+func _rpc_report_race(rname: String, skin: String = "default") -> void:
 	if is_host():
-		_host_set_race(multiplayer.get_remote_sender_id(), rname)
+		_host_set_race(multiplayer.get_remote_sender_id(), rname, skin)
 
 
-func _host_set_race(id: int, rname: String) -> void:
+func _host_set_race(id: int, rname: String, skin: String = "default") -> void:
 	if players.has(id):
 		players[id]["race"] = rname
+		players[id]["skin"] = skin
 		_broadcast_lobby()
 
 
@@ -464,12 +581,12 @@ func _rpc_vote(kind: String, tier: int, idx: int) -> void:
 
 func _host_receive_vote(id: int, kind: String, tier: int, idx: int) -> void:
 	_votes[id] = [kind, tier, idx]
-	rpc("_rpc_vote_info", id, kind)
+	rpc("_rpc_vote_info", id, kind, tier, idx)
 	_check_votes()
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_vote_info(id: int, kind: String) -> void:
+func _rpc_vote_info(id: int, kind: String, tier_i: int = -1, idx_i: int = -1) -> void:
 	if id == my_id():
 		return
 	var g: Variant = _main()
@@ -477,6 +594,9 @@ func _rpc_vote_info(id: int, kind: String) -> void:
 	if g != null:
 		title = str(g._map_kind_title(kind))
 	toast("Партнёр выбрал: %s" % title, 6.0)
+	var pk_vote: Node = peek()
+	if pk_vote != null:
+		pk_vote.set_partner_vote(kind, tier_i, idx_i)
 
 
 func _check_votes() -> void:
@@ -510,6 +630,9 @@ func _rpc_go(kind: String, tier: int, idx: int) -> void:
 	if g == null:
 		return
 	var target: Vector2 = g._map_boss_pos() if tier >= 9 else g._map_node_pos(tier, idx)
+	var pk_go: Node = peek()
+	if pk_go != null:
+		pk_go.clear_votes()
 	_authorized = true
 	g._travel_to(kind, target, null, tier, idx)
 	_authorized = false
@@ -596,15 +719,26 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 
+	# Плашка коопа: компактная, слева под «Этаж/Биом» (справа её закрывали шестерёнка и список врагов).
 	_status = Label.new()
-	_status.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_status.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_status.offset_top = 6.0
-	_status.offset_right = -12.0
-	_status.add_theme_font_size_override("font_size", 20)
+	_status.position = Vector2(10.0, 58.0)
+	_status.custom_minimum_size = Vector2(0.0, 26.0)
+	_status.size = Vector2(250.0, 26.0)
+	_status.clip_text = true
+	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_status.add_theme_font_size_override("font_size", 14)
 	_status.add_theme_color_override("font_color", Color("b8f0c8"))
-	_status.add_theme_color_override("font_outline_color", Color("050711"))
-	_status.add_theme_constant_override("outline_size", 4)
+	var status_box := StyleBoxFlat.new()
+	status_box.bg_color = Color(0.04, 0.03, 0.10, 0.78)
+	status_box.border_color = Color("6f58a0")
+	status_box.set_border_width_all(1)
+	status_box.set_corner_radius_all(8)
+	status_box.content_margin_left = 10.0
+	status_box.content_margin_right = 10.0
+	status_box.content_margin_top = 2.0
+	status_box.content_margin_bottom = 2.0
+	_status.add_theme_stylebox_override("normal", status_box)
 	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_status.visible = false
 	root.add_child(_status)
@@ -656,16 +790,19 @@ func _refresh_status() -> void:
 		return
 	var me: int = my_id()
 	var text: String = "КООП"
+	var tip: String = ""
 	var partner_seen: bool = false
 	for id in players:
 		if id == me:
 			continue
 		partner_seen = true
 		var race: String = str(players[id].get("race", ""))
-		text += " · %s: %s" % [str(players[id].get("name", "Игрок")), race if race != "" else "выбирает расу…"]
+		text += " · %s" % str(players[id].get("name", "Игрок"))
+		tip = "%s: %s" % [str(players[id].get("name", "Игрок")), race if race != "" else "выбирает расу…"]
 		if partner_info.begins_with("пал"):
 			text += " (%s)" % partner_info
 	if not partner_seen:
 		text += " · напарник вышел"
+	_status.tooltip_text = tip
 	_status.text = text
 	_status.visible = true

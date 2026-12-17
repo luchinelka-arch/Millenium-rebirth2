@@ -194,6 +194,16 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 		if card_flight_ghost != null and is_instance_valid(card_flight_ghost) and drop_from.x >= 0.0:
 			card_flight_ghost.global_position = drop_from
 	_game.energy -= cost
+	# Кооп: напарник видит, какую карту я разыграл и по кому
+	if NetSession.coop_active():
+		var peek_node: Node = NetSession.peek()
+		if peek_node != null:
+			var target_title := ""
+			if card_needs_single_target and selected_target_index >= 0 and selected_target_index < _game.enemies.size():
+				target_title = str(_game.enemies[selected_target_index].get("name", "враг"))
+			elif bool(info.get("multi", false)):
+				target_title = "все враги"
+			peek_node.announce_card(card, target_title)
 	if _game.next_card_free: _game.next_card_free = false
 	if _game.player_crown_first_card_free and not _game.race_crown_card_used: _game.race_crown_card_used = true
 	_game.hand.remove_at(i)

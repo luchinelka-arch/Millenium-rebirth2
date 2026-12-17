@@ -21,6 +21,7 @@ var _pending: Dictionary = {}      # последний полученный с�
 var _bid := 0                      # номер боя (ведёт хозяин, гость запоминает из снимков)
 var _done_bid := 0                 # последний завершённый бой: старые снимки отбрасываем
 var _over_sent := false
+var _phase_shadow: Array = []      # здоровье врагов до фазы врагов: нужно, чтобы пересылать урон шипов
 ## Цена воскрешения напарника у костра (Я-коины) и доля здоровья, с которой он встаёт.
 const REVIVE_COST := 150
 const REVIVE_HP_SHARE := 0.10
@@ -39,6 +40,7 @@ func reset() -> void:
 	_ready_for_snapshots = false
 	_in_action = false
 	_shadow = []
+	_phase_shadow = []
 	_ended_local = false
 	_phase_pass = false
 	_ended.clear()
@@ -55,6 +57,9 @@ func reset() -> void:
 	var ex_reset: Node = NetSession.extras()
 	if ex_reset != null:
 		ex_reset.on_reset()
+	var pk_reset: Node = NetSession.peek()
+	if pk_reset != null:
+		pk_reset.on_reset()
 
 
 ## Цена воскрешения напарника: «Колокол павших» делает её дешевле на 50.
@@ -127,6 +132,13 @@ func _shadow_of(enemies: Array) -> Array:
 func on_new_enemy() -> void:
 	if not (NetSession.SHARED_BATTLE and NetSession.in_run and NetSession.players.size() >= 2):
 		return
+	if NetSession.solo_battle:
+		# Личный бой из события: общий бой не включаем, напарника не ждём.
+		_in_battle = false
+		_ready_for_snapshots = false
+		_ended_local = false
+		_phase_pass = false
+		return
 	_in_battle = true
 	_ready_for_snapshots = false
 	_in_action = false
@@ -144,9 +156,38 @@ func on_new_enemy() -> void:
 
 
 ## Вызывается в конце start_turn(): враги расписали намерения, можно ходить.
+## Урон, который враги получили во время фазы врагов (шипы, ответный урон блоком), у гостя
+## иначе затёрся бы снимком хозяина. Пересылаем его хозяину приращением, как урон картами.
+func _flush_phase_delta() -> void:
+	if _phase_shadow.is_empty():
+		return
+	var g: Variant = _g()
+	var before: Array = _phase_shadow
+	_phase_shadow = []
+	if g == null or NetSession.is_host():
+		return
+	var now: Array = _shadow_of(g.enemies)
+	var names: Array = []
+	var deltas: Array = []
+	var any := false
+	for i in range(mini(now.size(), before.size())):
+		names.append(str(now[i]["name"]))
+		var d: Dictionary = {}
+		if str(now[i]["name"]) == str(before[i]["name"]):
+			var diff: int = int(now[i]["hp"]) - int(before[i]["hp"])
+			if diff < 0:
+				d["hp"] = diff
+				any = true
+		deltas.append(d)
+	if any:
+		rpc_id(1, "_rpc_delta", names, deltas)
+
+
 func on_turn_started() -> void:
 	if not active():
+		_phase_shadow = []
 		return
+	_flush_phase_delta()
 	_ready_for_snapshots = true
 	if _dead_local:
 		_apply_ghost()
@@ -304,6 +345,8 @@ func intercept_death() -> bool:
 	var coop_on: bool = NetSession.SHARED_BATTLE and NetSession.in_run and NetSession.players.size() >= 2
 	if not coop_on or _over_sent:
 		return false
+	if NetSession.solo_battle:
+		return false  # личный бой из события: воскрешать посреди боя некому, забег заканчивается
 	var g: Variant = _g()
 	if g == null:
 		return false
@@ -478,6 +521,7 @@ func _rpc_phase() -> void:
 	_in_action = false
 	g.busy = false
 	_phase_pass = true
+	_phase_shadow = _shadow_of(g.enemies)
 	await g._architecture_modules["combat"]._on_end_turn()
 
 

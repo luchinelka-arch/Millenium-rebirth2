@@ -509,9 +509,13 @@ func start_run(is_new_run: bool = true) -> void:
 	var ach_start = _game._architecture_modules.get("achievements_v2")
 	if ach_start != null: ach_start.on_run_start()
 	var loaded = false
-	if not NetSession.in_run and FileAccess.file_exists(_game.RUN_PATH): loaded = _game.load_run_file()
+	if (not NetSession.in_run or NetSession.resume_pending) and FileAccess.file_exists(NetSession.COOP_SAVE_PATH if NetSession.in_run else _game.RUN_PATH):
+		loaded = _game.load_run_file()
+	NetSession.resume_pending = false
 	if loaded and _game.player_race != "":
-		var resume_battle = _game.resume_battle_on_continue or _game.map_force_elite
+		if NetSession.in_run:
+			NetSession.report_race(_game.player_race)
+		var resume_battle = (_game.resume_battle_on_continue or _game.map_force_elite) and not NetSession.in_run
 		_game.resume_battle_on_continue = false
 		if resume_battle:
 			# Сейв из середины боя продолжает на том же этаже: враг появляется заново,
@@ -571,6 +575,10 @@ func _open_map_after_encounter() -> void:
 
 func _start_event_battle_after_result() -> void:
 	_game.event_battle_active = true
+	# Кооп: бой из события личный — напарник мог выбрать другой вариант и уйти на карту.
+	if NetSession.coop_active():
+		NetSession.solo_battle = true
+		NetSession.toast("Бой из события — ты сражаешься один, напарник ждёт на карте.", 4.0)
 	_game._traveling = false
 	_game.busy = false
 	# V86: серый экран при бое из события. Карта прячет арену (фон, Руни, свет, пыль),

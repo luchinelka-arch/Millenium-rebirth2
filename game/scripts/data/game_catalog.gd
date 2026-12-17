@@ -240,7 +240,10 @@ const CAMP_ACTION_ICONS := {
 	"rest": preload("res://assets/ui/camp/rest.png"),
 	"meditate": preload("res://assets/ui/camp/meditate.png"),
 	"forge": preload("res://assets/ui/camp/forge.png"),
-	"cleanse": preload("res://assets/ui/camp/cleanse.png")
+	"cleanse": preload("res://assets/ui/camp/cleanse.png"),
+	"gift": preload("res://assets/ui/camp/gift.png"),
+	"revive": preload("res://assets/ui/camp/revive.png"),
+	"leave": preload("res://assets/ui/camp/leave.png")
 }
 
 const UI_PANEL_FRAME_ART = preload("res://assets/ui/panels/gothic_frame.png")

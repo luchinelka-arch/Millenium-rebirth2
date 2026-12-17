@@ -81,10 +81,13 @@ func _is_mid_battle_checkpoint() -> bool:
 
 ## В кооперативе пишем в отдельный файл, чтобы не затереть одиночное сохранение.
 func _path() -> String:
-	return "user://runi_coop.save" if NetSession.in_run else _game.RUN_PATH
+	return NetSession.COOP_SAVE_PATH if NetSession.in_run else _game.RUN_PATH
 func save_run_file() -> void:
 	var qser = {}
 	var resume_battle_checkpoint = _game._is_mid_battle_checkpoint()
+	# Кооп: из середины боя не сохраняем — у двоих он разный. Остаётся прежнее сохранение, до боя.
+	if NetSession.in_run and resume_battle_checkpoint:
+		return
 	var battle_base_max_hp = int(_game._battle_baseline.get("max_hp", _game.player_max_hp)) if not _game._battle_baseline.is_empty() else _game.player_max_hp
 	for k in _game.active_quests: qser[k] = _game.active_quests[k]
 	var data = {"floor":_game.floor_num,"hp":_game.player_hp,"max_hp":_game.player_max_hp,"gold":_game.gold,"max_energy":_game.max_energy,
@@ -101,7 +104,7 @@ func save_run_file() -> void:
 		"crown_kill_heal":_game.player_crown_kill_heal, "crown_first_card":_game.player_crown_first_card_free, "crown_first_lethal":_game.player_crown_first_lethal, "crown_revive":_game.player_crown_revive,
 		"biome_map":_game.biome_map, "map_taken":_game.map_taken, "map_force_elite":_game.map_force_elite, "event_battle_active":_game.event_battle_active,
 		"resume_battle":resume_battle_checkpoint, "battle_base_max_hp":battle_base_max_hp, "race_progress":_game.run_race_progress,
-		"player_frozen":_game.player_frozen, "freeze_resist_turns":_game.player_freeze_resist_turns,
+		"coop_run_id":(NetSession.run_id if NetSession.in_run else ""), "player_frozen":_game.player_frozen, "freeze_resist_turns":_game.player_freeze_resist_turns,
 		"freeze_resist_pending":_game.player_freeze_resist_pending,
 		"freeze_skip_turn_pending":_game.player_freeze_skip_turn_pending}
 	var f = FileAccess.open(_path(), FileAccess.WRITE)
@@ -234,6 +237,9 @@ func load_run_file() -> bool:
 		for k in qc:
 			if _game.quest_counters.has(k): _game.quest_counters[k] = int(qc[k])
 	_game._architecture_modules["heritage"].restore_run(data.get("run_stats", {}))
+	if NetSession.in_run and not NetSession.is_host():
+		# карту и пройденные узлы гостю отдаёт хозяин: так они гарантированно совпадают
+		_game.biome_map = {"biome": -1, "tiers": [], "edges": []}
 	var starter_deck_was_repaired = _game._ensure_race_starter_deck_integrity()
 	if _game.player_race != "":
 		_game._ensure_race_progress(_game.player_race)

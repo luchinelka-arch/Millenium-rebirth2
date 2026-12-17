@@ -85,6 +85,32 @@ func partner_name() -> String:
 	return "Напарник"
 
 
+## Облик Руни напарника (приходит по сети вместе с расой).
+func partner_skin() -> String:
+	var me: int = NetSession.my_id()
+	for id in NetSession.players:
+		if int(id) != me:
+			return str(NetSession.players[id].get("skin", "default"))
+	return "default"
+
+
+## Кадры Руни в облике напарника (null — если ассеты недоступны).
+func _partner_frames() -> SpriteFrames:
+	var g: Variant = _g()
+	if g == null:
+		return null
+	var skin: String = partner_skin()
+	var skins_mod: Variant = g._architecture_modules.get("runi_skins")
+	if skins_mod != null and skin != "default":
+		var fr: SpriteFrames = skins_mod.sprite_frames_for(skin)
+		if fr != null:
+			return fr
+	var art: Variant = g._architecture_modules.get("art")
+	if art != null:
+		return art._build_runi_v68_sprite_frames()
+	return null
+
+
 func my_race() -> String:
 	var g: Variant = _g()
 	var r := ""
@@ -423,13 +449,19 @@ func _refresh_panel() -> void:
 	var race: String = partner_race()
 	_lbl_name.text = partner_name()
 	_lbl_race.text = race if race != "" else "выбирает расу…"
-	if race != _shown_race:
-		_shown_race = race
+	var shown_key: String = race + "|" + partner_skin()
+	if shown_key != _shown_race:
+		_shown_race = shown_key
+		_portrait.texture = null
 		if g != null and race != "":
-			var tex: Texture2D = g._race_art_texture(race)
-			_portrait.texture = g._fit_ui_icon_texture(tex, Vector2i(56, 56)) if tex != null else null
-		else:
-			_portrait.texture = null
+			var skins_mod: Variant = g._architecture_modules.get("runi_skins")
+			var ptex: Texture2D = null
+			if skins_mod != null:
+				ptex = skins_mod.preview_texture(partner_skin())
+			if ptex == null:
+				ptex = g._race_art_texture(race)
+			if ptex != null:
+				_portrait.texture = ptex
 	var seen: bool = bool(_stats["seen"])
 	var hp: int = int(_stats["hp"])
 	var max_hp: int = maxi(1, int(_stats["max_hp"]))
@@ -467,7 +499,7 @@ func _clear_figure() -> void:
 	_figure = null
 
 
-## Вместо спутников рядом с героем стоит напарник (портрет его расы).
+## Вместо спутников рядом с героем стоит напарник: тоже Руни, в своём облике.
 func refresh_figure() -> void:
 	_clear_figure()
 	if not coop_on():
@@ -475,12 +507,9 @@ func refresh_figure() -> void:
 	var g: Variant = _g()
 	if g == null or g.player_visual == null or not is_instance_valid(g.player_visual):
 		return
-	var race: String = partner_race()
-	if race == "":
+	if partner_race() == "":
 		return
-	var tex: Texture2D = g._race_art_texture(race)
-	if tex == null:
-		return
+	var frames: SpriteFrames = _partner_frames()
 	var root := Node2D.new()
 	root.name = "CoopPartnerFigure"
 	root.position = Vector2(-190.0, 0.0)
@@ -490,14 +519,32 @@ func refresh_figure() -> void:
 	shadow.position = Vector2(0.0, 4.0)
 	shadow.color = Color(0.0, 0.0, 0.0, 0.42)
 	root.add_child(shadow)
-	var spr := Sprite2D.new()
-	spr.name = "Body"
-	spr.texture = tex
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var k: float = 190.0 / maxf(1.0, float(tex.get_height()))
-	spr.scale = Vector2(k, k)
-	spr.position = Vector2(0.0, -95.0)
-	root.add_child(spr)
+	if frames != null:
+		var spr := AnimatedSprite2D.new()
+		spr.name = "Body"
+		spr.sprite_frames = frames
+		spr.animation = "idle"
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var k: float = 0.74
+		spr.scale = Vector2(k, k)
+		spr.position = Vector2(0.0, -(313.0 - 160.0) * k)
+		root.add_child(spr)
+		spr.play("idle")
+		RuniFx.attach(spr, partner_skin())
+	else:
+		# запасной вариант: портрет расы, если кадры Руни не нашлись
+		var tex: Texture2D = g._race_art_texture(partner_race())
+		if tex == null:
+			root.queue_free()
+			return
+		var sp2 := Sprite2D.new()
+		sp2.name = "Body"
+		sp2.texture = tex
+		sp2.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var k2: float = 190.0 / maxf(1.0, float(tex.get_height()))
+		sp2.scale = Vector2(k2, k2)
+		sp2.position = Vector2(0.0, -95.0)
+		root.add_child(sp2)
 	var tag := Label.new()
 	tag.text = partner_name()
 	tag.position = Vector2(-70.0, -222.0)

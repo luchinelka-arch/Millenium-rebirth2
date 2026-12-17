@@ -18,7 +18,9 @@ func run(title: String, steps: Array, on_done: Callable) -> void:
 		return
 	var step: Dictionary = steps[0]
 	var rest: Array = steps.slice(1)
-	var next_cb := func() -> void: run(title, rest, on_done)
+	# Следующий шаг всегда вызывается отложенно: окно прошлого шага успевает закрыться,
+	# а сбой одного шага не обрывает всю цепочку и не оставляет игру с замершим экраном.
+	var next_cb := func() -> void: call_deferred("run", title, rest, on_done)
 	match str(step.get("kind", "")):
 		"card":
 			_show_card_pick(title, str(step.get("rarity", "rare")), next_cb)
@@ -56,10 +58,14 @@ func _open_overlay(modal_name: String) -> Control:
 	_game.add_child(overlay)
 	_game._add_scene_backdrop(overlay, _game.EVENT_RUINS_ART, 0.78)
 	_game.settings_panel = overlay
+	# Боевой интерфейс (рука, зелья, панели) лежит выше обычных окон и перехватывал клики по
+	# наградам: прячем его, пока открыто окно, и возвращаем после закрытия.
+	_game._sync_modal_battle_overlay()
 	overlay.tree_exiting.connect(func() -> void:
 		if _game.settings_panel == overlay:
 			var ok: bool = previous_modal != null and is_instance_valid(previous_modal) and not previous_modal.is_queued_for_deletion()
-			_game.settings_panel = previous_modal if ok else null)
+			_game.settings_panel = previous_modal if ok else null
+		_game.call_deferred("_sync_modal_battle_overlay"))
 	return overlay
 
 func _close(overlay: Control, then: Callable) -> void:
@@ -211,11 +217,17 @@ func _show_potion_pick(title: String, then: Callable) -> void:
 				_close(overlay, then)
 			else:
 				# Сумка полна: игрок решает, какое зелье заменить, или оставляет всё как есть.
-				_game.show_potion_replace_dialog(pname, func(slot: int) -> void:
+				# Окно выбора пока прячем, чтобы диалог замены не оказался под ним.
+				overlay.visible = false
+				var on_replace := func(slot: int) -> void:
 					if slot >= 0 and slot < _game.potions.size():
 						_game.potions[slot] = pname
 					_game.save_run_file()
-					_close(overlay, then)))
+					_close(overlay, then)
+				var on_keep := func() -> void:
+					if is_instance_valid(overlay):
+						overlay.visible = true
+				_game.show_potion_replace_dialog(pname, on_replace, on_keep))
 	_decline_button(overlay, then, 230.0 + ch + 70.0)
 
 # ---------- спутник ----------

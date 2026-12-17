@@ -1105,11 +1105,25 @@ func _on_end_turn() -> void:
 				# Раньше первый же удар обнулял весь блок, и билд «Страж» не имел смысла.
 				_game.player_block = maxi(0, block_total - absorbed_block)
 				var effective_dodge = clampf(_game.player_dodge + _game._equipment_bonus("dodge"), 0.0, 0.80)
-				if effective_dodge > 0.0 and randf() < effective_dodge: dmg = 0
+				var attack_dodged: bool = false
+				if effective_dodge > 0.0 and randf() < effective_dodge:
+					dmg = 0
+					attack_dodged = true
 				if _game.player_damage_cap > 0: dmg = mini(dmg, _game.player_damage_cap)
 				if _game.player_vuln > 0: dmg = int(dmg * 1.5)
 				var effective_thorns = _game.player_thorns + int(_game._equipment_bonus("thorns"))
-				if effective_thorns > 0 and dmg > 0: e["hp"] = int(e["hp"]) - effective_thorns
+				# Шипы бьют в ответ по КАЖДОЙ атаке, дошедшей до героя (в том числе погашенной блоком).
+				# Раньше они работали только при dmg > 0, то есть когда блок пробит.
+				if effective_thorns > 0 and not attack_dodged:
+					e["hp"] = int(e["hp"]) - effective_thorns
+					_game.float_text(_game._enemy_text_pos(e, Vector2(-40, -95)), "Шипы -%d" % effective_thorns, Color(0.55, 0.95, 0.45))
+					var thorn_vis = e.get("visual")
+					if thorn_vis is Node2D and is_instance_valid(thorn_vis):
+						_game.flash(thorn_vis, 1.0)
+					if int(e["hp"]) <= 0:
+						e["hp"] = 0
+						_game.enemies[idx] = e
+						_game._architecture_modules["mobs"].after_damage()
 				if absorbed_block > 0 and _game.player_block_damage > 0 and int(e["hp"]) > 0:
 					e["hp"] = int(e["hp"]) - _game.player_block_damage
 					_game.float_text(_game._enemy_text_pos(e, Vector2(-40, -120)), "Ответ -%d" % _game.player_block_damage, Color(1.0, 0.62, 0.35))

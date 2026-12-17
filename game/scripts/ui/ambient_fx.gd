@@ -150,7 +150,7 @@ func flame(parent: Node, pos: Vector2, size: float = 1.0, col: Color = Color(1.0
 	core.scale_amount_min = 0.20 * size
 	core.scale_amount_max = 0.34 * size
 	core.scale_amount_curve = sc
-	core.color_ramp = _gradient([Color(1, 1, 0.9, 0.0), Color(1.0, 0.98, 0.85, 0.9), Color(hot.r, hot.g, hot.b, 0.0)])
+	core.color_ramp = _gradient([Color(1, 0.95, 0.7, 0.0), Color(1.0, 0.86, 0.45, 0.62), Color(hot.r, hot.g, hot.b, 0.0)])
 	core.emitting = true
 	holder.add_child(core)
 	# 3) искры: редкие мелкие точки улетают выше и в стороны
@@ -192,7 +192,7 @@ const FIRE_POINTS := {
 	"catacombs": [[0.172, 0.20, 0.8], [0.829, 0.20, 0.8], [0.298, 0.30, 0.5], [0.699, 0.30, 0.5]],
 	"crystal_mines": [[0.654, 0.115, 0.7], [0.813, 0.168, 0.5]],
 	"arena": [[0.058, 0.42, 1.5], [0.937, 0.42, 1.5], [0.112, 0.60, 0.5], [0.846, 0.585, 0.5]],
-	"campfire": [[0.503, 0.69, 2.1], [0.151, 0.345, 0.8]],
+	"campfire": [[0.503, 0.762, 1.35], [0.151, 0.345, 0.8]],
 	"shop": [[0.122, 0.225, 0.8], [0.856, 0.15, 0.7], [0.411, 0.605, 0.4], [0.367, 0.41, 0.4], [0.44, 0.555, 0.35], [0.465, 0.575, 0.35]],
 	"event": [[0.203, 0.37, 0.8], [0.844, 0.378, 0.8], [0.893, 0.388, 0.5]],
 }
@@ -400,13 +400,36 @@ func decorate_campfire(overlay: Control) -> void:
 	var layer := _layer(overlay, 1)
 	var vw := _vw()
 	var vh := _vh()
-	var fire := Vector2(vw * 0.505, vh * 0.74)
-	fire_light(layer, fire + Vector2(0, -20), 260.0, Color("ff8a2a"), 0.30)
-	smoke(layer, fire + Vector2(0, -90), 60.0, 14, Color(0.42, 0.36, 0.48), 34.0, 1.3)
-	embers(layer, fire + Vector2(0, -30), 110.0, 46)
-	# Живое пламя костра и фонаря на стене — из частиц, со своим мерцающим светом.
-	flames_at(layer, FIRE_POINTS["campfire"])
+	var fire := Vector2(vw * 0.503, vh * 0.765)
+	# Тёплый мерцающий свет на земле вокруг кострища.
+	fire_light(layer, fire + Vector2(0, -10), 300.0, Color("ff8a2a"), 0.26)
+	smoke(layer, fire + Vector2(0, -150), 50.0, 12, Color(0.42, 0.36, 0.48), 34.0, 1.3)
+	embers(layer, fire + Vector2(0, -40), 90.0, 38)
+	# Огонь костра: широкое пламя из трёх язычков разной высоты, а не один белый столб.
+	_campfire_blaze(layer, fire)
+	# Остальные огни сцены (фонарь на стене): только вторая точка списка.
+	var pts: Array = FIRE_POINTS["campfire"]
+	if pts.size() > 1:
+		flames_at(layer, pts.slice(1))
 	_enrich(layer, "campfire")
+
+## Костёр: основание пламени растянуто вдоль поленьев, язычки качаются в разные стороны.
+func _campfire_blaze(layer: Node, base: Vector2) -> void:
+	var tongues := [
+		{"dx": -34.0, "size": 0.9, "col": Color(1.0, 0.45, 0.10)},
+		{"dx": 0.0, "size": 1.25, "col": Color(1.0, 0.55, 0.14)},
+		{"dx": 32.0, "size": 0.85, "col": Color(1.0, 0.42, 0.08)},
+	]
+	for t in tongues:
+		var holder := flame(layer, base + Vector2(float(t["dx"]), 0.0), float(t["size"]), t["col"], false)
+		# каждый язычок слегка «дышит» по высоте и качается, чтобы пламя не стояло столбом
+		var tw := holder.create_tween().set_loops()
+		var delay: float = randf() * 0.6
+		tw.tween_interval(delay)
+		tw.tween_property(holder, "scale", Vector2(1.08, 0.88), 0.35 + randf() * 0.2).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(holder, "scale", Vector2(0.94, 1.12), 0.30 + randf() * 0.2).set_trans(Tween.TRANS_SINE)
+	# один общий тёплый свет вместо трёх белых пятен
+	fire_light(layer, base + Vector2(0, -26), 120.0, Color("ff9a3a"), 0.26)
 
 ## Бой: общий слой (пепел/пылинки + туман) и ОТДЕЛЬНЫЙ набор эффектов для каждого биома.
 ## V86: биомы 0..9 — катакомбы, грибные гроты, ледяные пещеры, кузня, кристаллы, болото,

@@ -1312,6 +1312,19 @@ func toggle_settings() -> void:
 	_game._settings_style_text_button(menu_button, Color("f0e4fa"), 16, "secondary_silver")
 	menu_button.pressed.connect(_game._return_to_title_preserve_progress)
 	panel.add_child(menu_button)
+	if NetSession.in_run:
+		# Кооп: сохранить общий забег и выйти в лобби (напарника уводим туда же).
+		menu_button.size = Vector2(maxf(128.0, sidebar_width - 20.0), 46.0)
+		var lobby_button = Button.new()
+		lobby_button.name = "SettingsCoopLobbyButton"
+		lobby_button.text = "ВЫЙТИ В ЛОББИ С СОХРАНЕНИЕМ"
+		lobby_button.position = Vector2(sidebar_width + 16.0, panel_height - 60.0)
+		lobby_button.size = Vector2(360.0, 46.0)
+		_game._settings_style_text_button(lobby_button, Color("b8f0c8"), 15, "secondary_silver")
+		lobby_button.pressed.connect(func() -> void:
+			_game._set_settings_background_controls_hidden(false)
+			NetSession.leave_to_lobby_saving())
+		panel.add_child(lobby_button)
 	var footer_close = Button.new()
 	footer_close.name = "SettingsCloseButton"
 	footer_close.text = "ЗАКРЫТЬ"
@@ -1393,6 +1406,9 @@ func _settings_relayout_overlay() -> void:
 	if menu_button != null:
 		menu_button.position = Vector2(10.0, panel_height - 60.0)
 		menu_button.size = Vector2(maxf(128.0, sidebar_width - 20.0), 46.0)
+	var coop_lobby_btn = panel.find_child("SettingsCoopLobbyButton", true, false) as Control
+	if coop_lobby_btn != null:
+		coop_lobby_btn.position = Vector2(sidebar_width + 16.0, panel_height - 60.0)
 	var footer_close = panel.find_child("SettingsCloseButton", true, false) as Control
 	if footer_close != null:
 		footer_close.position = Vector2(panel_width - 220.0, panel_height - 60.0)
