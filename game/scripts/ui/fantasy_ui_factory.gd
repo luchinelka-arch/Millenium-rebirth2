@@ -121,7 +121,7 @@ func build_ui() -> void:
 	_game.hp_label.text = "%d/%d" % [_game.player_hp, _game.player_max_hp]
 	var hero_name_label = Label.new()
 	hero_name_label.name = "RuniBattleName"
-	hero_name_label.text = "РУНИ"
+	hero_name_label.text = _game._hero_title()
 	hero_name_label.position = Vector2(78.0, 16.0)
 	hero_name_label.size = Vector2(340.0, 22.0)
 	hero_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

@@ -14,6 +14,12 @@ var _nick_edit: LineEdit = null
 var _diff_btns: Array = []
 var _trial_pick: OptionButton = null
 var _settings_lbl: Label = null
+var _hero_btns := {}      # "runi" / "eira" -> Button
+var _hero_who := {}       # "runi" / "eira" -> Label (кто занял героя)
+const HEROES := [
+	{"id": "runi", "name": "РУНИ", "tag": "Страж с оранжевым фонарём", "color": "b79bff", "idle": "res://assets/hero/v68/runi_idle_0.png"},
+	{"id": "eira", "name": "ЭЙРА", "tag": "Рыцарь с голубым фонарём", "color": "6aa8e8", "idle": "res://assets/hero/eira/eira_default/eira_idle_0.png"},
+]
 const DIFFS := [["Лошпедус", 0.35], ["Легко", 0.8], ["Норма", 1.0], ["Сложно", 1.3]]
 var _mode := ""
 
@@ -57,6 +63,7 @@ func show_lobby() -> void:
 	_ip_edit.text_submitted.connect(func(_t: String) -> void: _on_join())
 	_layer.add_child(_ip_edit)
 
+	_build_hero_picker(cx)
 	_info = _add_label("", Rect2(cx - 760, 410, 1520, 255), 19, Color("fff1c7"))
 	_players_label = _add_label("", Rect2(cx - 500, 676, 1000, 40), 26, Color("b8f0c8"))
 	_err = _add_label("", Rect2(cx - 700, 852, 1400, 26), 20, Color("ff8a7a"))
@@ -111,6 +118,73 @@ func close_lobby() -> void:
 	_layer = null
 
 
+## Выбор героя: две карточки с портретом. Выбранный подсвечен, занятый напарником — подписан.
+func _build_hero_picker(cx: float) -> void:
+	_hero_btns.clear()
+	_hero_who.clear()
+	_add_label("ВАШ ГЕРОЙ", Rect2(cx + 470, 206, 380, 28), 20, Color("e0bd79"))
+	for i in HEROES.size():
+		var hd: Dictionary = HEROES[i]
+		var hid := str(hd["id"])
+		var x: float = cx + 450.0 + float(i) * 230.0
+		var box := Panel.new()
+		box.position = Vector2(x, 240)
+		box.size = Vector2(210, 420)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.05, 0.03, 0.10, 0.9)
+		sb.border_color = Color(str(hd["color"]))
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(10)
+		box.add_theme_stylebox_override("panel", sb)
+		_layer.add_child(box)
+		var pic := TextureRect.new()
+		pic.texture = _game._load_pixel_png(str(hd["idle"]))
+		pic.position = Vector2(x - 40, 252)
+		pic.size = Vector2(290, 186)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_layer.add_child(pic)
+		_add_label(str(hd["name"]), Rect2(x, 442, 210, 34), 26, Color(str(hd["color"])))
+		_add_label(str(hd["tag"]), Rect2(x + 8, 478, 194, 50), 15, Color("c4bad8"))
+		var who := _add_label("", Rect2(x, 534, 210, 26), 17, Color("b8f0c8"))
+		_hero_who[hid] = who
+		var b := _add_button("ВЫБРАТЬ", Rect2(x + 15, 580, 180, 56), Color(str(hd["color"])), _on_pick_hero.bind(hid))
+		b.add_theme_font_size_override("font_size", 22)
+		_hero_btns[hid] = b
+
+
+func _on_pick_hero(hero: String) -> void:
+	NetSession.choose_hero(hero)
+	_refresh()
+
+
+## Подписи на карточках героев: кто кого играет. Выбор возможен только в лобби.
+func _refresh_heroes() -> void:
+	if _hero_btns.is_empty():
+		return
+	var connected: bool = _mode != ""
+	var mine: String = NetSession.my_hero() if connected else str(_game.meta.get("coop_hero", "runi"))
+	for hid in _hero_btns:
+		var b: Button = _hero_btns[hid]
+		var who: Label = _hero_who[hid]
+		var taken_by := ""
+		if connected:
+			for pid in NetSession.players:
+				if NetSession.hero_of(int(pid)) == str(hid):
+					var nm: String = str(NetSession.players[pid].get("name", "Игрок"))
+					taken_by = nm if int(pid) != NetSession.my_id() else "вы"
+		who.text = taken_by if taken_by != "" else ""
+		if mine == str(hid):
+			b.text = "✔ ВАШ ГЕРОЙ"
+			b.disabled = true
+		else:
+			b.text = "ВЫБРАТЬ"
+			b.disabled = false
+
+
 func _alive() -> bool:
 	return _layer != null and is_instance_valid(_layer)
 
@@ -150,6 +224,8 @@ func _on_host() -> void:
 		_err.text = "Не удалось создать игру (порт %d занят?). Код ошибки: %d" % [NetSession.PORT, err]
 		return
 	_mode = "host"
+	# Хозяин сразу занимает героя, выбранного заранее (по умолчанию Руни).
+	NetSession.choose_hero(str(_game.meta.get("coop_hero", "runi")))
 	_host_btn.disabled = true
 	_join_btn.disabled = true
 	_ip_edit.visible = false
@@ -235,6 +311,10 @@ func _on_join() -> void:
 func _on_joined() -> void:
 	if not _alive():
 		return
+	# Гость заранее выбранного героя сообщает хозяину; конфликт разрешит хозяин.
+	var saved_hero: String = str(_game.meta.get("coop_hero", "runi"))
+	if saved_hero == "eira":
+		NetSession.choose_hero("eira")
 	_info.text = "Подключились. Ждём, пока хозяин начнёт забег."
 	_refresh()
 
@@ -255,6 +335,7 @@ func _on_failed(reason: String) -> void:
 func _refresh() -> void:
 	if not _alive():
 		return
+	_refresh_heroes()
 	var n: int = NetSession.players.size()
 	if _mode == "":
 		_players_label.text = ""

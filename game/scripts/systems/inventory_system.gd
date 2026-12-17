@@ -1049,7 +1049,7 @@ func show_equip_panel() -> void:
 	dim.add_child(panel)
 
 	var title = Label.new()
-	title.text = "СНАРЯЖЕНИЕ РУНИ"
+	title.text = "СНАРЯЖЕНИЕ " + ("ЭЙРЫ" if _game._hero_title() == "ЭЙРА" else "РУНИ")
 	title.position = Vector2(64, 18)
 	title.size = Vector2(1038, 34)
 	title.add_theme_font_size_override("font_size", 23)
@@ -1274,7 +1274,7 @@ func show_equip_panel() -> void:
 	panel.add_child(stage)
 
 	var stage_title = Label.new()
-	stage_title.text = "РУНИ"
+	stage_title.text = _game._hero_title()
 	stage_title.position = Vector2(16, 10)
 	stage_title.size = Vector2(412, 28)
 	stage_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

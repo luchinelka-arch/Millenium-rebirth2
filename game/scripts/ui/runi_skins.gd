@@ -18,6 +18,13 @@ const SKINS := [
 	{"id": "silver_unscathed", "name": "Серебряная невредимая", "desc": "Серебряный обруч с самоцветом на лбу, сияющая кромка капюшона и блики чистого металла. Босс не оставил ни царапины.", "ending": "", "achievement": "full_hp_boss", "unlock": "Достижение «Ни царапины»: победить босса без потери HP", "color": Color("d6dbe8")},
 	{"id": "rose_brotherhood", "name": "Роза братства", "desc": "Розы на капюшоне и ожерелье из пяти самоцветов — по одному на каждого спутника. Руни больше не идёт одна.", "ending": "", "achievement": "companion_5", "unlock": "Достижение «Братство»: собрать всех 5 спутников", "color": Color("ff7fb5")},
 	{"id": "gilded_treasurer", "name": "Златой казначей", "desc": "Золотой монокль с цепочкой, цепь с большой монетой на груди и парящие монеты. Тысяча Я-коинов за один забег.", "ending": "", "achievement": "gold_1000", "unlock": "Достижение «Казначей»: накопить 1000 Я-коинов за забег", "color": Color("f0c040")},
+	# Облики Эйры (второй герой кооператива). Кадры: res://assets/hero/eira/<id>/eira_<anim>_<n>.png.
+	{"id": "eira_default", "hero": "eira", "name": "Эйра, рыцарь двух фонарей", "desc": "Исходный облик Эйры: серебро доспехов, синий плащ с золотыми лилиями и холодный фонарь, что светит ровно, как лунный камень.", "ending": "", "unlock": "Открыт с самого начала", "color": Color("6aa8e8")},
+	{"id": "eira_dawn", "hero": "eira", "name": "Эйра рассвета", "desc": "Плащ цвета утреннего золота и тёплый свет в фонаре. Так выглядит заря над Замком Тысячелетия.", "ending": "", "achievement": "coop_win", "unlock": "Достижение «Два фонаря»: дойти до финала кооператива", "color": Color("f0cf6a")},
+	{"id": "eira_frost", "hero": "eira", "name": "Эйра морозной ночи", "desc": "Ледяная бирюза плаща и белое пламя фонаря. Холод, который не пугает, пока рядом друг.", "ending": "", "achievement": "coop_tower", "unlock": "Достижение «Башня двоих»: дойти до 25 этажа в кооперативе", "color": Color("7fd6c2")},
+	{"id": "eira_ember", "hero": "eira", "name": "Эйра углей", "desc": "Багряный плащ и огонь в фонаре. Для тех, кто выстоял в самом жарком бою.", "ending": "", "achievement": "coop_boss", "unlock": "Достижение «Падение хозяина»: победить босса в кооперативе", "color": Color("e8803a")},
+	{"id": "eira_rose", "hero": "eira", "name": "Эйра роз", "desc": "Розовый плащ и тёплый свет заботы. Знак тех, кто не оставил павшего напарника.", "ending": "", "achievement": "coop_revive", "unlock": "Достижение «Рука помощи»: воскресить напарника у костра", "color": Color("ff8fb8")},
+	{"id": "eira_shadow", "hero": "eira", "name": "Эйра чёрной лилии", "desc": "Тёмный фиолетовый плащ и тихий свет. Облик того, кто уверенно играет в кости с судьбой.", "ending": "", "achievement": "coop_dice", "unlock": "Достижение «Двойной бросок»: удачно пройти кубиковое кооп-событие", "color": Color("a47ad9")},
 ]
 ## Какие облики открывает каждая концовка («истинная» дарит и рассвет).
 const ENDING_UNLOCKS := {
@@ -38,6 +45,28 @@ const ANIMS := {
 var _layer: Control = null
 var _frames_cache: Dictionary = {}
 
+## Облик принадлежит Эйре (иначе — Руни).
+static func is_eira(skin_id: String) -> bool:
+	return skin_id.begins_with("eira_")
+
+## Путь к кадру облика (Руни: assets/hero/skins/<id>/runi_*, Эйра: assets/hero/eira/<id>/eira_*).
+static func frame_path(skin_id: String, anim_name: String, i: int) -> String:
+	if is_eira(skin_id):
+		return "res://assets/hero/eira/%s/eira_%s_%d.png" % [skin_id, anim_name, i]
+	return "res://assets/hero/skins/%s/runi_%s_%d.png" % [skin_id, anim_name, i]
+
+## Герой, которым играет локальный игрок (по выбранному в кооп-лобби), — "runi" или "eira".
+func my_hero() -> String:
+	return NetSession.my_hero() if NetSession.coop_active() else "runi"
+
+## Облики, доступные выбранному герою.
+func skins_for(hero: String) -> Array:
+	var out: Array = []
+	for sd in SKINS:
+		if str(sd.get("hero", "runi")) == hero:
+			out.append(sd)
+	return out
+
 func skin_def(skin_id: String) -> Dictionary:
 	for s in SKINS:
 		if str(s["id"]) == skin_id:
@@ -46,7 +75,7 @@ func skin_def(skin_id: String) -> Dictionary:
 
 func unlocked() -> Array:
 	var raw: Variant = _game.meta.get("runi_skins", [])
-	var out: Array = ["default"]
+	var out: Array = ["default", "eira_default"]
 	if raw is Array:
 		for v in raw:
 			if not out.has(str(v)) and _known(str(v)):
@@ -60,8 +89,12 @@ func _known(skin_id: String) -> bool:
 	return false
 
 func current() -> String:
+	# Эйра хранит свой выбранный облик отдельно от Руни.
+	if my_hero() == "eira":
+		var esel := str(_game.meta.get("eira_skin", "eira_default"))
+		return esel if (unlocked().has(esel) and is_eira(esel)) else "eira_default"
 	var sel := str(_game.meta.get("runi_skin", "default"))
-	return sel if unlocked().has(sel) else "default"
+	return sel if (unlocked().has(sel) and not is_eira(sel)) else "default"
 
 func is_unlocked(skin_id: String) -> bool:
 	return unlocked().has(skin_id)
@@ -77,7 +110,7 @@ func on_ending(ending: String) -> Array:
 	if not fresh.is_empty():
 		var store: Array = []
 		for sid2 in have:
-			if str(sid2) != "default":
+			if str(sid2) != "default" and str(sid2) != "eira_default":
 				store.append(str(sid2))
 		_game.meta["runi_skins"] = store
 		_game.meta["runi_skin_new"] = fresh
@@ -105,13 +138,16 @@ func on_achievement(achievement_id: String) -> void:
 		_game.save_meta()
 		var notices = _game._architecture_modules.get("ui_notices")
 		if notices != null and notices.has_method("show_banner"):
-			notices.show_banner("Новый облик Руни: %s — загляните в гардероб" % str(sd["name"]))
+			notices.show_banner("Новый облик %s: %s — загляните в гардероб" % ["Эйры" if is_eira(sid) else "Руни", str(sd["name"])])
 		return
 
 func select(skin_id: String) -> void:
 	if not is_unlocked(skin_id):
 		return
-	_game.meta["runi_skin"] = skin_id
+	if is_eira(skin_id):
+		_game.meta["eira_skin"] = skin_id
+	else:
+		_game.meta["runi_skin"] = skin_id
 	_game.save_meta()
 	_apply_to_live_sprites()
 
@@ -130,7 +166,7 @@ func sprite_frames_for(skin_id: String) -> SpriteFrames:
 		frames.set_animation_speed(str(anim_name), float(def["fps"]))
 		frames.set_animation_loop(str(anim_name), bool(def["loop"]))
 		for i in int(def["count"]):
-			var tex = _game._load_pixel_png("res://assets/hero/skins/%s/runi_%s_%d.png" % [skin_id, str(anim_name), i])
+			var tex = _game._load_pixel_png(frame_path(skin_id, str(anim_name), i))
 			if tex == null:
 				return null
 			frames.add_frame(str(anim_name), tex)
@@ -140,7 +176,15 @@ func sprite_frames_for(skin_id: String) -> SpriteFrames:
 func preview_texture(skin_id: String) -> Texture2D:
 	if skin_id == "default":
 		return _game._load_pixel_png("res://assets/hero/v68/runi_idle_0.png")
-	return _game._load_pixel_png("res://assets/hero/skins/%s/runi_idle_0.png" % skin_id)
+	return _game._load_pixel_png(frame_path(skin_id, "idle", 0))
+
+## Выбранный облик конкретного героя (для гардероба, где кооп ещё не идёт).
+func current_for(hero: String) -> String:
+	if hero == "eira":
+		var esel := str(_game.meta.get("eira_skin", "eira_default"))
+		return esel if (unlocked().has(esel) and is_eira(esel)) else "eira_default"
+	var sel := str(_game.meta.get("runi_skin", "default"))
+	return sel if (unlocked().has(sel) and not is_eira(sel)) else "default"
 
 func _apply_to_live_sprites() -> void:
 	var spr = _game.get("runi_battle_sprite")
@@ -153,9 +197,14 @@ func _apply_to_live_sprites() -> void:
 
 # ---------------------------------------------------------------- окно «Гардероб Руни»
 
-func show_wardrobe() -> void:
+func show_wardrobe(hero: String = "") -> void:
 	if _layer != null and is_instance_valid(_layer):
 		_layer.queue_free()
+	if hero == "":
+		hero = str(_game.meta.get("coop_hero", "runi"))
+	if hero != "eira":
+		hero = "runi"
+	var list: Array = skins_for(hero)
 	var Kit = preload("res://scripts/ui/runi_gothic_kit.gd")
 	var vw := float(_game.VW)
 	var vh := float(_game.VH)
@@ -181,14 +230,31 @@ func show_wardrobe() -> void:
 	var pw := 1500.0
 	var ph := 860.0
 	var win: Panel = Kit.make_window(layer, Vector2((vw - pw) * 0.5, (vh - ph) * 0.5), Vector2(pw, ph), "violet")
-	Kit.ribbon(win, "ГАРДЕРОБ РУНИ", pw * 0.5, -19.0, 360.0, Kit.GOLD_LIGHT, 18)
+	Kit.ribbon(win, "ГАРДЕРОБ ЭЙРЫ" if hero == "eira" else "ГАРДЕРОБ РУНИ", pw * 0.5, -19.0, 360.0, Kit.GOLD_LIGHT, 18)
 	var have: Array = unlocked()
-	var sel: String = current()
-	win.add_child(Kit.label("Облики открываются за концовки и достижения. Открыто: %d из %d  ·  листайте колесом мыши или ← →" % [have.size(), SKINS.size()], Vector2(40, 34), Vector2(pw - 80.0, 30), 18, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER, false))
+	var sel: String = current_for(hero)
+	var open_n := 0
+	for sd0 in list:
+		if have.has(str(sd0["id"])):
+			open_n += 1
+	# Переключатель героя: Руни / Эйра (Эйра играется в кооперативе).
+	var other: String = "runi" if hero == "eira" else "eira"
+	var sw := Button.new()
+	sw.text = "← РУНИ" if hero == "eira" else "ЭЙРА →"
+	sw.position = Vector2(pw - 250.0, 24.0)
+	sw.size = Vector2(200.0, 40.0)
+	sw.add_theme_font_size_override("font_size", 16)
+	sw.focus_mode = Control.FOCUS_NONE
+	_game._style_clean_gothic_button(sw, Color("6aa8e8") if other == "eira" else Color("b79bff"))
+	sw.pressed.connect(func() -> void:
+		_game.play_sfx(_game.sfx_card)
+		show_wardrobe(other))
+	win.add_child(sw)
+	win.add_child(Kit.label("Облики открываются за концовки и достижения. Открыто: %d из %d  ·  листайте колесом мыши или ← →" % [open_n, list.size()], Vector2(40, 34), Vector2(pw - 80.0, 30), 18, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER, false))
 	var fresh: Array = _game.meta.get("runi_skin_new", []) if _game.meta.get("runi_skin_new", []) is Array else []
 	var card_w := 262.0
 	var gap := 22.0
-	var total := float(SKINS.size()) * card_w + float(SKINS.size() - 1) * gap
+	var total := float(list.size()) * card_w + float(list.size() - 1) * gap
 	var x0 := 14.0
 	# Облик выбран один раз — он остаётся в meta и подхватывается каждым новым забегом.
 	var hscroll := ScrollContainer.new()
@@ -201,8 +267,8 @@ func show_wardrobe() -> void:
 	var strip := Control.new()
 	strip.custom_minimum_size = Vector2(maxf(pw - 60.0, total + 28.0), 650.0)
 	hscroll.add_child(strip)
-	for i in SKINS.size():
-		var sd: Dictionary = SKINS[i]
+	for i in list.size():
+		var sd: Dictionary = list[i]
 		var sid := str(sd["id"])
 		var open := have.has(sid)
 		var col: Color = sd["color"]
@@ -263,7 +329,7 @@ func show_wardrobe() -> void:
 		btn.pressed.connect(func() -> void:
 			select(sid_c)
 			_game.play_sfx(_game.sfx_card)
-			show_wardrobe())
+			show_wardrobe(hero))
 		card.add_child(btn)
 	# Метапрогрессия: сводка концовок и прогресса наследия.
 	var endings: Array = _game.meta.get("endings_seen", []) if _game.meta.get("endings_seen", []) is Array else []

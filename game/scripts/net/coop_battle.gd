@@ -454,6 +454,7 @@ func revive_partner() -> bool:
 	NetSession._refresh_status()
 	g.update_ui()
 	NetSession.toast("Напарник воскрешён (%d%% здоровья)." % int(REVIVE_HP_SHARE * 100.0), 5.0)
+	g.unlock_achievement("coop_revive")
 	return true
 
 

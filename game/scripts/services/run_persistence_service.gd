@@ -97,11 +97,17 @@ func save_run_file() -> void:
 		save_exhaust = []
 	var resume_battle_checkpoint = _game._is_mid_battle_checkpoint()
 	# Кооп: из середины боя не сохраняем — у двоих он разный. Остаётся прежнее сохранение, до боя.
-	if NetSession.in_run and resume_battle_checkpoint:
+	# Павший герой («призрак») прячет руку и кнопку хода, поэтому обычная проверка боя его не видит:
+	# раньше именно так в файл попадал герой с 0 HP, и после загрузки он снова умирал без карт.
+	if NetSession.in_run and (resume_battle_checkpoint or _coop_battle_in_progress()):
 		return
 	var battle_base_max_hp = int(_game._battle_baseline.get("max_hp", _game.player_max_hp)) if not _game._battle_baseline.is_empty() else _game.player_max_hp
 	for k in _game.active_quests: qser[k] = _game.active_quests[k]
-	var data = {"floor":_game.floor_num,"hp":_game.player_hp,"max_hp":_game.player_max_hp,"gold":_game.gold,"max_energy":_game.max_energy,
+	var save_hp: int = _game.player_hp
+	if NetSession.in_run and save_hp <= 0:
+		# Павшего напарника в файл ставим на ноги: «пал» между боями в сохранении не хранится.
+		save_hp = maxi(1, int(ceil(float(_game.player_max_hp) * 0.1)))
+	var data = {"floor":_game.floor_num,"hp":save_hp,"max_hp":_game.player_max_hp,"gold":_game.gold,"max_energy":_game.max_energy,
 		"deck":save_deck,"hand":save_hand,"discard":save_discard,"exhaust_pile":save_exhaust,"starter_deck_seeded":_game.starter_deck_seeded,
 		"auto_upgrades":_game.auto_upgrades,
 		"equipment":_game.equipment,"potions":_game.potions,"companions":_game.companions,"relics":_game.relics,
@@ -118,13 +124,63 @@ func save_run_file() -> void:
 		"coop_run_id":(NetSession.run_id if NetSession.in_run else ""), "player_frozen":_game.player_frozen, "freeze_resist_turns":_game.player_freeze_resist_turns,
 		"freeze_resist_pending":_game.player_freeze_resist_pending,
 		"freeze_skip_turn_pending":_game.player_freeze_skip_turn_pending}
-	var f = FileAccess.open(_path(), FileAccess.WRITE)
-	if f != null: f.store_string(JSON.stringify(data))
+	# Кооп: пустую колоду у выбравшего расу в файл не пишем — иначе она затрёт хорошее сохранение.
+	if NetSession.in_run and _game.player_race != "" and (save_deck.size() + save_hand.size() + save_discard.size() + save_exhaust.size()) == 0:
+		push_warning("Кооп: колода пуста, сохранение пропущено, чтобы не затереть прежнее.")
+		return
+	_write_json_safely(_path(), JSON.stringify(data))
+
+## Бой в коопе идёт, даже если рука спрятана (павший герой) или бой общий и уже начался.
+func _coop_battle_in_progress() -> bool:
+	var cb: Node = NetSession.battle()
+	if cb != null and bool(cb.get("_in_battle")):
+		return true
+	if _game.player_race != "" and int(_game.player_hp) <= 0 and not _game.enemies.is_empty():
+		return true
+	return false
+
+## Запись через временный файл и резервную копию: обрыв посреди записи не оставит битый файл.
+func _write_json_safely(path: String, text: String) -> bool:
+	var tmp: String = path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		f = FileAccess.open(path, FileAccess.WRITE)
+		if f == null:
+			return false
+		f.store_string(text)
+		f.close()
+		return true
+	f.store_string(text)
+	f.close()
+	var check := FileAccess.open(tmp, FileAccess.READ)
+	var ok: bool = check != null and JSON.parse_string(check.get_as_text()) is Dictionary
+	if check != null:
+		check.close()
+	if not ok:
+		DirAccess.remove_absolute(tmp)
+		return false
+	if FileAccess.file_exists(path):
+		DirAccess.copy_absolute(path, path + ".bak")
+		DirAccess.remove_absolute(path)
+	return DirAccess.rename_absolute(tmp, path) == OK
+
+## Читает файл сохранения; если основной повреждён или пуст, берёт резервную копию.
+func _read_save_dict(path: String) -> Variant:
+	for candidate in [path, path + ".bak"]:
+		if not FileAccess.file_exists(candidate):
+			continue
+		var rf := FileAccess.open(candidate, FileAccess.READ)
+		if rf == null:
+			continue
+		var parsed: Variant = JSON.parse_string(rf.get_as_text())
+		rf.close()
+		if parsed is Dictionary:
+			return parsed
+	return null
+
 func load_run_file() -> bool:
 	_game.run_finished = false
-	var f = FileAccess.open(_path(), FileAccess.READ)
-	if f == null: return false
-	var data = JSON.parse_string(f.get_as_text())
+	var data: Variant = _read_save_dict(_path())
 	if not (data is Dictionary): return false
 	_game.floor_num = int(data.get("floor", 1))
 	_game.player_hp = int(data.get("hp", 40))
@@ -252,6 +308,12 @@ func load_run_file() -> bool:
 		# карту и пройденные узлы гостю отдаёт хозяин: так они гарантированно совпадают
 		_game.biome_map = {"biome": -1, "tiers": [], "edges": []}
 	if NetSession.in_run:
+		# Кооп: герой с 0 HP из старого сохранения встаёт с 10% здоровья, иначе он снова «умирал» без карт.
+		if _game.player_hp <= 0:
+			_game.player_hp = maxi(1, int(ceil(float(_game.player_max_hp) * 0.1)))
+		var cb_load: Node = NetSession.battle()
+		if cb_load != null:
+			cb_load.reset()
 		# Кооп: начинаем с карты, все карты — в колоде.
 		for pile in [_game.hand, _game.discard, _game.exhaust_pile]:
 			for c in pile: _game.deck.append(c)
@@ -270,4 +332,5 @@ func load_run_file() -> bool:
 	return true
 func delete_save_file() -> void:
 	if FileAccess.file_exists(_path()): DirAccess.remove_absolute(_path())
+	if FileAccess.file_exists(_path() + ".bak"): DirAccess.remove_absolute(_path() + ".bak")
 # ============================ UI ============================

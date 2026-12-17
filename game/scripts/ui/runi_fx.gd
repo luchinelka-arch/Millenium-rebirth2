@@ -35,6 +35,13 @@ const STYLES := {
 	"silver_unscathed": [Color(0.86, 0.94, 1.0), Color(0.90, 0.95, 1.0), "glints", 0.16],
 	"rose_brotherhood": [Color(1.0, 0.55, 0.72), Color(1.0, 0.45, 0.62), "petals", 0.16],
 	"gilded_treasurer": [Color(1.0, 0.86, 0.35), Color(1.0, 0.82, 0.30), "coins", 0.18],
+	# Эйра: глаз под капюшоном нет, поэтому светятся только ореол и частицы цвета фонаря.
+	"eira_default": [Color(0.55, 0.75, 1.0), Color(0.45, 0.70, 1.0), "motes", 0.10],
+	"eira_dawn": [Color(1.0, 0.88, 0.45), Color(1.0, 0.86, 0.45), "rays", 0.16],
+	"eira_frost": [Color(0.55, 0.95, 0.90), Color(0.75, 0.95, 1.0), "snow", 0.14],
+	"eira_ember": [Color(1.0, 0.50, 0.25), Color(1.0, 0.45, 0.15), "embers", 0.18],
+	"eira_rose": [Color(1.0, 0.55, 0.72), Color(1.0, 0.45, 0.62), "petals", 0.14],
+	"eira_shadow": [Color(0.70, 0.45, 1.0), Color(0.62, 0.35, 0.95), "shadow", 0.16],
 }
 ## Откуда идут частицы (центр капюшона / плечи) в координатах кадра.
 const HEAD := Vector2(267.0, 62.0)
@@ -66,7 +73,8 @@ static func attach(spr: AnimatedSprite2D, skin_id: String, eyes_on: bool = true)
 	fx._skin = skin_id if STYLES.has(skin_id) else "default"
 	fx.z_index = 1
 	spr.add_child(fx)
-	fx._build(eyes_on)
+	# У Эйры нет светящихся глаз: рисуем только ореол и частицы.
+	fx._build(eyes_on and not skin_id.begins_with("eira_"))
 	return fx
 
 static func _soft_dot() -> Texture2D:

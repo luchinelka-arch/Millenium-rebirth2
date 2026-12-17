@@ -85,13 +85,24 @@ func partner_name() -> String:
 	return "Напарник"
 
 
-## Облик Руни напарника (приходит по сети вместе с расой).
+## Облик напарника (Руни или Эйры; приходит по сети вместе с расой).
 func partner_skin() -> String:
 	var me: int = NetSession.my_id()
 	for id in NetSession.players:
 		if int(id) != me:
-			return str(NetSession.players[id].get("skin", "default"))
+			var sk: String = str(NetSession.players[id].get("skin", "default"))
+			# Страховка: облик должен соответствовать выбранному герою.
+			if NetSession.hero_of(int(id)) == "eira" and not sk.begins_with("eira_"):
+				return "eira_default"
+			if NetSession.hero_of(int(id)) != "eira" and sk.begins_with("eira_"):
+				return "default"
+			return sk
 	return "default"
+
+
+## Имя героя напарника для подписей.
+func partner_hero_name() -> String:
+	return "Эйра" if NetSession.partner_hero() == "eira" else "Руни"
 
 
 ## Кадры Руни в облике напарника (null — если ассеты недоступны).
@@ -101,6 +112,7 @@ func _partner_frames() -> SpriteFrames:
 		return null
 	var skin: String = partner_skin()
 	var skins_mod: Variant = g._architecture_modules.get("runi_skins")
+	# Для Эйры всегда берём её собственные кадры (облик eira_default тоже лежит в assets/hero/eira).
 	if skins_mod != null and skin != "default":
 		var fr: SpriteFrames = skins_mod.sprite_frames_for(skin)
 		if fr != null:
@@ -165,6 +177,44 @@ func on_battle_end() -> void:
 
 
 # ------------------------------------------------------------------ эффекты на напарника
+
+## Рассылаем напарнику, что делает наш герой (удар, урон, защита), чтобы он показал это на своей фигуре.
+func broadcast_action(anim: String) -> void:
+	if coop_on() and anim in ["attack", "hurt", "guard", "cast"]:
+		rpc("_rpc_partner_action", anim)
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func _rpc_partner_action(anim: String) -> void:
+	if not coop_on() or not (anim in ["attack", "hurt", "guard", "cast"]):
+		return
+	if _figure == null or not is_instance_valid(_figure):
+		return
+	var spr: AnimatedSprite2D = _figure.get_node_or_null("Body") as AnimatedSprite2D
+	if spr == null or spr.sprite_frames == null:
+		return
+	var want: String = "attack" if anim == "cast" else anim
+	if not spr.sprite_frames.has_animation(want):
+		return
+	spr.play(want)
+	# Короткий выпад вперёд: у атаки фигура напарника делает шаг к врагам.
+	if want == "attack":
+		var tw: Tween = _figure.create_tween()
+		var x0: float = _figure.position.x
+		tw.tween_property(_figure, "position:x", x0 + 34.0, 0.10)
+		tw.tween_property(_figure, "position:x", x0, 0.13)
+	if not spr.animation_finished.is_connected(_on_partner_anim_done):
+		spr.animation_finished.connect(_on_partner_anim_done)
+
+
+func _on_partner_anim_done() -> void:
+	if _figure == null or not is_instance_valid(_figure):
+		return
+	var spr: AnimatedSprite2D = _figure.get_node_or_null("Body") as AnimatedSprite2D
+	if spr != null and spr.animation in ["attack", "hurt"]:
+		var has_block: bool = int(_stats.get("block", 0)) > 0 and spr.sprite_frames.has_animation("guard")
+		spr.play("guard" if has_block else "idle")
+
 
 func _send(kind: String, n: int) -> void:
 	if n > 0 and coop_on():
@@ -310,6 +360,20 @@ func on_battle_won() -> void:
 		g.player_hp = mini(int(g.player_hp) + 4, int(g.player_max_hp))
 		_send("heal", 4)
 		g.update_ui()
+	_coop_battle_achievements(g)
+
+
+## Достижения кооператива за бой: первая победа, 10 побед, босс, 25 этаж.
+func _coop_battle_achievements(g: Variant) -> void:
+	g.unlock_achievement("coop_first")
+	g.meta["coop_wins"] = int(g.meta.get("coop_wins", 0)) + 1
+	if int(g.meta["coop_wins"]) >= 10:
+		g.unlock_achievement("coop_duelists")
+	if g.floor_in_biome() == g.FLOORS_PER_BIOME and not bool(g.event_battle_active):
+		g.unlock_achievement("coop_boss")
+	if int(g.floor_num) >= 25:
+		g.unlock_achievement("coop_tower")
+	g.save_meta()
 
 
 ## Немного подтолкнуть выдачу: в коопе награда нередко содержит кооп-карту.
