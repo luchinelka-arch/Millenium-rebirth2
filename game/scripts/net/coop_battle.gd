@@ -25,6 +25,8 @@ var _phase_shadow: Array = []      # здоровье врагов до фазы
 ## Цена воскрешения напарника у костра (Я-коины) и доля здоровья, с которой он встаёт.
 const REVIVE_COST := 150
 const REVIVE_HP_SHARE := 0.10
+## С какой долей здоровья павший герой встаёт сам после победы в бою.
+const RISE_HP_SHARE := 0.30
 
 var _dead_local := false           # мой герой «призрак» в текущем бою (пропускает ход)
 var _fallen_local := false         # мой герой пал и ещё не воскрешён (держится и между боями)
@@ -146,7 +148,13 @@ func on_new_enemy() -> void:
 	_phase_pass = false
 	_ended.clear()
 	_over_sent = false
+	# Герой, павший в прошлом бою, в новый бой выходит живым: после победы он уже поднялся (on_victory),
+	# а при сбое (например, напарник вышел) фиксируем это здесь, чтобы он никогда не оставался без карт.
+	if _fallen_local and (not _partner_fallen or NetSession.players.size() < 2):
+		_fallen_local = false
 	_dead_local = _fallen_local
+	if not _dead_local:
+		_unghost_view()
 	_dead_peers.clear()
 	if NetSession.is_host():
 		_dead_peers = _fallen_peers.duplicate()
@@ -212,6 +220,22 @@ func _unghost() -> void:
 	if g.end_btn != null and is_instance_valid(g.end_btn):
 		g.end_btn.disabled = false
 	g.busy = false
+
+
+## Мягкий возврат руки и кнопки хода в начале боя (без сброса busy, чтобы не прервать анимации).
+func _unghost_view() -> void:
+	var g: Variant = _g()
+	if g == null:
+		return
+	if g.hand_box != null and is_instance_valid(g.hand_box):
+		g.hand_box.visible = true
+	if g.end_btn != null and is_instance_valid(g.end_btn):
+		g.end_btn.visible = true
+		g.end_btn.disabled = false
+	if g.player_visual != null and is_instance_valid(g.player_visual):
+		g.player_visual.visible = true
+	if int(g.player_hp) <= 0:
+		g.player_hp = 1
 
 
 ## Павший герой в бою: руки нет, кнопка хода выключена, ход пропускается.
@@ -303,13 +327,22 @@ func on_victory() -> void:
 		return
 	var won_bid: int = _bid
 	var g: Variant = _g()
+	var rose := false
 	if _fallen_local and g != null:
-		# вне боя герой числится с 1 HP только для того, чтобы ничего не посчитало его погибшим;
-		# на деле он остаётся павшим, пока напарник не воскресит его у костра
-		g.player_hp = 1
+		# Победа: павший герой встаёт сам (с долей здоровья) и со следующего боя снова играет с рукой.
+		# Раньше он оставался «призраком» на всю игру — без карт и кнопки хода, пока не воскресят у костра.
+		_fallen_local = false
+		rose = true
+		g.player_hp = maxi(1, int(ceil(float(g.player_max_hp) * RISE_HP_SHARE)))
+		g.busy = true  # дальше ход ведёт обычный поток наград
 		if g.hand_box != null and is_instance_valid(g.hand_box):
 			g.hand_box.visible = true
-		NetSession.toast("Победа! Твой герой всё ещё пал — пусть напарник воскресит тебя у костра.", 6.0)
+		if g.end_btn != null and is_instance_valid(g.end_btn):
+			g.end_btn.visible = true
+		NetSession.toast("Победа! Твой герой поднялся на ноги: здоровье %d." % int(g.player_hp), 6.0)
+		if NetSession.is_host():
+			_fallen_peers.erase(1)
+			_dead_peers.erase(1)
 	_dead_local = false
 	_in_battle = false
 	_ready_for_snapshots = false
@@ -323,6 +356,19 @@ func on_victory() -> void:
 		ex_won.on_battle_won()
 	if NetSession.SHARED_BATTLE and NetSession.in_run and NetSession.players.size() >= 2:
 		rpc("_rpc_won", won_bid)
+		if rose:
+			rpc("_rpc_partner_risen")
+
+
+## Напарник поднялся сам после победы: снова считаем его живым.
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_partner_risen() -> void:
+	_partner_fallen = false
+	NetSession.partner_info = ""
+	if NetSession.is_host():
+		_fallen_peers.erase(multiplayer.get_remote_sender_id())
+		_dead_peers.erase(multiplayer.get_remote_sender_id())
+	NetSession._refresh_status()
 
 
 @rpc("any_peer", "call_remote", "reliable")
