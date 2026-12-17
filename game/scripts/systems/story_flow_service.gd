@@ -23,6 +23,34 @@ func _show_dialogue(text: String, duration: float = 3.0, color := Color(0.9, 0.9
 		var tw = _game.create_tween()
 		tw.tween_property(_game.dialogue_panel, "modulate:a", 0.0, 0.5)
 		tw.tween_callback(func(): _game.dialogue_panel.visible = false)
+
+## Кооператив показывает СВОИ комиксы (два героя: Руни и Эйра); одиночные остаются только в одиночной игре.
+const COOP_PROLOGUE_PAGES := [
+	"res://assets/story_comics/coop/prologue/page_01.png",
+	"res://assets/story_comics/coop/prologue/page_02.png",
+	"res://assets/story_comics/coop/prologue/page_03.png",
+	"res://assets/story_comics/coop/prologue/page_04.png",
+	"res://assets/story_comics/coop/prologue/page_05.png",
+]
+const COOP_ENDING_PAGES := [
+	"res://assets/story_comics/coop/ending/page_01.png",
+	"res://assets/story_comics/coop/ending/page_02.png",
+	"res://assets/story_comics/coop/ending/page_03.png",
+	"res://assets/story_comics/coop/ending/page_04.png",
+	"res://assets/story_comics/coop/ending/page_05.png",
+]
+
+func _is_coop() -> bool:
+	return NetSession.coop_active()
+
+func _prologue_pages() -> Array:
+	return COOP_PROLOGUE_PAGES if _is_coop() else _game.PROLOGUE_MANGA_PAGES
+
+func _ending_pages(ending_id: String) -> Array:
+	if ending_id == "coop":
+		return COOP_ENDING_PAGES
+	return _game.ENDING_MANGA_PAGES.get(ending_id, [])
+
 func show_ending_comic(ending: String) -> void:
 	_game.run_finished = true
 	_game._set_battle_hud_visible(false)
@@ -36,16 +64,18 @@ func show_ending_comic(ending: String) -> void:
 	if _game.end_btn != null and is_instance_valid(_game.end_btn): _game.end_btn.visible = false
 	if _game.quick_reset_hint != null and is_instance_valid(_game.quick_reset_hint): _game.quick_reset_hint.visible = false
 	var safe_ending = ending if _game.ENDING_MANGA_PAGES.has(ending) else "neutral"
+	if _is_coop() and ending in ["good", "neutral", "true", "dark"]:
+		safe_ending = "coop"
 	_game.ending_comic_id = safe_ending
 	_game.ending_comic_page = 0
 	# V85: учёт увиденных концовок и открытие обликов Руни в гардеробе.
 	var seen: Array = _game.meta.get("endings_seen", []) if _game.meta.get("endings_seen", []) is Array else []
-	if not seen.has(safe_ending):
+	if safe_ending != "coop" and not seen.has(safe_ending):
 		seen.append(safe_ending)
 		_game.meta["endings_seen"] = seen
 		_game.save_meta()
 	var skins_mod = _game._architecture_modules.get("runi_skins")
-	if skins_mod != null:
+	if skins_mod != null and safe_ending != "coop":
 		var fresh_skins: Array = skins_mod.on_ending(safe_ending)
 		var notices = _game._architecture_modules.get("ui_notices")
 		if not fresh_skins.is_empty() and notices != null and notices.has_method("show_banner"):
@@ -64,7 +94,7 @@ func show_ending_comic(ending: String) -> void:
 func _change_ending_comic_page(step: int) -> void:
 	if _game.ending_comic_layer == null or not is_instance_valid(_game.ending_comic_layer):
 		return
-	var pages: Array = _game.ENDING_MANGA_PAGES.get(_game.ending_comic_id, [])
+	var pages: Array = _ending_pages(_game.ending_comic_id)
 	if pages.is_empty():
 		return
 	_game.ending_comic_page = clampi(_game.ending_comic_page + step, 0, pages.size() - 1)
@@ -197,7 +227,7 @@ func _render_ending_comic_page() -> void:
 		return
 	for child in _game.ending_comic_layer.get_children():
 		child.queue_free()
-	var pages: Array = _game.ENDING_MANGA_PAGES.get(_game.ending_comic_id, [])
+	var pages: Array = _ending_pages(_game.ending_comic_id)
 	if pages.is_empty():
 		var fallback = Label.new()
 		fallback.text = "Комикс этой концовки не найден. Можно вернуться в главное меню."
@@ -219,7 +249,7 @@ func _render_ending_comic_page() -> void:
 	var page_index = clampi(_game.ending_comic_page, 0, pages.size() - 1)
 	var accent = Color("d8b46c")
 	_game._add_story_book_background(_game.ending_comic_layer, accent)
-	_game._add_story_book_header(_game.ending_comic_layer, "КОНЦОВКА · " + str(_game.ENDING_MANGA_TITLES.get(_game.ending_comic_id, "ЭПИЛОГ")), page_index, pages.size(), accent)
+	_game._add_story_book_header(_game.ending_comic_layer, "КОНЦОВКА · " + ("ДВА ФОНАРЯ" if _game.ending_comic_id == "coop" else str(_game.ENDING_MANGA_TITLES.get(_game.ending_comic_id, "ЭПИЛОГ"))), page_index, pages.size(), accent)
 	# Навигация внизу одна; индикатор страниц расположен в заголовке книги.
 	_game._add_story_book_page(_game.ending_comic_layer, str(pages[page_index]), accent, 104.0, 144.0)
 	var button_width = minf(280.0, (_game.VW - 96.0) * 0.5)
@@ -396,7 +426,7 @@ func show_intro() -> void:
 func _change_intro_page(step: int) -> void:
 	if _game.intro_overlay == null or not is_instance_valid(_game.intro_overlay):
 		return
-	_game.intro_scene_index = clampi(_game.intro_scene_index + step, 0, _game.PROLOGUE_MANGA_PAGES.size() - 1)
+	_game.intro_scene_index = clampi(_game.intro_scene_index + step, 0, _prologue_pages().size() - 1)
 	_game._render_intro_scene()
 
 func _render_intro_scene() -> void:
@@ -404,17 +434,17 @@ func _render_intro_scene() -> void:
 		return
 	for child in _game.intro_overlay.get_children():
 		child.queue_free()
-	var page_index = clampi(_game.intro_scene_index, 0, _game.PROLOGUE_MANGA_PAGES.size() - 1)
+	var page_index = clampi(_game.intro_scene_index, 0, _prologue_pages().size() - 1)
 	var accent = Color("c4a8f4")
 	_game._add_story_book_background(_game.intro_overlay, accent)
-	_game._add_story_book_header(_game.intro_overlay, "ПРОЛОГ · РУНИ — ПОСЛЕДНИЙ СТРАЖ", page_index, _game.PROLOGUE_MANGA_PAGES.size(), accent)
-	_game._add_story_book_page(_game.intro_overlay, str(_game.PROLOGUE_MANGA_PAGES[page_index]), accent, 72.0, 144.0)
+	_game._add_story_book_header(_game.intro_overlay, ("ПРОЛОГ · ДВА ФОНАРЯ" if _is_coop() else "ПРОЛОГ · РУНИ — ПОСЛЕДНИЙ СТРАЖ"), page_index, _prologue_pages().size(), accent)
+	_game._add_story_book_page(_game.intro_overlay, str(_prologue_pages()[page_index]), accent, 72.0, 144.0)
 	var button_width = minf(280.0, (_game.VW - 96.0) * 0.5)
 	var button_gap = 18.0
 	var row_width = button_width * 2.0 + button_gap
 	var row_x = (_game.VW - row_width) * 0.5
 	var next_button = Button.new()
-	next_button.text = "НАЧАТЬ ЗАБЕГ" if page_index == _game.PROLOGUE_MANGA_PAGES.size() - 1 else "ДАЛЕЕ  →"
+	next_button.text = "НАЧАТЬ ЗАБЕГ" if page_index == _prologue_pages().size() - 1 else "ДАЛЕЕ  →"
 	var nav_back = Panel.new()
 	nav_back.name = "ComicNavigationFrame"
 	nav_back.position = Vector2(row_x - 14.0, _game.VH - 112.0)
@@ -440,7 +470,7 @@ func _render_intro_scene() -> void:
 	next_button.add_theme_font_size_override("font_size", 16)
 	# Кнопка старта — обычный нейтральный цвет интерфейса, не зелёный статус действия.
 	_game.style_button(next_button, Color("9b83c5"), true, false, false)
-	if page_index == _game.PROLOGUE_MANGA_PAGES.size() - 1:
+	if page_index == _prologue_pages().size() - 1:
 		next_button.pressed.connect(_game._finish_intro_and_open_map)
 	else:
 		next_button.pressed.connect(_game._change_intro_page.bind(1))

@@ -84,6 +84,10 @@ func _ready() -> void:
 	pk.name = "CoopPeek"
 	pk.set_script(load("res://scripts/net/coop_peek.gd"))
 	add_child(pk)
+	var cev := Node.new()
+	cev.name = "CoopEvents"
+	cev.set_script(load("res://scripts/net/coop_events.gd"))
+	add_child(cev)
 
 
 # ------------------------------------------------------------------ состояние
@@ -120,6 +124,11 @@ func extras() -> Node:
 ## Просмотр колоды друга и плашки «партнёр разыграл карту / выбрал путь».
 func peek() -> Node:
 	return get_node_or_null("CoopPeek")
+
+
+## Общие события для двоих (70 штук): выбор события у хозяина, исход у обоих.
+func coop_events() -> Node:
+	return get_node_or_null("CoopEvents")
 
 
 ## Идёт кооп-забег с двумя игроками (от этого зависят кооп-карты и кооп-реликвии).
@@ -517,6 +526,9 @@ func end_session() -> void:
 	if _coin_ui != null and is_instance_valid(_coin_ui):
 		_coin_ui.close()
 	_coin_ui = null
+	var cev_end: Node = coop_events()
+	if cev_end != null:
+		cev_end.on_reset()
 	in_run = false
 	resume_pending = false
 	group_difficulty = 1.0
@@ -745,6 +757,30 @@ func _check_votes() -> void:
 	_votes.clear()
 	rpc("_rpc_go", str(chosen[0]), int(chosen[1]), int(chosen[2]))
 
+
+
+
+# ------------------------------------------------------------------ общие события
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_coop_event_open(idx: int) -> void:
+	var ce: Node = coop_events()
+	if ce != null:
+		ce.open_from_host(idx)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_coop_event_answer(i: int) -> void:
+	var ce: Node = coop_events()
+	if ce != null and is_host():
+		ce.host_receive_answer(multiplayer.get_remote_sender_id(), i)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_coop_event_result(key: String, rolls: Array) -> void:
+	var ce: Node = coop_events()
+	if ce != null:
+		ce.show_result(key, rolls)
 
 
 # ------------------------------------------------------------------ монета судьбы
