@@ -131,6 +131,8 @@ func _roll_card_picks(table: Array, count: int) -> Array:
 				var focus_pool: Array = pool.filter(func(card_key): return arch_synergy.card_archetype(_game.CARDS[card_key]) == focus)
 				if not focus_pool.is_empty():
 					pool = focus_pool
+		var coop_pool: Node = NetSession.extras()
+		if coop_pool != null: pool = coop_pool.bias_pool(pool)
 		var pick: String = pool[randi() % pool.size()]
 		picks.append(pick)
 		used[pick] = true
@@ -652,7 +654,7 @@ func _show_relic_acquired(rname: String, after_accept: Callable = Callable(), af
 		_game._obtain_relic(rname)
 		if _game.relics.size() >= 5: _game.unlock_achievement("relic_5")
 		if _game.relics.size() >= 10: _game.unlock_achievement("relic_10")
-		if _game.relics.size() >= _game.RELICS.size(): _game.unlock_achievement("relic_20")
+		if _game.relics.size() >= _game.RELICS.keys().filter(func(r): return not bool(_game.RELICS[r].get("coop", false))).size(): _game.unlock_achievement("relic_20")
 		_game.quest_counters["relic_count"] = _game.relics.size()
 		_game.check_quests()
 		_game.save_run_file()

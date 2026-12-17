@@ -375,7 +375,11 @@ func refresh_companions_visual() -> void:
 	for s in _game.companion_sprites:
 		if is_instance_valid(s): s.queue_free()
 	_game.companion_sprites.clear()
-	if NetSession.in_run: return
+	if NetSession.in_run:
+		# Кооп: вместо спутников рядом с героем стоит второй игрок.
+		var coop_fig: Node = NetSession.extras()
+		if coop_fig != null: coop_fig.refresh_figure()
+		return
 	if not _game.player_visual or not is_instance_valid(_game.player_visual): return
 	for i in _game.companions.size():
 		var npc: String = _game.companions[i]

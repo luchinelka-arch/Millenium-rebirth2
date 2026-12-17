@@ -446,6 +446,8 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 		_game.float_text(_game.player_visual.position + Vector2(-50, -175), "Истощение: -%d HP/ход" % _game.player_hp_drain_per_turn, Color(0.85, 0.45, 0.55))
 	if info.has("draw_per_turn"): _game.player_draw_per_turn += int(info["draw_per_turn"])
 	if info.has("max_energy"): _game.max_energy += int(info["max_energy"])
+	var coop_extra_card: Node = NetSession.extras()
+	if coop_extra_card != null: coop_extra_card.on_card_played(info, card)
 	_game.busy = false
 	_game.refresh_hand()
 	_game.update_ui()

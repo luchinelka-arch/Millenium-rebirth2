@@ -22,6 +22,8 @@ func _all_cards() -> Array:
 		var info: Dictionary = _game.CARDS[cname]
 		if bool(info.get("hidden", false)) or bool(info.get("quest_only", false)):
 			continue
+		if bool(info.get("coop", false)) and not NetSession.coop_active():
+			continue
 		out.append(str(cname))
 	out.sort_custom(func(a, b) -> bool:
 		var ra := _rarity_rank(str(_game.CARDS[a].get("rarity", "common")))

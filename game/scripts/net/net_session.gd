@@ -61,6 +61,10 @@ func _ready() -> void:
 	cb.name = "CoopBattle"
 	cb.set_script(load("res://scripts/net/coop_battle.gd"))
 	add_child(cb)
+	var ex := Node.new()
+	ex.name = "CoopExtras"
+	ex.set_script(load("res://scripts/net/coop_extras.gd"))
+	add_child(ex)
 
 
 # ------------------------------------------------------------------ состояние
@@ -87,6 +91,16 @@ func _main() -> Variant:
 
 func battle() -> Node:
 	return get_node_or_null("CoopBattle")
+
+
+## Дополнения коопа: панель напарника, кооп-карты и реликвии, узы наследия.
+func extras() -> Node:
+	return get_node_or_null("CoopExtras")
+
+
+## Идёт кооп-забег с двумя игроками (от этого зависят кооп-карты и кооп-реликвии).
+func coop_active() -> bool:
+	return SHARED_BATTLE and in_run and players.size() >= 2
 
 
 ## Множитель здоровья врагов. biome — номер локации 0..9.
@@ -640,7 +654,7 @@ func _refresh_status() -> void:
 		partner_seen = true
 		var race: String = str(players[id].get("race", ""))
 		text += " · %s: %s" % [str(players[id].get("name", "Игрок")), race if race != "" else "выбирает расу…"]
-		if partner_info != "":
+		if partner_info.begins_with("пал"):
 			text += " (%s)" % partner_info
 	if not partner_seen:
 		text += " · напарник вышел"
