@@ -1931,6 +1931,7 @@ func _update_enemy_hover_state() -> void:
 		_set_enemy_hud_hover(_hovered_enemy_index, true)
 
 func show_companions_panel() -> void:
+	if NetSession.in_run: return
 	# V91: панель спутников на фирменных компонентах (рамка, заголовок, кнопка «Закрыть» как в Зале),
 	# весь текст — в блоках фиксированной ширины с подбором шрифта.
 	if settings_panel != null and is_instance_valid(settings_panel):

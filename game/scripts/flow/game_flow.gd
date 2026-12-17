@@ -4,6 +4,8 @@ extends "res://scripts/core/game_module_base.gd"
 ## Method bodies are migrated from the original GameRoot without gameplay/content changes.
 
 func show_title_screen() -> void:
+	if NetSession.in_run:
+		NetSession.end_session()
 	if _game.title_screen_layer and is_instance_valid(_game.title_screen_layer):
 		_game.title_screen_layer.queue_free()
 	var root = Control.new()
@@ -72,6 +74,7 @@ func show_title_screen() -> void:
 	if FileAccess.file_exists(_game.RUN_PATH):
 		entries.append({"text": "ПРОДОЛЖИТЬ ПУТЬ", "color": Color("f0cf8e"), "action": _game._leave_title_and_start.bind(false)})
 	entries.append({"text": "НОВАЯ ИГРА", "color": Color("f0cf8e"), "action": _game._leave_title_and_start.bind(true)})
+	entries.append({"text": "КООПЕРАТИВ", "color": Color("8fe0b0"), "action": func() -> void: _game._architecture_modules["coop_lobby"].show_lobby()})
 	entries.append({"text": "ИСПЫТАНИЯ", "color": Color("e6c27a"), "action": func() -> void: _game._architecture_modules["hall_ui"].show_trials()})
 	entries.append({"text": "ДРЕВО НАСЛЕДИЯ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["heritage_ui"].show_tree()})
 	entries.append({"text": "ЗАЛ ПРЕДКОВ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["hall_ui"].show_hall()})
@@ -506,7 +509,7 @@ func start_run(is_new_run: bool = true) -> void:
 	var ach_start = _game._architecture_modules.get("achievements_v2")
 	if ach_start != null: ach_start.on_run_start()
 	var loaded = false
-	if FileAccess.file_exists(_game.RUN_PATH): loaded = _game.load_run_file()
+	if not NetSession.in_run and FileAccess.file_exists(_game.RUN_PATH): loaded = _game.load_run_file()
 	if loaded and _game.player_race != "":
 		var resume_battle = _game.resume_battle_on_continue or _game.map_force_elite
 		_game.resume_battle_on_continue = false

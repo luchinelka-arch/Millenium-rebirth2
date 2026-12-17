@@ -108,6 +108,8 @@ func _travel_to(kind: String, target: Vector2, _runi, tier: int, idx: int) -> vo
 		if cur_tier < 9:
 			_game._show_dialogue("Сначала пройди путь до босса.", 2.2, Color("f0c879"))
 			return
+	if NetSession.intercept_travel(kind, tier, idx):
+		return
 	_game._traveling = true
 	if tier < 9: _game.map_taken[tier] = idx
 	if kind == "elite": _game.map_force_elite = true
@@ -374,6 +376,8 @@ func _map_node_texture(kind: String) -> Texture2D:
 	return tex as Texture2D
 
 func show_map() -> void:
+	if NetSession.map_gate():
+		return
 	_game._stop_campfire_ambience()
 	var font_scale = _game._map_display_font_scale()
 	var layout_scale = _game._map_layout_scale()

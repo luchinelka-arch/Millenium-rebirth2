@@ -47,6 +47,7 @@ const MODULE_SCRIPTS := {
 	"battle_ambience": preload("res://scripts/audio/battle_ambience.gd"),
 	"fx_warmup": preload("res://scripts/ui/warmup_service.gd"),
 	"runi_skins": preload("res://scripts/ui/runi_skins.gd"),
+	"coop_lobby": preload("res://scripts/ui/coop_lobby_ui.gd"),
 }
 
 var _game: Variant = null

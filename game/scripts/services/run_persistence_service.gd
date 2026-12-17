@@ -79,6 +79,9 @@ func _is_mid_battle_checkpoint() -> bool:
 			return true
 	return false
 
+## В кооперативе пишем в отдельный файл, чтобы не затереть одиночное сохранение.
+func _path() -> String:
+	return "user://runi_coop.save" if NetSession.in_run else _game.RUN_PATH
 func save_run_file() -> void:
 	var qser = {}
 	var resume_battle_checkpoint = _game._is_mid_battle_checkpoint()
@@ -101,11 +104,11 @@ func save_run_file() -> void:
 		"player_frozen":_game.player_frozen, "freeze_resist_turns":_game.player_freeze_resist_turns,
 		"freeze_resist_pending":_game.player_freeze_resist_pending,
 		"freeze_skip_turn_pending":_game.player_freeze_skip_turn_pending}
-	var f = FileAccess.open(_game.RUN_PATH, FileAccess.WRITE)
+	var f = FileAccess.open(_path(), FileAccess.WRITE)
 	if f != null: f.store_string(JSON.stringify(data))
 func load_run_file() -> bool:
 	_game.run_finished = false
-	var f = FileAccess.open(_game.RUN_PATH, FileAccess.READ)
+	var f = FileAccess.open(_path(), FileAccess.READ)
 	if f == null: return false
 	var data = JSON.parse_string(f.get_as_text())
 	if not (data is Dictionary): return false
@@ -241,5 +244,5 @@ func load_run_file() -> bool:
 	_game.refresh_hero_look()
 	return true
 func delete_save_file() -> void:
-	if FileAccess.file_exists(_game.RUN_PATH): DirAccess.remove_absolute(_game.RUN_PATH)
+	if FileAccess.file_exists(_path()): DirAccess.remove_absolute(_path())
 # ============================ UI ============================

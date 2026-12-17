@@ -1635,6 +1635,7 @@ func _pick_race(rname: String, overlay: Control) -> void:
 	_game.exhaust_pile.clear()
 	_game.starter_deck_seeded = true
 	_game._apply_race(rname)
+	NetSession.report_race(rname)
 	var progress = _game._ensure_race_progress(_game.player_race)
 	progress["points"] = int(progress.get("points", 0)) + 1
 	_game._store_race_progress(_game.player_race, progress)
