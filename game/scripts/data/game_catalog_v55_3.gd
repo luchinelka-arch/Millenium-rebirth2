@@ -698,7 +698,7 @@ const CARDS := {
 	# ---- КООП: карты, которые выпадают только в кооперативе (coop: true) ----
 	"Прикрыть товарища": {"cost": 1, "block": 6, "ally_block": 6, "coop": true, "rarity": "common", "color": Color("5aa8d8"), "icon": "shield", "desc": "6 блока вам и 6 блока напарнику."},
 	"Перевязка двоих": {"cost": 1, "heal": 4, "ally_heal": 4, "coop": true, "rarity": "common", "color": Color("5ec27a"), "icon": "heart", "desc": "Вы и напарник лечитесь на 4."},
-	"Боевой клич": {"cost": 1, "strength": 1, "ally_strength": 1, "exhaust": true, "coop": true, "rarity": "rare", "color": Color("e8483f"), "icon": "rage", "desc": "+1 силы вам и напарнику на этот бой. Сжигается."},
+	"Клич союзников": {"cost": 1, "strength": 1, "ally_strength": 1, "exhaust": true, "coop": true, "rarity": "rare", "color": Color("e8483f"), "icon": "rage", "desc": "+1 силы вам и напарнику на этот бой. Сжигается."},
 	"Совместный удар": {"cost": 2, "dmg": 10, "ally_block": 5, "coop": true, "rarity": "common", "color": Color("d8a83a"), "icon": "sword", "desc": "10 урона. Напарник получает 5 блока."},
 	"Общий рывок": {"cost": 1, "energy_gain": 1, "ally_energy": 1, "exhaust": true, "coop": true, "rarity": "rare", "color": Color("ffb43a"), "icon": "bolt", "desc": "+1 энергии вам и напарнику. Сжигается."},
 	"Щит над двоими": {"cost": 2, "block": 10, "ally_block": 10, "ally_thorns": 2, "coop": true, "rarity": "rare", "color": Color("7fd6c2"), "icon": "shield2", "desc": "10 блока вам и напарнику. Напарник получает 2 шипа."},
@@ -882,7 +882,7 @@ const CARD_UPGRADES := {
 	"Колесо сотни": {"dmg": 10, "up_desc": "Брось 2 кости d100. Очки — десятки выпавшего числа (1–10). 10 урона +3 за очко. 96–100: +60 урона. 96–100: +50 монет. +1 перебросок кости в этом бою."},
 	"Прикрыть товарища": {"cost": 1, "block": 9, "ally_block": 9, "up_desc": "9 блока вам и 9 блока напарнику."},
 	"Перевязка двоих": {"cost": 1, "heal": 7, "ally_heal": 7, "up_desc": "Вы и напарник лечитесь на 7."},
-	"Боевой клич": {"cost": 0, "strength": 1, "ally_strength": 1, "up_desc": "Стоит 0. +1 силы вам и напарнику на этот бой. Сжигается."},
+	"Клич союзников": {"cost": 0, "strength": 1, "ally_strength": 1, "up_desc": "Стоит 0. +1 силы вам и напарнику на этот бой. Сжигается."},
 	"Совместный удар": {"cost": 2, "dmg": 14, "ally_block": 8, "up_desc": "14 урона. Напарник получает 8 блока."},
 	"Общий рывок": {"cost": 0, "energy_gain": 1, "ally_energy": 1, "up_desc": "Стоит 0. +1 энергии вам и напарнику. Сжигается."},
 	"Щит над двоими": {"cost": 2, "block": 14, "ally_block": 14, "ally_thorns": 3, "up_desc": "14 блока вам и напарнику. Напарник получает 3 шипа."},
