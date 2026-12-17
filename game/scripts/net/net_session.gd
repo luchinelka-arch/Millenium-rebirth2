@@ -12,7 +12,7 @@ signal port_result(verdict: String, address: String, details: String)
 
 const PORT := 24565
 const MAX_PLAYERS := 2
-const PROTOCOL := 2
+const PROTOCOL := 3
 const COOP_SAVE_PATH := "user://runi_coop.save"
 const PROFILE_PATH := "user://coop_profile.cfg"
 const NICK_MAX := 16
@@ -266,7 +266,7 @@ func host_game() -> int:
 		_peer = null
 		return err
 	multiplayer.multiplayer_peer = _peer
-	players = {1: {"name": nick_or(load_nick(), "Хозяин"), "race": "", "skin": "default"}}
+	players = {1: {"name": nick_or(load_nick(), "Хозяин"), "race": "", "skin": "default", "hero": "runi"}}
 	players_changed.emit()
 	return OK
 
@@ -485,12 +485,23 @@ func _rpc_start_resume(id: String) -> void:
 
 
 ## Меню паузы: сохранить забег и выйти в кооп-лобби; напарника зовём сделать то же самое.
+## Хозяин НЕ рвёт связь, пока напарник не подтвердит, что его файл сохранения записан
+## (раньше хозяин закрывал сеть через 0,35 с, а гость сохранялся через 0,6 с и терял карты).
+var _save_ack_received := false
+
 func leave_to_lobby_saving() -> void:
 	if not in_run:
 		return
 	if _peer != null and players.size() >= MAX_PLAYERS:
+		_save_ack_received = false
 		rpc("_rpc_partner_to_lobby")
-		await get_tree().create_timer(0.35).timeout
+		# ждём подтверждения до 4 секунд; без ответа (старая версия игры, обрыв) выходим как раньше
+		var waited := 0.0
+		while not _save_ack_received and waited < 4.0:
+			await get_tree().create_timer(0.1).timeout
+			waited += 0.1
+		# небольшая пауза, чтобы последний пакет дошёл до напарника до закрытия сессии
+		await get_tree().create_timer(0.25).timeout
 	_go_lobby_saved()
 
 
@@ -499,8 +510,20 @@ func _rpc_partner_to_lobby() -> void:
 	if not in_run:
 		return
 	toast("Напарник вышел в лобби. Забег сохранён.", 3.0)
-	await get_tree().create_timer(0.6).timeout
+	# Сначала записываем файл прямо сейчас и подтверждаем хозяину, потом уходим на титульный экран.
+	var g: Variant = _main()
+	if g != null:
+		g.save_run_file()
+	if _peer != null and not is_host():
+		rpc_id(1, "_rpc_save_ack")
+	await get_tree().create_timer(0.3).timeout
 	_go_lobby_saved()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_save_ack() -> void:
+	if is_host():
+		_save_ack_received = true
 
 
 func _go_lobby_saved() -> void:
@@ -616,7 +639,7 @@ func _rpc_hello(protocol: int, nick: String = "") -> void:
 	var guest_name: String = nick_or(clean_nick(nick), "Гость")
 	if players.has(1) and str(players[1].get("name", "")) == guest_name:
 		guest_name += " (2)"
-	players[id] = {"name": guest_name, "race": "", "skin": "default"}
+	players[id] = {"name": guest_name, "race": "", "skin": "default", "hero": _free_hero_for(id)}
 	rpc_id(id, "_rpc_group_settings", group_difficulty, group_trial)
 	_broadcast_lobby()
 
@@ -665,6 +688,73 @@ func _rpc_start(new_run_id: String = "", diff: float = 1.0, trial: String = "") 
 		if hall != null and trial != "" and hall.has_method("start_trial"):
 			hall.start_trial(trial)
 		g._leave_title_and_start(true)
+
+
+# ------------------------------------------------------------------ выбор героя (Руни / Эйра)
+
+## Герой, которого сейчас занимает игрок (по умолчанию Руни).
+func hero_of(id: int) -> String:
+	if players.has(id):
+		var h: String = str(players[id].get("hero", "runi"))
+		return h if h == "eira" else "runi"
+	return "runi"
+
+
+## Герой локального игрока. Вне кооператива всегда Руни.
+func my_hero() -> String:
+	if _peer == null or players.size() < 2:
+		return "runi"
+	return hero_of(my_id())
+
+
+## Герой партнёра (для призрака в бою, значков карты и т.п.).
+func partner_hero() -> String:
+	var me: int = my_id()
+	for id in players:
+		if int(id) != me:
+			return hero_of(int(id))
+	return "runi"
+
+
+## Герой, свободный для нового игрока: тот, которого не выбрал первый.
+func _free_hero_for(id: int) -> String:
+	for other in players:
+		if int(other) != id:
+			return "runi" if hero_of(int(other)) == "eira" else "eira"
+	return "runi"
+
+
+## Игрок выбирает героя в лобби. Хозяин решает: если партнёр уже играет этим героем,
+## партнёр получает другого — так два игрока никогда не окажутся одинаковыми.
+func choose_hero(hero: String) -> void:
+	if hero != "runi" and hero != "eira":
+		return
+	var g: Variant = _main()
+	if g != null:
+		g.meta["coop_hero"] = hero
+		g.save_meta()
+	if _peer == null:
+		return
+	if is_host():
+		_host_set_hero(1, hero)
+	else:
+		rpc_id(1, "_rpc_choose_hero", hero)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_choose_hero(hero: String) -> void:
+	if is_host() and (hero == "runi" or hero == "eira"):
+		_host_set_hero(multiplayer.get_remote_sender_id(), hero)
+
+
+func _host_set_hero(id: int, hero: String) -> void:
+	if not players.has(id) or in_run:
+		return
+	players[id]["hero"] = hero
+	for other in players:
+		if int(other) != id and hero_of(int(other)) == hero:
+			players[other]["hero"] = "runi" if hero == "eira" else "eira"
+	_broadcast_lobby()
 
 
 # ------------------------------------------------------------------ раса партнёра
@@ -764,25 +854,7 @@ func _check_votes() -> void:
 
 # ------------------------------------------------------------------ общие события
 
-@rpc("authority", "call_remote", "reliable")
-func _rpc_coop_event_open(idx: int) -> void:
-	var ce: Node = coop_events()
-	if ce != null:
-		ce.open_from_host(idx)
-
-
-@rpc("any_peer", "call_remote", "reliable")
-func _rpc_coop_event_answer(i: int) -> void:
-	var ce: Node = coop_events()
-	if ce != null and is_host():
-		ce.host_receive_answer(multiplayer.get_remote_sender_id(), i)
-
-
-@rpc("authority", "call_local", "reliable")
-func _rpc_coop_event_result(key: String, rolls: Array) -> void:
-	var ce: Node = coop_events()
-	if ce != null:
-		ce.show_result(key, rolls)
+# Общие события: все RPC теперь объявлены в самом узле CoopEvents (scripts/net/coop_events.gd).
 
 
 

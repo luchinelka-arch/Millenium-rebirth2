@@ -152,6 +152,15 @@ func _runi_skin_id() -> String:
 		return str(skins_mod.current())
 	return "default"
 
+## Играет ли локальный игрок Эйрой (выбор в кооп-лобби).
+func _is_eira_hero() -> bool:
+	var skins_mod = _game._architecture_modules.get("runi_skins")
+	return skins_mod != null and str(skins_mod.my_hero()) == "eira"
+
+## Имя героя для подписей: «РУНИ» или «ЭЙРА».
+func _hero_title() -> String:
+	return "ЭЙРА" if _is_eira_hero() else "РУНИ"
+
 func _set_runi_animation(animation_name: String) -> void:
 	if _game.runi_battle_sprite == null or not is_instance_valid(_game.runi_battle_sprite):
 		return
@@ -165,6 +174,11 @@ func _set_runi_animation(animation_name: String) -> void:
 	if not _game.runi_battle_sprite.sprite_frames.has_animation(safe_animation):
 		return
 	_game.runi_battle_sprite.play(safe_animation)
+	# Кооператив: напарник видит, как его друг бьёт, получает урон и закрывается щитом.
+	if safe_animation in ["attack", "hurt", "guard"] and NetSession.coop_active():
+		var cx: Node = NetSession.extras()
+		if cx != null:
+			cx.broadcast_action(safe_animation)
 
 func _on_runi_animation_finished() -> void:
 	if _game.runi_battle_sprite == null or not is_instance_valid(_game.runi_battle_sprite):
@@ -1542,11 +1556,27 @@ func make_game_icon_art(display_name: String, category: String, tint: Color, var
 	_game.visual_texture_cache[key] = texture
 	return texture
 
+## Иллюстрации кооп-карт (файлы лежат в dark_fantasy_card_pack/illustrations/).
+const EIRA_COOP_ART := {
+	"прикрыть товарища": "eira_coop_shield",
+	"перевязка двоих": "eira_coop_heal",
+	"клич союзников": "eira_coop_rage",
+	"совместный удар": "eira_coop_strike",
+	"общий рывок": "eira_coop_dash",
+	"щит над двоими": "eira_coop_dome",
+	"узел судьбы": "eira_coop_knot",
+}
+
 func _card_art_file(info: Dictionary, title_text: String) -> String:
 	# Девять общих иллюстраций с Руни распределяются по реальным свойствам карт.
 	# Стоимость, редкость и игровые эффекты здесь не меняются.
 	var card_name = title_text.to_lower().trim_suffix("+")	
 	var icon_name = str(info.get("icon", "sword"))
+
+	# Кооп-карты: на всех иллюстрациях изображена Эйра.
+	var eira_card: String = str(EIRA_COOP_ART.get(card_name, ""))
+	if eira_card != "":
+		return eira_card
 
 	# У этих 20 карт есть собственные сюжетные арты; проверяем имя до общей группировки эффектов.
 	var specific_card_art = {

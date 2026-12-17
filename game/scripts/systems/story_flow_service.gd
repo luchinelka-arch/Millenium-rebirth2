@@ -394,6 +394,8 @@ func show_ending() -> void:
 			_game.unlock_achievement("ending_true")
 		_:
 			_game.unlock_achievement("ending_neutral")
+	if NetSession.coop_active():
+		_game.unlock_achievement("coop_win")
 	# Победный сейв не должен предлагать продолжить уже завершённый забег.
 	_game.delete_save_file()
 	_game._architecture_modules["heritage"].finish_run("win", ending)

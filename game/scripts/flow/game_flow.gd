@@ -78,7 +78,7 @@ func show_title_screen() -> void:
 	entries.append({"text": "ИСПЫТАНИЯ", "color": Color("e6c27a"), "action": func() -> void: _game._architecture_modules["hall_ui"].show_trials()})
 	entries.append({"text": "ДРЕВО НАСЛЕДИЯ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["heritage_ui"].show_tree()})
 	entries.append({"text": "ЗАЛ ПРЕДКОВ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["hall_ui"].show_hall()})
-	entries.append({"text": "ГАРДЕРОБ РУНИ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["runi_skins"].show_wardrobe()})
+	entries.append({"text": "ГАРДЕРОБ ГЕРОЕВ", "color": Color("f0cf8e"), "action": func() -> void: _game._architecture_modules["runi_skins"].show_wardrobe()})
 	entries.append({"text": "ЛЕТОПИСЬ ДОСТИЖЕНИЙ", "color": Color("d9c8f0"), "action": _game.show_achievements})
 	entries.append({"text": "АРХИВ КАРТ", "color": Color("d9c8f0"), "action": func() -> void: _game._architecture_modules["compendium"].show_compendium()})
 	entries.append({"text": "СТАТИСТИКА", "color": Color("d9c8f0"), "action": func() -> void: _game._architecture_modules["player_stats"].show_stats()})
