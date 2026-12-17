@@ -1,8 +1,10 @@
 extends "res://scripts/core/game_module_base.gd"
 ## Экран кооп-лобби: «Создать игру» / «Подключиться по IP». Открывается с титульного экрана.
+## Оформлен как титульный экран игры: картина с Руни и Эйрой, логотип, меню-надписи без рамок, туман и угольки.
 
 var _layer: Control = null
 var _info: Label = null
+var _info_panel: Panel = null
 var _players_label: Label = null
 var _err: Label = null
 var _ip_edit: LineEdit = null
@@ -12,16 +14,43 @@ var _start_btn: Button = null
 var _resume_btn: Button = null
 var _nick_edit: LineEdit = null
 var _diff_btns: Array = []
+var _diff_caption: Label = null
 var _trial_pick: OptionButton = null
 var _settings_lbl: Label = null
 var _hero_btns := {}      # "runi" / "eira" -> Button
 var _hero_who := {}       # "runi" / "eira" -> Label (кто занял героя)
+var _hero_mark := {}      # "runi" / "eira" -> ColorRect (подчёркивание выбранного)
+const COOP_BG_PATH := "res://assets/scene_art/title_coop_rebirth.png"
 const HEROES := [
-	{"id": "runi", "name": "РУНИ", "tag": "Страж с оранжевым фонарём", "color": "b79bff", "idle": "res://assets/hero/v68/runi_idle_0.png"},
-	{"id": "eira", "name": "ЭЙРА", "tag": "Рыцарь с голубым фонарём", "color": "6aa8e8", "idle": "res://assets/hero/eira/eira_default/eira_idle_0.png"},
+	{"id": "runi", "name": "РУНИ", "color": "ffb86b"},
+	{"id": "eira", "name": "ЭЙРА", "color": "8fc8ff"},
 ]
 const DIFFS := [["Лошпедус", 0.35], ["Легко", 0.8], ["Норма", 1.0], ["Сложно", 1.3]]
 var _mode := ""
+
+
+## Картина лобби с двумя героями; если файла нет — обычный титульный фон.
+func _coop_background() -> Texture2D:
+	if ResourceLoader.exists(COOP_BG_PATH):
+		var t := load(COOP_BG_PATH) as Texture2D
+		if t != null:
+			return t
+	return _game.TITLE_BACKGROUND_ART
+
+
+func _title_font() -> Font:
+	return load(_game.TITLE_MENU_FONT_PATH) as Font
+
+
+func _flat_box(bg: Color, border: Color, border_w: int = 1, radius: int = 6) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(border_w)
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = 12.0
+	sb.content_margin_right = 12.0
+	return sb
 
 
 func show_lobby() -> void:
@@ -31,55 +60,102 @@ func show_lobby() -> void:
 	_layer.name = "CoopLobby"
 	_layer.position = Vector2.ZERO
 	_layer.size = Vector2(_game.VW, _game.VH)
-	(_layer as ColorRect).color = Color(0.02, 0.02, 0.07, 1.0)
+	(_layer as ColorRect).color = Color(0.01, 0.005, 0.045, 1.0)
 	_layer.z_index = 300
 	_layer.z_as_relative = false
 	_layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(_layer)
 
-	var cx: float = _game.VW * 0.5
-	_add_label("КООПЕРАТИВ · ДВОЕ ИГРОКОВ", Rect2(cx - 600, 90, 1200, 60), 44, Color("f0d7a4"))
-	_add_label("Один игрок создаёт игру, второй подключается по его адресу. Расу каждый выбирает себе сам.",
-		Rect2(cx - 700, 160, 1400, 40), 22, Color("c4bad8"))
+	# Картина: Руни и Эйра на скале перед замком; слева тёмный туман под меню.
+	var bg := TextureRect.new()
+	bg.name = "CoopTitleBackground"
+	bg.position = Vector2.ZERO
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.texture = _coop_background()
+	bg.size = Vector2(_game.VW, _game.VH)
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(bg)
+	var shade := ColorRect.new()
+	shade.size = Vector2(_game.VW, _game.VH)
+	shade.color = Color(0.006, 0.008, 0.028, 0.12)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(shade)
+	# Лучи, туман, угольки, светлячки и руны — те же, что на титульном экране.
+	var amb: Variant = _game._architecture_modules.get("ambient_fx")
+	if amb != null:
+		amb.decorate_screen(_layer, "title", _layer.get_child_count() - 1)
+	# Мягкое затемнение под меню — читаемость надписей без рамок.
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color(0.01, 0.005, 0.045, 0.74), Color(0.01, 0.005, 0.045, 0.46), Color(0.01, 0.005, 0.045, 0.0)])
+	grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	var gtex := GradientTexture2D.new()
+	gtex.gradient = grad
+	gtex.fill = GradientTexture2D.FILL_RADIAL
+	gtex.fill_from = Vector2(0.5, 0.5)
+	gtex.fill_to = Vector2(1.0, 0.5)
+	gtex.width = 256
+	gtex.height = 256
+	var menu_shade := TextureRect.new()
+	menu_shade.name = "CoopMenuShade"
+	menu_shade.position = Vector2(-320.0, 330.0)
+	menu_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	menu_shade.texture = gtex
+	menu_shade.size = Vector2(1180.0, 900.0)
+	menu_shade.stretch_mode = TextureRect.STRETCH_SCALE
+	menu_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(menu_shade)
 
-	_add_label("ВАШ НИК", Rect2(cx - 420, 212, 400, 28), 20, Color("e0bd79"))
+	# Логотип игры в левом верхнем углу, как на титульном экране; свечение дышит.
+	_game._add_title_logo_corner(_layer)
+	var glow := _layer.get_node_or_null("TitleLogoCornerGlow") as CanvasItem
+	if glow != null:
+		glow.modulate.a = 0.6
+		var gt := glow.create_tween().set_loops()
+		gt.tween_property(glow, "modulate:a", 0.78, 1.8).set_trans(Tween.TRANS_SINE)
+		gt.tween_property(glow, "modulate:a", 0.42, 1.8).set_trans(Tween.TRANS_SINE)
+	var sub := _add_label("КООПЕРАТИВ · ДВА ФОНАРЯ", Rect2(76, 408, 560, 30), 24, Color("d9c8f0"), HORIZONTAL_ALIGNMENT_LEFT)
+	var tf := _title_font()
+	if tf != null:
+		sub.add_theme_font_override("font", tf)
+
+	# Меню слева (те же надписи с руной и подчёркиванием, что на титульном экране).
+	_host_btn = _menu_item("СОЗДАТЬ ИГРУ", Color("8fe0b0"), Vector2(76, 446), _on_host, 0)
+	_join_btn = _menu_item("ПОДКЛЮЧИТЬСЯ", Color("8fc8ff"), Vector2(76, 502), _on_join, 1)
+
+	_add_label("ВАШ НИК", Rect2(130, 566, 400, 22), 18, Color("e0bd79"), HORIZONTAL_ALIGNMENT_LEFT)
 	_nick_edit = LineEdit.new()
 	_nick_edit.placeholder_text = "Как вас зовут в игре?"
 	_nick_edit.max_length = NetSession.NICK_MAX
 	_nick_edit.text = NetSession.load_nick()
-	_nick_edit.position = Vector2(cx - 20, 206)
-	_nick_edit.size = Vector2(440, 40)
+	_nick_edit.position = Vector2(130, 590)
+	_nick_edit.size = Vector2(506, 40)
 	_nick_edit.add_theme_font_size_override("font_size", 22)
+	_style_edit(_nick_edit)
 	_nick_edit.text_changed.connect(func(t: String) -> void: NetSession.set_nick(t))
 	_layer.add_child(_nick_edit)
-	_host_btn = _add_button("СОЗДАТЬ ИГРУ", Rect2(cx - 420, 260, 400, 76), Color("5ec27a"), _on_host)
-	_join_btn = _add_button("ПОДКЛЮЧИТЬСЯ", Rect2(cx + 20, 260, 400, 76), Color("6aa8e8"), _on_join)
 
 	_ip_edit = LineEdit.new()
 	_ip_edit.placeholder_text = "IP-адрес хозяина, например 192.168.1.5"
-	_ip_edit.position = Vector2(cx + 20, 350)
-	_ip_edit.size = Vector2(400, 52)
+	_ip_edit.position = Vector2(130, 640)
+	_ip_edit.size = Vector2(506, 42)
 	_ip_edit.add_theme_font_size_override("font_size", 22)
+	_style_edit(_ip_edit)
 	_ip_edit.text_submitted.connect(func(_t: String) -> void: _on_join())
 	_layer.add_child(_ip_edit)
 
-	_build_hero_picker(cx)
-	_info = _add_label("", Rect2(cx - 760, 410, 1520, 255), 19, Color("fff1c7"))
-	_players_label = _add_label("", Rect2(cx - 500, 676, 1000, 40), 26, Color("b8f0c8"))
-	_err = _add_label("", Rect2(cx - 700, 852, 1400, 26), 20, Color("ff8a7a"))
-
-	# Общая сложность и режим группы: выбирает хозяин, гость видит выбор.
-	_add_label("СЛОЖНОСТЬ ГРУППЫ", Rect2(cx - 700, 716, 1400, 28), 20, Color("e0bd79"))
+	# Сложность группы и режим: выбирает хозяин, гость видит выбор.
+	_diff_caption = _add_label("СЛОЖНОСТЬ ГРУППЫ", Rect2(130, 694, 400, 22), 18, Color("e0bd79"), HORIZONTAL_ALIGNMENT_LEFT)
 	_diff_btns.clear()
 	for i in DIFFS.size():
-		var db := _add_button(str(DIFFS[i][0]), Rect2(cx - 420 + i * 212, 748, 200, 48), Color("b79bff"), _on_diff.bind(float(DIFFS[i][1])))
-		db.add_theme_font_size_override("font_size", 22)
-		db.toggle_mode = true
+		var db := _chip(str(DIFFS[i][0]), Rect2(130 + i * 128, 718, 122, 42), Color("b79bff"), _on_diff.bind(float(DIFFS[i][1])))
 		_diff_btns.append(db)
 	_trial_pick = OptionButton.new()
-	_trial_pick.position = Vector2(cx - 420, 804)
-	_trial_pick.size = Vector2(840, 44)
-	_trial_pick.add_theme_font_size_override("font_size", 22)
+	_trial_pick.position = Vector2(130, 770)
+	_trial_pick.size = Vector2(506, 42)
+	_trial_pick.add_theme_font_size_override("font_size", 20)
+	_style_option(_trial_pick)
 	_trial_pick.add_item("Обычный забег", 0)
 	_trial_pick.set_item_metadata(0, "")
 	var hall_l: Variant = _game._architecture_modules.get("hall")
@@ -91,12 +167,28 @@ func show_lobby() -> void:
 			idx += 1
 	_trial_pick.item_selected.connect(_on_trial_pick)
 	_layer.add_child(_trial_pick)
-	_settings_lbl = _add_label("", Rect2(cx - 700, 760, 1400, 60), 26, Color("f0d7a4"))
-	_start_btn = _add_button("НАЧАТЬ ЗАБЕГ", Rect2(cx - 420, 880, 400, 76), Color("f0cf8e"), _on_start)
+	_settings_lbl = _add_label("", Rect2(130, 718, 506, 90), 22, Color("f0d7a4"), HORIZONTAL_ALIGNMENT_LEFT)
+
+	_start_btn = _menu_item("НАЧАТЬ ЗАБЕГ", Color("f0cf8e"), Vector2(76, 828), _on_start, 2, false)
 	_start_btn.visible = false
-	_resume_btn = _add_button("ПРОДОЛЖИТЬ ЗАБЕГ", Rect2(cx + 20, 880, 400, 76), Color("e6c27a"), _on_resume)
+	_resume_btn = _menu_item("ПРОДОЛЖИТЬ ЗАБЕГ", Color("e6c27a"), Vector2(76, 884), _on_resume, 3, false)
 	_resume_btn.visible = false
-	_add_button("НАЗАД", Rect2(cx - 420, 966, 400, 60), Color("b3a6c6"), _on_back)
+	_menu_item("НАЗАД", Color("b3a6c6"), Vector2(76, 940), _on_back, 4, false)
+
+	# Подсказки по подключению: тёмная плашка поверх картины, видна только когда есть текст.
+	_info_panel = Panel.new()
+	_info_panel.position = Vector2(690, 560)
+	_info_panel.size = Vector2(610, 400)
+	_info_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_info_panel.add_theme_stylebox_override("panel", _flat_box(Color(0.02, 0.01, 0.07, 0.8), Color(0.55, 0.45, 0.80, 0.45), 1, 10))
+	_info_panel.visible = false
+	_layer.add_child(_info_panel)
+	_info = _add_label("", Rect2(706, 572, 578, 376), 18, Color("fff1c7"), HORIZONTAL_ALIGNMENT_LEFT)
+	_err = _add_label("", Rect2(690, 520, 610, 34), 20, Color("ff8a7a"), HORIZONTAL_ALIGNMENT_LEFT)
+	_players_label = _add_label("", Rect2(690, 972, 590, 40), 24, Color("b8f0c8"), HORIZONTAL_ALIGNMENT_CENTER)
+
+	# Выбор героя — плашки под фигурами на картине.
+	_build_hero_plates()
 
 	var ns: Node = NetSession
 	if not ns.players_changed.is_connected(_refresh):
@@ -118,42 +210,94 @@ func close_lobby() -> void:
 	_layer = null
 
 
-## Выбор героя: две карточки с портретом. Выбранный подсвечен, занятый напарником — подписан.
-func _build_hero_picker(cx: float) -> void:
+## Пункт меню в стиле титульного экрана (надпись без рамки, руна и подчёркивание при наведении).
+func _menu_item(text: String, tint: Color, pos: Vector2, handler: Callable, idx: int, reveal: bool = true, w: float = 560.0, h: float = 52.0) -> Button:
+	var b: Button = _game._make_title_menu_item(text, tint, pos, Vector2(w, h))
+	b.pressed.connect(handler)
+	_layer.add_child(b)
+	if reveal:
+		_game._reveal_title_button(b, 0.08 + 0.07 * float(idx))
+	return b
+
+
+func _set_item_text(btn: Button, text: String) -> void:
+	var l := btn.get_node_or_null("MenuItemHolder/MenuItemLabel") as Label
+	if l != null:
+		l.text = text
+
+
+## Пункт меню «выключен»: не нажимается и приглушён.
+func _set_enabled(btn: Button, enabled: bool) -> void:
+	if btn == null or not is_instance_valid(btn):
+		return
+	btn.disabled = not enabled
+	btn.modulate.a = 1.0 if enabled else 0.38
+
+
+func _chip(text: String, rect: Rect2, tint: Color, handler: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.position = rect.position
+	b.size = rect.size
+	b.toggle_mode = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var f := _title_font()
+	if f != null:
+		b.add_theme_font_override("font", f)
+	b.add_theme_font_size_override("font_size", 25)
+	b.add_theme_stylebox_override("normal", _flat_box(Color(0.03, 0.02, 0.09, 0.58), Color(tint.r, tint.g, tint.b, 0.35), 1, 8))
+	b.add_theme_stylebox_override("hover", _flat_box(Color(0.06, 0.04, 0.14, 0.7), Color(tint.r, tint.g, tint.b, 0.75), 1, 8))
+	var on_box := _flat_box(Color(tint.r * 0.28, tint.g * 0.28, tint.b * 0.34, 0.85), Color(tint.r, tint.g, tint.b, 1.0), 2, 8)
+	b.add_theme_stylebox_override("pressed", on_box)
+	b.add_theme_stylebox_override("hover_pressed", on_box)
+	b.add_theme_color_override("font_color", Color(tint.r, tint.g, tint.b, 0.85))
+	b.add_theme_color_override("font_hover_color", Color(1, 1, 1, 1))
+	b.add_theme_color_override("font_pressed_color", Color(1, 1, 1, 1))
+	b.add_theme_color_override("font_hover_pressed_color", Color(1, 1, 1, 1))
+	b.pressed.connect(handler)
+	_layer.add_child(b)
+	return b
+
+
+func _style_edit(le: LineEdit) -> void:
+	le.add_theme_stylebox_override("normal", _flat_box(Color(0.03, 0.02, 0.09, 0.72), Color(0.42, 0.35, 0.65, 0.8), 1, 8))
+	le.add_theme_stylebox_override("focus", _flat_box(Color(0.05, 0.03, 0.12, 0.85), Color("e0bd79"), 2, 8))
+	le.add_theme_stylebox_override("read_only", _flat_box(Color(0.03, 0.02, 0.09, 0.45), Color(0.3, 0.26, 0.45, 0.6), 1, 8))
+	le.add_theme_color_override("font_color", Color("f0e6ff"))
+	le.add_theme_color_override("font_placeholder_color", Color("8f86ad"))
+	le.add_theme_color_override("caret_color", Color("e0bd79"))
+
+
+func _style_option(ob: OptionButton) -> void:
+	for st in ["normal", "hover", "pressed", "focus"]:
+		ob.add_theme_stylebox_override(st, _flat_box(Color(0.03, 0.02, 0.09, 0.72), Color(0.42, 0.35, 0.65, 0.8), 1, 8))
+	ob.add_theme_color_override("font_color", Color("f0e6ff"))
+	ob.add_theme_color_override("font_hover_color", Color("ffffff"))
+
+
+## Выбор героя: две надписи-плашки под фигурами на картине (слева Руни, справа Эйра).
+func _build_hero_plates() -> void:
 	_hero_btns.clear()
 	_hero_who.clear()
-	_add_label("ВАШ ГЕРОЙ", Rect2(cx + 470, 206, 380, 28), 20, Color("e0bd79"))
+	_hero_mark.clear()
+	_add_label("ВАШ ГЕРОЙ", Rect2(1290, 920, 300, 24), 18, Color("e0bd79"), HORIZONTAL_ALIGNMENT_LEFT)
+	var xs: Array = [1290.0, 1610.0]
 	for i in HEROES.size():
 		var hd: Dictionary = HEROES[i]
 		var hid := str(hd["id"])
-		var x: float = cx + 450.0 + float(i) * 230.0
-		var box := Panel.new()
-		box.position = Vector2(x, 240)
-		box.size = Vector2(210, 420)
-		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.05, 0.03, 0.10, 0.9)
-		sb.border_color = Color(str(hd["color"]))
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(10)
-		box.add_theme_stylebox_override("panel", sb)
-		_layer.add_child(box)
-		var pic := TextureRect.new()
-		pic.texture = _game._load_pixel_png(str(hd["idle"]))
-		pic.position = Vector2(x - 40, 252)
-		pic.size = Vector2(290, 186)
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_layer.add_child(pic)
-		_add_label(str(hd["name"]), Rect2(x, 442, 210, 34), 26, Color(str(hd["color"])))
-		_add_label(str(hd["tag"]), Rect2(x + 8, 478, 194, 50), 15, Color("c4bad8"))
-		var who := _add_label("", Rect2(x, 534, 210, 26), 17, Color("b8f0c8"))
-		_hero_who[hid] = who
-		var b := _add_button("ВЫБРАТЬ", Rect2(x + 15, 580, 180, 56), Color(str(hd["color"])), _on_pick_hero.bind(hid))
-		b.add_theme_font_size_override("font_size", 22)
+		var tint := Color(str(hd["color"]))
+		var x: float = float(xs[i])
+		var b: Button = _menu_item(str(hd["name"]), tint, Vector2(x, 946), _on_pick_hero.bind(hid), 5 + i, true, 300.0, 52.0)
 		_hero_btns[hid] = b
+		var mark := ColorRect.new()
+		mark.position = Vector2(x + 54.0, 1000.0)
+		mark.size = Vector2(190.0, 2.0)
+		mark.color = Color(tint.r, tint.g, tint.b, 0.9)
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_layer.add_child(mark)
+		_hero_mark[hid] = mark
+		_hero_who[hid] = _add_label("", Rect2(x + 54.0, 1006.0, 250.0, 26), 18, tint, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _on_pick_hero(hero: String) -> void:
@@ -161,40 +305,50 @@ func _on_pick_hero(hero: String) -> void:
 	_refresh()
 
 
-## Подписи на карточках героев: кто кого играет. Выбор возможен только в лобби.
+## Подписи под плашками: кто кого играет. Выбор возможен до начала забега.
 func _refresh_heroes() -> void:
 	if _hero_btns.is_empty():
 		return
 	var connected: bool = _mode != ""
 	var mine: String = NetSession.my_hero() if connected else str(_game.meta.get("coop_hero", "runi"))
 	for hid in _hero_btns:
-		var b: Button = _hero_btns[hid]
 		var who: Label = _hero_who[hid]
+		var mark: ColorRect = _hero_mark[hid]
 		var taken_by := ""
 		if connected:
 			for pid in NetSession.players:
-				if NetSession.hero_of(int(pid)) == str(hid):
-					var nm: String = str(NetSession.players[pid].get("name", "Игрок"))
-					taken_by = nm if int(pid) != NetSession.my_id() else "вы"
-		who.text = taken_by if taken_by != "" else ""
+				if NetSession.hero_of(int(pid)) == str(hid) and int(pid) != NetSession.my_id():
+					taken_by = str(NetSession.players[pid].get("name", "Игрок"))
+		mark.visible = mine == str(hid)
 		if mine == str(hid):
-			b.text = "✔ ВАШ ГЕРОЙ"
-			b.disabled = true
+			who.text = "✔ ваш герой"
+			who.add_theme_color_override("font_color", Color("b8f0c8"))
+		elif taken_by != "":
+			who.text = "играет: " + taken_by
+			who.add_theme_color_override("font_color", Color("d9c8f0"))
 		else:
-			b.text = "ВЫБРАТЬ"
-			b.disabled = false
+			who.text = "нажмите, чтобы выбрать"
+			who.add_theme_color_override("font_color", Color("9a90b8"))
 
 
 func _alive() -> bool:
 	return _layer != null and is_instance_valid(_layer)
 
 
-func _add_label(text: String, rect: Rect2, font_size: int, color: Color) -> Label:
+func _set_info(text: String) -> void:
+	if _info == null or not is_instance_valid(_info):
+		return
+	_info.text = text
+	if _info_panel != null and is_instance_valid(_info_panel):
+		_info_panel.visible = text != ""
+
+
+func _add_label(text: String, rect: Rect2, font_size: int, color: Color, align: int = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.position = rect.position
 	l.size = rect.size
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.horizontal_alignment = align
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", color)
@@ -203,18 +357,6 @@ func _add_label(text: String, rect: Rect2, font_size: int, color: Color) -> Labe
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(l)
 	return l
-
-
-func _add_button(text: String, rect: Rect2, color: Color, handler: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.position = rect.position
-	b.size = rect.size
-	b.add_theme_font_size_override("font_size", 28)
-	_game.style_button(b, color)
-	b.pressed.connect(handler)
-	_layer.add_child(b)
-	return b
 
 
 func _on_host() -> void:
@@ -226,10 +368,10 @@ func _on_host() -> void:
 	_mode = "host"
 	# Хозяин сразу занимает героя, выбранного заранее (по умолчанию Руни).
 	NetSession.choose_hero(str(_game.meta.get("coop_hero", "runi")))
-	_host_btn.disabled = true
-	_join_btn.disabled = true
+	_set_enabled(_host_btn, false)
+	_set_enabled(_join_btn, false)
 	_ip_edit.visible = false
-	_info.text = "Игра создана. Открываю порт на роутере и проверяю адрес…\n(это занимает несколько секунд, окно не закрывайте)"
+	_set_info("Игра создана. Открываю порт на роутере и проверяю адрес…\n(это занимает несколько секунд, окно не закрывайте)")
 	_refresh()
 	if not NetSession.port_result.is_connected(_on_port_result):
 		NetSession.port_result.connect(_on_port_result)
@@ -288,7 +430,7 @@ func _on_port_result(verdict: String, address: String, details: String) -> void:
 		if local_line != "":
 			lines.append(local_line)
 	lines.append("Порт %d (UDP). Ждём второго игрока…" % NetSession.PORT)
-	_info.text = "\n".join(lines)
+	_set_info("\n".join(lines))
 
 
 func _on_join() -> void:
@@ -302,10 +444,10 @@ func _on_join() -> void:
 		_err.text = "Не удалось начать подключение. Код ошибки: %d" % err
 		return
 	_mode = "guest"
-	_host_btn.disabled = true
-	_join_btn.disabled = true
+	_set_enabled(_host_btn, false)
+	_set_enabled(_join_btn, false)
 	_ip_edit.editable = false
-	_info.text = "Подключаюсь к %s…" % ip
+	_set_info("Подключаюсь к %s…" % ip)
 
 
 func _on_joined() -> void:
@@ -315,7 +457,7 @@ func _on_joined() -> void:
 	var saved_hero: String = str(_game.meta.get("coop_hero", "runi"))
 	if saved_hero == "eira":
 		NetSession.choose_hero("eira")
-	_info.text = "Подключились. Ждём, пока хозяин начнёт забег."
+	_set_info("Подключились. Ждём, пока хозяин начнёт забег.")
 	_refresh()
 
 
@@ -324,11 +466,11 @@ func _on_failed(reason: String) -> void:
 		return
 	_err.text = reason
 	_mode = ""
-	_host_btn.disabled = false
-	_join_btn.disabled = false
+	_set_enabled(_host_btn, true)
+	_set_enabled(_join_btn, true)
 	_ip_edit.editable = true
 	_ip_edit.visible = true
-	_info.text = ""
+	_set_info("")
 	_refresh()
 
 
@@ -356,14 +498,15 @@ func _refresh() -> void:
 				_trial_pick.select(i)
 	_settings_lbl.visible = _mode != "" and not is_h
 	_settings_lbl.text = "Хозяин выбрал: сложность «%s» · %s" % [NetSession.group_difficulty_name(), NetSession.group_trial_name()]
+	_diff_caption.visible = is_h
 	_start_btn.visible = _mode == "host"
-	_start_btn.disabled = n < NetSession.MAX_PLAYERS
+	_set_enabled(_start_btn, n >= NetSession.MAX_PLAYERS)
 	# «Продолжить забег»: только у хозяина и только если у него есть кооп-сохранение
 	var saved: Dictionary = NetSession.saved_run_info()
 	_resume_btn.visible = _mode == "host" and not saved.is_empty()
-	_resume_btn.disabled = n < NetSession.MAX_PLAYERS
+	_set_enabled(_resume_btn, n >= NetSession.MAX_PLAYERS)
 	if _resume_btn.visible:
-		_resume_btn.text = "ПРОДОЛЖИТЬ ЗАБЕГ (этаж %d)" % int(saved.get("floor", 1))
+		_set_item_text(_resume_btn, "ПРОДОЛЖИТЬ · ЭТАЖ %d" % int(saved.get("floor", 1)))
 
 
 func _on_diff(value: float) -> void:
