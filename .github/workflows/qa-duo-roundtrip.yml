@@ -1,5 +1,15 @@
 name: Проверка коопа — два игрока
-on: workflow_dispatch
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "game/scripts/net/coop_battle.gd"
+      - "game/scripts/systems/race_progression_service.gd"
+      - "game/tools/tests/duo_roundtrip.gd"
+      - "tools/duo_roundtrip.py"
+      - ".github/workflows/qa-duo-roundtrip.yml"
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
