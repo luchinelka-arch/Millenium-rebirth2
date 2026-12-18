@@ -21,6 +21,7 @@ var _pending: Dictionary = {}      # последний полученный с�
 var _bid := 0                      # номер боя (ведёт хозяин, гость запоминает из снимков)
 var _done_bid := 0                 # последний завершённый бой: старые снимки отбрасываем
 var _over_sent := false
+var _initial_hand_pending := false # First guest turn must start with a playable hand.
 var _phase_shadow: Array = []      # здоровье врагов до фазы врагов: нужно, чтобы пересылать урон шипов
 ## Цена воскрешения напарника у костра (Я-коины) и доля здоровья, с которой он встаёт.
 const REVIVE_COST := 150
@@ -50,6 +51,7 @@ func reset() -> void:
 	_bid = 0
 	_done_bid = 0
 	_over_sent = false
+	_initial_hand_pending = false
 	_dead_local = false
 	_fallen_local = false
 	_partner_fallen = false
@@ -148,6 +150,7 @@ func on_new_enemy() -> void:
 	_phase_pass = false
 	_ended.clear()
 	_over_sent = false
+	_initial_hand_pending = true
 	# Герой, павший в прошлом бою, в новый бой выходит живым: после победы он уже поднялся (on_victory),
 	# а при сбое (например, напарник вышел) фиксируем это здесь, чтобы он никогда не оставался без карт.
 	if _fallen_local and (not _partner_fallen or NetSession.players.size() < 2):
@@ -197,6 +200,8 @@ func on_turn_started() -> void:
 		return
 	_flush_phase_delta()
 	_ready_for_snapshots = true
+	if not NetSession.is_host() and not _dead_local:
+		_restore_guest_initial_hand()
 	if _dead_local:
 		_apply_ghost()
 	else:
@@ -208,6 +213,27 @@ func on_turn_started() -> void:
 	else:
 		_try_apply()
 	_send_hero()
+
+
+## At the start of a fresh battle a guest must receive their initial hand.
+## This runs once per battle, so an intentionally emptied hand later in the turn is never refilled.
+func _restore_guest_initial_hand() -> void:
+	if not _initial_hand_pending:
+		return
+	var g: Variant = _g()
+	if g == null or not is_instance_valid(g):
+		_initial_hand_pending = false
+		return
+	if g.hand.is_empty():
+		# Recover the race starter deck if all four saved piles were lost.
+		if int(g._card_inventory_total()) <= 0:
+			g._ensure_race_starter_deck_integrity()
+		# The normal first-turn draw may have been skipped by an old/corrupt save.
+		if g.hand.is_empty() and (not g.deck.is_empty() or not g.discard.is_empty()):
+			g.draw_cards(5)
+			g.refresh_hand()
+			g.update_ui()
+	_initial_hand_pending = false
 
 
 ## Вернуть живому герою руку и кнопку «Конец хода» (после воскрешения или ухода напарника).
@@ -710,7 +736,9 @@ func _repair_guest_hand() -> void:
 	if _dead_local or _fallen_local or _ended_local or _in_action or _phase_pass: return
 	var g: Variant = _g()
 	if not is_instance_valid(g) or g.busy or g.run_finished or g.player_hp <= 0 or g._traveling: return
-	if g.hand.is_empty() or g.enemies.is_empty() or g._all_enemies_dead(): return
+	if g.enemies.is_empty() or g._all_enemies_dead(): return
+	_restore_guest_initial_hand()
+	if g.hand.is_empty(): return
 	if g._target_selection_active or not g._modal_battle_visibility_snapshot.is_empty(): return
 	for panel in [g.settings_panel, g.settings_window_layer, g.relic_discovery_layer, g.map_layer]:
 		if is_instance_valid(panel) and panel.visible and not panel.is_queued_for_deletion(): return
