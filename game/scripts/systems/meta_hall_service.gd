@@ -660,6 +660,8 @@ func _draw_boons(count: int, level: int) -> Array:
 		if int(b["tier"]) <= level:
 			pool.append(b)
 	var out: Array = []
+	var reserved: Array = []
+	var available_slots: int = maxi(0, _game.MAX_POTIONS - _game.potions.size())
 	var guard := 0
 	while out.size() < count and not pool.is_empty() and guard < 100:
 		guard += 1
@@ -670,10 +672,51 @@ func _draw_boons(count: int, level: int) -> Array:
 		for b3 in pool:
 			acc += int(b3["w"])
 			if roll < acc:
-				out.append(b3)
+				var final_boon := _resolve_gift(b3, reserved, available_slots)
+				if not final_boon.is_empty():
+					out.append(final_boon)
+					if not owned("w_pick"):
+						available_slots -= int(final_boon.get("bottles", []).size())
+					if final_boon.has("relic_name"): reserved.append(final_boon["relic_name"])
 				pool.erase(b3)
 				break
 	return out
+
+func _resolve_gift(raw: Dictionary, reserved: Array, free_slots: int) -> Dictionary:
+	var gift: Dictionary = raw.duplicate(true)
+	var pool: Array = []
+	match str(gift["kind"]):
+		"card":
+			for k in _game.CARDS:
+				var info: Dictionary = _game.CARDS[k]
+				if not info.get("curse",false) and info.get("rarity", "") == gift["rarity"] and _game._card_allowed_for_selected_heritage(str(k)): pool.append(k)
+			if pool.is_empty(): return {}
+			gift["card_name"] = pool.pick_random()
+			gift["desc"] = "В колоду: «%s»." % gift["card_name"]
+		"relic":
+			pool = _relic_candidates(int(RARITY_RANK.get(str(gift["rarity_max"]),0)), false)
+			for taken in reserved: pool.erase(taken)
+			if pool.is_empty(): return {}
+			gift["relic_name"] = pool.pick_random()
+			gift["desc"] = "Реликвия: «%s»." % gift["relic_name"]
+		"upgrade":
+			for i in _game.deck.size():
+				var card: String = str(_game.deck[i])
+				if not card.ends_with("+") and not _game.card_info(card).get("curse",false): pool.append(i)
+			if pool.is_empty(): return {}
+			gift["upgrade_at"] = pool.pick_random()
+			gift["desc"] = "Улучшить: «%s» → «%s+»." % [_game.deck[gift["upgrade_at"]],_game.deck[gift["upgrade_at"]]]
+		"eff":
+			var amount: int = int(gift["eff"].get("potion",0))
+			if amount > 0:
+				if free_slots < amount: return {}
+				pool = _game._architecture_modules["relic_fx"].reward_potion_pool()
+				if pool.is_empty(): return {}
+				var bottles: Array[String] = []
+				for i in amount: bottles.append(str(pool.pick_random()))
+				gift["bottles"] = bottles
+				gift["desc"] = "В сумку: " + ", ".join(bottles) + "."
+	return gift
 
 func _spin_wheel() -> void:
 	var level: int = _wheel_level()
@@ -687,7 +730,7 @@ func _spin_wheel() -> void:
 	var can_reroll: bool = owned("w_reroll")
 	var options: Array = []
 	for b in boons:
-		options.append({"name": str(b["name"]), "desc": str(b["desc"]), "rarity": ["common", "rare", "epic"][clampi(int(b["tier"]) - 1, 0, 2)]})
+		options.append({"id": b["id"], "name": str(b["name"]), "desc": str(b["desc"]), "rarity": ["common", "rare", "epic"][clampi(int(b["tier"]) - 1, 0, 2)]})
 	var ui: Variant = _game._architecture_modules["hall_ui"]
 	var chosen: int = -1
 	if has_pick:
@@ -696,7 +739,7 @@ func _spin_wheel() -> void:
 			boons = _draw_boons(count, level)
 			options.clear()
 			for b2 in boons:
-				options.append({"name": str(b2["name"]), "desc": str(b2["desc"]), "rarity": ["common", "rare", "epic"][clampi(int(b2["tier"]) - 1, 0, 2)]})
+				options.append({"id": b2["id"], "name": str(b2["name"]), "desc": str(b2["desc"]), "rarity": ["common", "rare", "epic"][clampi(int(b2["tier"]) - 1, 0, 2)]})
 			res = await ui.pick_one_ex("КОЛЕСО ПРЕДКОВ", "Новый расклад. Выбери один дар.", options, false)
 		chosen = int(res.get("index", 0))
 		_apply_boon(boons[clampi(chosen, 0, boons.size() - 1)])
@@ -706,27 +749,24 @@ func _spin_wheel() -> void:
 		boons = _draw_boons(count, level)
 		options.clear()
 		for b3 in boons:
-			options.append({"name": str(b3["name"]), "desc": str(b3["desc"]), "rarity": ["common", "rare", "epic"][clampi(int(b3["tier"]) - 1, 0, 2)]})
+			options.append({"id": b3["id"], "name": str(b3["name"]), "desc": str(b3["desc"]), "rarity": ["common", "rare", "epic"][clampi(int(b3["tier"]) - 1, 0, 2)]})
 		await ui.show_wheel_result("КОЛЕСО ПРЕДКОВ", options, false)
 	for b4 in boons:
 		_apply_boon(b4)
 
 func _apply_boon(b: Dictionary) -> void:
-	match str(b["kind"]):
-		"eff": _hs()._apply_effect(b["eff"])
-		"relic":
-			var pool: Array = _relic_candidates(int(RARITY_RANK.get(str(b["rarity_max"]), 0)), false)
-			if not pool.is_empty():
-				_game._obtain_relic(str(pool[randi() % pool.size()]))
-		"card":
-			var cands: Array = []
-			for k in _game.CARDS.keys():
-				var info: Dictionary = _game.CARDS[k]
-				if not bool(info.get("curse", false)) and str(info.get("rarity", "")) == str(b["rarity"]) and _game._card_allowed_for_selected_heritage(str(k)):
-					cands.append(str(k))
-			if not cands.is_empty():
-				_game.deck.append(str(cands[randi() % cands.size()]))
-		"upgrade": _grant_forge_gift()
+	if b.has("bottles"):
+		for bottle in b["bottles"]:
+			if _game.potions.size() < _game.MAX_POTIONS: _game.potions.append(str(bottle))
+	elif b.has("card_name"):
+		_game.deck.append(str(b["card_name"]))
+	elif b.has("relic_name"):
+		_game._obtain_relic(str(b["relic_name"]))
+	elif b.has("upgrade_at"):
+		var at: int = int(b["upgrade_at"])
+		if at >= 0 and at < _game.deck.size(): _game.deck[at] = _game.upgrade_card(str(_game.deck[at]))
+	elif b.get("kind", "") == "eff":
+		_hs()._apply_effect(b["eff"])
 
 func _apply_vows_at_start(vows: Dictionary) -> void:
 	var poor: int = _vow_value("poor")

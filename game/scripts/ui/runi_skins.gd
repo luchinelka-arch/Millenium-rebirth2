@@ -28,6 +28,7 @@ const SKINS := [
 ]
 ## Какие облики открывает каждая концовка («истинная» дарит и рассвет).
 const ENDING_UNLOCKS := {
+	"coop": ["dawn_guardian"],
 	"good": ["dawn_guardian"],
 	"true": ["dawn_guardian"],
 	"neutral": ["frost_wanderer"],
@@ -73,9 +74,18 @@ func skin_def(skin_id: String) -> Dictionary:
 			return s
 	return SKINS[0]
 
+const COOP_RUNI := {
+	"coop_win": "dawn_guardian", "coop_tower": "frost_wanderer",
+	"coop_boss": "ember_slayer", "coop_revive": "rose_brotherhood", "coop_dice": "shadow_queen"
+}
+
 func unlocked() -> Array:
 	var raw: Variant = _game.meta.get("runi_skins", [])
 	var out: Array = ["default", "eira_default"]
+	var done: Variant = _game.meta.get("achievements", [])
+	if done is Array:
+		for key in COOP_RUNI:
+			if done.has(key): out.append(COOP_RUNI[key])
 	if raw is Array:
 		for v in raw:
 			if not out.has(str(v)) and _known(str(v)):
@@ -119,6 +129,18 @@ func on_ending(ending: String) -> Array:
 
 ## V86: достижение может открывать облик. Вызывается из unlock_achievement().
 func on_achievement(achievement_id: String) -> void:
+	if COOP_RUNI.has(achievement_id):
+		var bonus: String = COOP_RUNI[achievement_id]
+		var saved: Variant = _game.meta.get("runi_skins", [])
+		if not (saved is Array): saved = []
+		if not saved.has(bonus):
+			saved.append(bonus)
+			_game.meta["runi_skins"] = saved
+			var news: Variant = _game.meta.get("runi_skin_new", [])
+			if not (news is Array): news = []
+			if not news.has(bonus): news.append(bonus)
+			_game.meta["runi_skin_new"] = news
+			_game.save_meta()
 	for sd in SKINS:
 		if str(sd.get("achievement", "")) != achievement_id:
 			continue
@@ -330,6 +352,9 @@ func show_wardrobe(hero: String = "") -> void:
 		card.add_child(_fit_label(str(sd["name"]) if open else "???", Vector2(12, 352), Vector2(card_w - 24.0, 56), 20, 14, col if open else Color(0.6, 0.55, 0.7), HORIZONTAL_ALIGNMENT_CENTER))
 		card.add_child(_fit_label(str(sd["desc"]) if open else "Облик скрыт во тьме.", Vector2(16, 412), Vector2(card_w - 32.0, 112), 15, 11, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 		var cond_text: String = ("✦ " + str(sd["unlock"])) if open else ("Как открыть: " + str(sd["unlock"]))
+		if not open:
+			var alt: Variant = COOP_RUNI.find_key(sid)
+			if alt != null: cond_text += " или «%s»" % _game.ACHIEVEMENTS[alt]["name"]
 		card.add_child(_fit_label(cond_text, Vector2(14, 526), Vector2(card_w - 28.0, 52), 14, 10, Color(0.78, 0.72, 0.88) if open else Color(0.7, 0.62, 0.82), HORIZONTAL_ALIGNMENT_CENTER))
 		if fresh.has(sid):
 			var nb: Label = Kit.label("НОВЫЙ!", Vector2(card_w - 92.0, 10), Vector2(80, 24), 14, Color("7dff9a"), HORIZONTAL_ALIGNMENT_CENTER, false)

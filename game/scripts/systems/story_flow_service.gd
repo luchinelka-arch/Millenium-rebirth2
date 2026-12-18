@@ -75,7 +75,7 @@ func show_ending_comic(ending: String) -> void:
 		_game.meta["endings_seen"] = seen
 		_game.save_meta()
 	var skins_mod = _game._architecture_modules.get("runi_skins")
-	if skins_mod != null and safe_ending != "coop":
+	if skins_mod != null:
 		var fresh_skins: Array = skins_mod.on_ending(safe_ending)
 		var notices = _game._architecture_modules.get("ui_notices")
 		if not fresh_skins.is_empty() and notices != null and notices.has_method("show_banner"):
@@ -172,8 +172,9 @@ func _add_story_book_page(root: Control, page_path: String, accent: Color, top_o
 		return false
 	# Комикс всегда рисуется целиком в пропорции 2:3. Если страница выше доступного
 	# окна, её можно прокрутить внутри ScrollContainer — ни одна панель не обрезается.
-	var page_width = minf(820.0, maxf(280.0, _game.VW - 96.0))
-	var page_height = page_width * 1.5
+	var page_width = minf(940.0, maxf(280.0, _game.VW - 432.0))
+	var ratio: float = float(texture.get_height()) / maxf(1.0, float(texture.get_width()))
+	var page_height: float = page_width * ratio
 	var viewport_height = maxf(220.0, _game.VH - top_offset - bottom_reserved)
 	var page_view_size = Vector2(page_width + 16.0, viewport_height)
 	var page_view_pos = Vector2((_game.VW - page_view_size.x) * 0.5, top_offset)
@@ -207,19 +208,22 @@ func _add_story_book_page(root: Control, page_path: String, accent: Color, top_o
 	page.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	page.texture = texture
 	page.size = Vector2(page_width, page_height)
-	page.stretch_mode = TextureRect.STRETCH_SCALE
+	page.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	page.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(page)
-	var scroll_hint = Label.new()
-	scroll_hint.text = "↕  ПРОКРУТИТЕ СТРАНИЦУ, ЧТОБЫ ПРОЧИТАТЬ ПОЛНОСТЬЮ"
-	scroll_hint.position = Vector2(0, _game.VH - bottom_reserved + 6.0)
-	scroll_hint.size = Vector2(_game.VW, 22)
-	scroll_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	scroll_hint.add_theme_font_size_override("font_size", 11)
-	scroll_hint.add_theme_color_override("font_color", Color(accent, 0.88))
-	scroll_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(scroll_hint)
+	var zoom := Button.new()
+	zoom.name = "StoryZoom"
+	zoom.text = "Страница целиком"
+	zoom.toggle_mode = true
+	zoom.position = Vector2(page_view_pos.x + page_view_size.x + 14.0, top_offset + 12.0)
+	zoom.size = Vector2(180, 40)
+	zoom.toggled.connect(func(fit: bool) -> void:
+		page.custom_minimum_size = Vector2(page_width, minf(page_height, viewport_height) if fit else page_height)
+		page.size = page.custom_minimum_size
+		scroll.scroll_vertical = 0
+		zoom.text = "Читать крупно" if fit else "Страница целиком")
+	root.add_child(zoom)
 	return true
 
 func _render_ending_comic_page() -> void:

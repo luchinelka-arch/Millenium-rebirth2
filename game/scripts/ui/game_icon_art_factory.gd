@@ -1557,7 +1557,42 @@ func make_game_icon_art(display_name: String, category: String, tint: Color, var
 	return texture
 
 ## Иллюстрации кооп-карт (файлы лежат в dark_fantasy_card_pack/illustrations/).
+const COOP_SEALS := {"прикрыть товарища": 0, "перевязка двоих": 1, "клич союзников": 2, "совместный удар": 3, "общий рывок": 4, "щит над двоими": 5, "узел судьбы": 6, "кровная связь": 7, "передача искры": 8, "второй клинок": 9, "зов охоты": 10, "зелёная грамота": 11, "огненный таран": 12, "терновый дозор": 13, "знамя сумерек": 14, "общий фитиль": 15, "масляная кромка": 16, "вихрь фонарей": 17, "змеиная клятва": 18, "едкое оперение": 19, "маска лекаря": 20, "щит побратима": 21, "таран караула": 22, "круг бастиона": 23, "цепь должника": 24, "книга изгнанных": 25, "врата безмолвия": 26, "письмо в огонь": 27, "пепельный дозор": 28, "крылья углей": 29, "сброс балласта": 30, "обратная дуга": 31, "буря писем": 32, "багровый прилив": 33, "клинки сестёр": 34, "весы жизни": 35, "полярный сигнал": 36, "снежный купол": 37, "ледолом": 38, "кулак стражи": 39, "молот союза": 40, "два штандарта": 41, "кость дозорного": 42, "парный риск": 43, "грань согласия": 44, "общая выручка": 45, "щит казначея": 46, "венец на двоих": 47}
 const EIRA_COOP_ART := {
+	"общий фитиль": "oath_00",
+	"масляная кромка": "oath_01",
+	"вихрь фонарей": "oath_02",
+	"змеиная клятва": "oath_03",
+	"едкое оперение": "oath_04",
+	"маска лекаря": "oath_05",
+	"щит побратима": "oath_06",
+	"таран караула": "oath_07",
+	"круг бастиона": "oath_08",
+	"цепь должника": "oath_09",
+	"книга изгнанных": "oath_10",
+	"врата безмолвия": "oath_11",
+	"письмо в огонь": "oath_12",
+	"пепельный дозор": "oath_13",
+	"крылья углей": "oath_14",
+	"сброс балласта": "oath_15",
+	"обратная дуга": "oath_16",
+	"буря писем": "oath_17",
+	"багровый прилив": "oath_18",
+	"клинки сестёр": "oath_19",
+	"весы жизни": "oath_20",
+	"полярный сигнал": "oath_21",
+	"снежный купол": "oath_22",
+	"ледолом": "oath_23",
+	"кулак стражи": "oath_24",
+	"молот союза": "oath_25",
+	"два штандарта": "oath_26",
+	"кость дозорного": "oath_27",
+	"парный риск": "oath_28",
+	"грань согласия": "oath_29",
+	"общая выручка": "oath_30",
+	"щит казначея": "oath_31",
+	"венец на двоих": "oath_32",
+
 	"прикрыть товарища": "eira_coop_shield",
 	"перевязка двоих": "eira_coop_heal",
 	"клич союзников": "eira_coop_rage",
@@ -1580,6 +1615,16 @@ func _card_art_file(info: Dictionary, title_text: String) -> String:
 
 	# У этих 20 карт есть собственные сюжетные арты; проверяем имя до общей группировки эффектов.
 	var specific_card_art = {
+		"верность караула": "duo_30",
+		"стойкость крови": "duo_31",
+		"кровная связь": "duo_32",
+		"передача искры": "duo_33",
+		"второй клинок": "duo_34",
+		"зов охоты": "duo_35",
+		"зелёная грамота": "duo_36",
+		"огненный таран": "duo_37",
+		"терновый дозор": "duo_38",
+		"знамя сумерек": "duo_39",
 		# Зал предков: арты архетипов «Азарт» (кости) и «Золото».
 		# V90: у каждой карты Азарта и Золота — своя иллюстрация.
 		"бросок кости": "runi_dice_brosok_kosti", "щит удачи": "runi_dice_schit_udachi", "костяной град": "runi_dice_kostyanoy_grad", "ставка": "runi_dice_stavka", "счастливый выпад": "runi_dice_schastlivyy_vypad", "двойной риск": "runi_dice_dvoynoy_risk", "игра на опережение": "runi_dice_igra_na_operezhenie", "кубок судьбы": "runi_dice_kubok_sudby", "слепой случай": "runi_dice_slepoy_sluchay", "удар по очкам": "runi_dice_udar_po_ochkam", "перетасовка судьбы": "runi_dice_peretasovka_sudby", "шулерская рука": "runi_dice_shulerskaya_ruka", "всё или ничего": "runi_dice_vse_ili_nichego", "золотая кость": "runi_dice_zolotaya_kost", "кости бездны": "runi_dice_kosti_bezdny", "пригоршня костей": "runi_dice_prigorshnya_kostey", "ставка втёмную": "runi_dice_stavka_vtemnuyu", "меченая кость": "runi_dice_mechenaya_kost", "удачный расклад": "runi_dice_udachnyy_rasklad", "кураж игрока": "runi_dice_kurazh_igroka", "шулерский кон": "runi_dice_shulerskiy_kon", "костяная стена": "runi_dice_kostyanaya_stena", "кровь на костях": "runi_dice_krov_na_kostyah", "рука удачи": "runi_dice_ruka_udachi", "звёздный дождь": "runi_dice_zvezdnyy_dozhd", "судьба в руках": "runi_dice_sudba_v_rukah", "кость наудачу": "runi_dice_kost_naudachu", "прикрытие игрока": "runi_dice_prikrytie_igroka", "метнуть пару": "runi_dice_metnut_paru", "ставка на тень": "runi_dice_stavka_na_ten", "лёгкая рука": "runi_dice_legkaya_ruka", "крапленая колода": "runi_dice_kraplenaya_koloda", "верная кость": "runi_dice_vernaya_kost",
@@ -1588,18 +1633,18 @@ func _card_art_file(info: Dictionary, title_text: String) -> String:
 		"столбик процентов": "runi_dice_d100_stolbik", "сотня на кону": "runi_dice_d100_sotnya", "игра по-крупному": "runi_dice_d100_krupno", "колесо сотни": "runi_dice_d100_koleso",
 		"звонкая монета": "runi_gold_zvonkaya_moneta", "тяжёлый удар кошелём": "runi_gold_tyazhelyy_udar_koshelem", "монетный щит": "runi_gold_monetnyy_schit", "медный залог": "runi_gold_mednyy_zalog", "взятка": "runi_gold_vzyatka", "золотой удар": "runi_gold_zolotoy_udar", "процент": "runi_gold_protsent", "расплата золотом": "runi_gold_rasplata_zolotom", "золотая жила": "runi_gold_zolotaya_zhila", "купеческая выручка": "runi_gold_kupecheskaya_vyruchka", "король монет": "runi_gold_korol_monet", "золотой дождь": "runi_gold_zolotoy_dozhd", "алхимия золота": "runi_gold_alhimiya_zolota", "прикосновение мидаса": "runi_gold_prikosnovenie_midasa", "мешочек серебра": "runi_gold_meshochek_serebra", "подкуп стражи": "runi_gold_podkup_strazhi", "звонкий град": "runi_gold_zvonkiy_grad", "сделка": "runi_gold_sdelka", "золотая клятва": "runi_gold_zolotaya_klyatva", "бронзовый доспех": "runi_gold_bronzovyy_dospeh", "рыночная метка": "runi_gold_rynochnaya_metka", "долговая яма": "runi_gold_dolgovaya_yama", "королевская казна": "runi_gold_korolevskaya_kazna", "золотые шипы": "runi_gold_zolotye_shipy", "длань мидаса": "runi_gold_dlan_midasa", "золотая пыль": "runi_gold_zolotaya_pyl", "позолоченный щит": "runi_gold_pozolochennyy_schit", "звон монет": "runi_gold_zvon_monet", "откуп": "runi_gold_otkup", "блеск богатства": "runi_gold_blesk_bogatstva", "касание золота": "runi_gold_kasanie_zolota", "королевский откуп": "runi_gold_korolevskiy_otkup",
 		# V80: новые арты архетипов.
-		"кувшин масла": "runi_oil_jug", "масляный разлив": "runi_oil_jug", "запальный болт": "runi_oil_jug",
-		"вспышка": "runi_ignite_burst", "огненный котёл": "runi_ignite_burst", "раздуть пламя": "runi_ignite_burst", "пылающая душа": "runi_ignite_burst",
-		"катализатор": "runi_catalyst", "нарыв": "runi_catalyst", "ядовитая игла": "runi_catalyst", "ядовитая железа": "runi_catalyst",
-		"эпидемия": "runi_epidemic", "гнилостный туман": "runi_epidemic", "чумная пандемия": "runi_epidemic",
-		"таран щитом": "runi_shield_ram", "стена клинков": "runi_shield_ram", "сокрушающий бастион": "runi_shield_ram",
-		"бастион": "runi_bastion", "удвоение брони": "runi_bastion", "клятва стража": "runi_bastion",
-		"пир скверны": "runi_curse_feast", "тёмный договор": "runi_curse_feast", "покров тьмы": "runi_curse_feast", "жатва проклятых": "runi_curse_feast",
-		"пасть бездны": "runi_abyss_maw", "клеймо бездны": "runi_abyss_maw",
-		"ритуал пепла": "runi_ash_ritual", "пепельный клинок": "runi_ash_ritual", "погребальный костёр": "runi_ash_ritual", "тлеющая искра": "runi_ash_ritual", "пепельная броня": "runi_ash_ritual",
-		"феникс": "runi_phoenix", "восставший из пепла": "runi_phoenix",
-		"отголосок клинка": "runi_echo_knives", "шквал ножей": "runi_echo_knives", "отголосок теней": "runi_echo_knives", "ловкость рук": "runi_echo_knives",
-		"перетасовка": "runi_card_storm", "возврат из сброса": "runi_card_storm", "мастер отголосков": "runi_card_storm", "новая колода": "runi_card_storm", "отражённый ураган": "runi_card_storm",
+		"кувшин масла": "runi_oil_jug", "масляный разлив": "duo_00", "запальный болт": "duo_01",
+		"вспышка": "runi_ignite_burst", "огненный котёл": "duo_02", "раздуть пламя": "duo_03", "пылающая душа": "duo_04",
+		"катализатор": "runi_catalyst", "нарыв": "duo_05", "ядовитая игла": "duo_06", "ядовитая железа": "duo_07",
+		"эпидемия": "runi_epidemic", "гнилостный туман": "duo_08", "чумная пандемия": "duo_09",
+		"таран щитом": "runi_shield_ram", "стена клинков": "duo_10", "сокрушающий бастион": "duo_11",
+		"бастион": "runi_bastion", "удвоение брони": "duo_12", "клятва стража": "duo_13",
+		"пир скверны": "runi_curse_feast", "тёмный договор": "duo_14", "покров тьмы": "duo_15", "жатва проклятых": "duo_16",
+		"пасть бездны": "runi_abyss_maw", "клеймо бездны": "duo_17",
+		"ритуал пепла": "runi_ash_ritual", "пепельный клинок": "duo_18", "погребальный костёр": "duo_19", "тлеющая искра": "duo_20", "пепельная броня": "duo_21",
+		"феникс": "runi_phoenix", "восставший из пепла": "duo_22",
+		"отголосок клинка": "runi_echo_knives", "шквал ножей": "duo_23", "отголосок теней": "duo_24", "ловкость рук": "duo_25",
+		"перетасовка": "runi_card_storm", "возврат из сброса": "duo_26", "мастер отголосков": "duo_27", "новая колода": "duo_28", "отражённый ураган": "duo_29",
 		"копьё": "runi_spear_cast",
 		"топор": "runi_axe_cleave",
 		"стрела": "runi_piercing_arrow",
@@ -1821,6 +1866,16 @@ func make_card_frame(info: Dictionary, title_text: String, show_affordability: b
 		var drawn_size = Vector2(art_texture.get_size()) * cover_scale
 		art.position = Vector2((art_clip.size.x - drawn_size.x) * 0.5, (art_clip.size.y - drawn_size.y) * 0.5)
 		art_clip.add_child(art)
+	var seal_name := title_text.strip_edges().trim_suffix("+").to_lower()
+	if COOP_SEALS.has(seal_name):
+		var seal := TextureRect.new()
+		seal.name = "CoopSeal"
+		seal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		seal.position = Vector2(86, 93)
+		seal.size = Vector2(31, 31)
+		seal.texture = load("res://assets/ui/oath/seal_%02d.png" % int(COOP_SEALS[seal_name])) as Texture2D
+		seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art_clip.add_child(seal)
 
 	# Рамка поверх арта: пиксельные края полностью закрывают стыки иллюстрации.
 	var frame_texture: Texture2D = _game._card_frame_texture(rar)

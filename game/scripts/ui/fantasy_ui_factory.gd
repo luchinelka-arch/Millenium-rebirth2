@@ -1169,7 +1169,7 @@ func _mk_top_btn(txt: String, bx: float, tooltip: String, cb: Callable, icon_key
 	b.tooltip_text = "%s\nГорячая клавиша: %s" % [tooltip, str(hotkeys.get(txt, "—"))]
 	var normal = StyleBoxFlat.new()
 	normal.bg_color = Color("151020", 0.94)
-	normal.border_color = Color("59456f", 0.90)
+	normal.border_color = Color("93704a", 0.92)
 	normal.set_border_width_all(1)
 	normal.set_corner_radius_all(8)
 	normal.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
@@ -1184,7 +1184,7 @@ func _mk_top_btn(txt: String, bx: float, tooltip: String, cb: Callable, icon_key
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", pressed)
 	b.add_theme_stylebox_override("focus", hover)
-	var icon_tex = _game.NAV_ICON_ART.get(icon_key) as Texture2D
+	var icon_tex: Texture2D = load("res://assets/ui/duo/" + icon_key + ".png") as Texture2D if icon_key in ["journal", "talents", "inventory", "relics", "deck", "potions", "companions", "bestiary", "achievements"] else _game.NAV_ICON_ART.get(icon_key) as Texture2D
 	if icon_tex != null:
 		var icon_rect = TextureRect.new()
 		icon_rect.name = "NavigationIcon"
