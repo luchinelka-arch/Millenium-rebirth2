@@ -25,30 +25,34 @@ func _show_dialogue(text: String, duration: float = 3.0, color := Color(0.9, 0.9
 		tw.tween_callback(func(): _game.dialogue_panel.visible = false)
 
 ## Кооператив показывает СВОИ комиксы (два героя: Руни и Эйра); одиночные остаются только в одиночной игре.
-const COOP_PROLOGUE_PAGES := [
-	"res://assets/story_comics/coop/prologue/page_01.png",
-	"res://assets/story_comics/coop/prologue/page_02.png",
-	"res://assets/story_comics/coop/prologue/page_03.png",
-	"res://assets/story_comics/coop/prologue/page_04.png",
-	"res://assets/story_comics/coop/prologue/page_05.png",
-]
-const COOP_ENDING_PAGES := [
-	"res://assets/story_comics/coop/ending/page_01.png",
-	"res://assets/story_comics/coop/ending/page_02.png",
-	"res://assets/story_comics/coop/ending/page_03.png",
-	"res://assets/story_comics/coop/ending/page_04.png",
-	"res://assets/story_comics/coop/ending/page_05.png",
-]
+const COOP_COMICS_DIR := "res://assets/story_comics/coop/"
+const COOP_ENDING_IDS := ["bad", "dark", "good", "neutral", "true"]
+## Названия коопных концовок для заголовка книги.
+const COOP_ENDING_TITLES := {
+	"good": "ДВА ОГНЯ",
+	"neutral": "ПРИОТКРЫТАЯ ДВЕРЬ",
+	"bad": "ПОГАСШИЕ ОГНИ",
+	"dark": "СТРАЖ ТРОНА",
+	"true": "ВСЕ ИМЕНА",
+}
 
 func _is_coop() -> bool:
 	return NetSession.coop_active()
 
-func _prologue_pages() -> Array:
-	return COOP_PROLOGUE_PAGES if _is_coop() else _game.PROLOGUE_MANGA_PAGES
+## Пять страниц коопного комикса: пролог или одна из пяти концовок.
+func _coop_pages(folder: String) -> Array:
+	var pages: Array = []
+	for i in range(1, 6):
+		pages.append(COOP_COMICS_DIR + folder + "/page_%02d.png" % i)
+	return pages
 
+func _prologue_pages() -> Array:
+	return _coop_pages("prologue") if _is_coop() else _game.PROLOGUE_MANGA_PAGES
+
+## Идентификатор коопной концовки имеет вид "coop_good", "coop_bad" и т. д.
 func _ending_pages(ending_id: String) -> Array:
-	if ending_id == "coop":
-		return COOP_ENDING_PAGES
+	if ending_id.begins_with("coop_"):
+		return _coop_pages(ending_id.substr(5))
 	return _game.ENDING_MANGA_PAGES.get(ending_id, [])
 
 func show_ending_comic(ending: String) -> void:
@@ -64,19 +68,24 @@ func show_ending_comic(ending: String) -> void:
 	if _game.end_btn != null and is_instance_valid(_game.end_btn): _game.end_btn.visible = false
 	if _game.quick_reset_hint != null and is_instance_valid(_game.quick_reset_hint): _game.quick_reset_hint.visible = false
 	var safe_ending = ending if _game.ENDING_MANGA_PAGES.has(ending) else "neutral"
-	if _is_coop() and ending in ["good", "neutral", "true", "dark"]:
-		safe_ending = "coop"
+	if _is_coop():
+		# В кооперативе у каждой концовки свой комикс с Руни и Эйрой.
+		safe_ending = "coop_" + (ending if ending in COOP_ENDING_IDS else "neutral")
 	_game.ending_comic_id = safe_ending
 	_game.ending_comic_page = 0
 	# V85: учёт увиденных концовок и открытие обликов Руни в гардеробе.
 	var seen: Array = _game.meta.get("endings_seen", []) if _game.meta.get("endings_seen", []) is Array else []
-	if safe_ending != "coop" and not seen.has(safe_ending):
+	if not safe_ending.begins_with("coop_") and not seen.has(safe_ending):
 		seen.append(safe_ending)
 		_game.meta["endings_seen"] = seen
 		_game.save_meta()
 	var skins_mod = _game._architecture_modules.get("runi_skins")
 	if skins_mod != null:
-		var fresh_skins: Array = skins_mod.on_ending(safe_ending)
+		# Облики, как и раньше: победные кооп-концовки дают «Рассвет стража» (ключ "coop"), поражение — «bad».
+		var skin_key: String = safe_ending
+		if safe_ending.begins_with("coop_"):
+			skin_key = "bad" if safe_ending == "coop_bad" else "coop"
+		var fresh_skins: Array = skins_mod.on_ending(skin_key)
 		var notices = _game._architecture_modules.get("ui_notices")
 		if not fresh_skins.is_empty() and notices != null and notices.has_method("show_banner"):
 			notices.show_banner("Новый облик Руни: " + str(skins_mod.skin_def(str(fresh_skins[0]))["name"]) + " — загляните в гардероб")
@@ -254,7 +263,7 @@ func _render_ending_comic_page() -> void:
 	var page_index = clampi(_game.ending_comic_page, 0, pages.size() - 1)
 	var accent = Color("d8b46c")
 	_game._add_story_book_background(_game.ending_comic_layer, accent)
-	_game._add_story_book_header(_game.ending_comic_layer, "КОНЦОВКА · " + ("ДВА ФОНАРЯ" if _game.ending_comic_id == "coop" else str(_game.ENDING_MANGA_TITLES.get(_game.ending_comic_id, "ЭПИЛОГ"))), page_index, pages.size(), accent)
+	_game._add_story_book_header(_game.ending_comic_layer, "КОНЦОВКА · " + (("КООП · " + str(COOP_ENDING_TITLES.get(_game.ending_comic_id.substr(5), "ДВА ФОНАРЯ"))) if _game.ending_comic_id.begins_with("coop_") else str(_game.ENDING_MANGA_TITLES.get(_game.ending_comic_id, "ЭПИЛОГ"))), page_index, pages.size(), accent)
 	# Навигация внизу одна; индикатор страниц расположен в заголовке книги.
 	_game._add_story_book_page(_game.ending_comic_layer, str(pages[page_index]), accent, 104.0, 144.0)
 	var button_width = minf(280.0, (_game.VW - 96.0) * 0.5)
