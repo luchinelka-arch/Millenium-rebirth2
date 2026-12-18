@@ -682,7 +682,11 @@ func start_turn() -> void:
 			if turn_synergy != null: turn_synergy.on_card_burned(str(held_card))
 		else: _game.discard.append(held_card)
 	_game.hand = kept_hand
-	_game.draw_cards(maxi(0, 5 + _game.player_draw_per_turn + int(_game._equipment_bonus("draw")) - kept_hand.size()))
+	var hand_goal := 5 + int(_game.player_draw_per_turn) + int(_game._equipment_bonus("draw"))
+	# Только при раздаче. Нулевой размер руки из старого сохранения не должен запереть гостя.
+	if NetSession.coop_active() and not NetSession.is_host() and hand_goal <= 0 and kept_hand.is_empty():
+		hand_goal = 5
+	_game.draw_cards(maxi(0, hand_goal - kept_hand.size()))
 	if _game.hand.is_empty() and _game._card_inventory_total() == 0 and _game.player_race != "":
 		# Страховка: колода потерялась (старое сохранение) — выдаём стартовую колоду расы и добираем руку.
 		_game.starter_deck_seeded = false
@@ -886,6 +890,8 @@ func start_turn() -> void:
 	_game.update_ui()
 	var coop_turn: Node = NetSession.battle()
 	if coop_turn != null: coop_turn.on_turn_started()
+	if NetSession.coop_active() and not NetSession.is_host() and coop_turn != null:
+		coop_turn.call_deferred("_repair_guest_hand")
 func _alive_enemies() -> Array:
 	var res: Array = []
 	for e in _game.enemies:

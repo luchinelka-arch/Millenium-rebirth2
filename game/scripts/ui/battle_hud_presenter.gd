@@ -705,6 +705,8 @@ func _update_pile_counters() -> void:
 
 func update_ui() -> void:
 	_update_pile_counters()
+	# Рука не зависит от готовности подписей и полос врагов после сетевой замены.
+	_game.refresh_hand()
 	if _game.energy_label and is_instance_valid(_game.energy_label): _game.energy_label.text = "ЭНЕРГИЯ %d/%d" % [_game.energy, _game._energy_capacity()]
 	for pip_index in range(_game.energy_pips.size()):
 		var pip = _game.energy_pips[pip_index]
@@ -812,7 +814,6 @@ func update_ui() -> void:
 				continue
 			enemy_lines.append("- " + _game._format_enemy_combat_line(group_enemy))
 		_game.enemy_label.text = "ВРАГИ\n" + "\n".join(enemy_lines)
-	_game.refresh_hand()
 	_game.refresh_potions()
 # V69: значок намерения над врагом (меч + урон, щит + блок, зелье — лечение, лёд — заморозка, фиолетовый — особое действие).
 func _update_enemy_intent_badge(e: Dictionary) -> void:

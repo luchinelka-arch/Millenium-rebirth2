@@ -20,6 +20,16 @@ func _barrier(key: String) -> void:
 	while not FileAccess.file_exists(base + key + (".guest" if host else ".host")):
 		await create_timer(0.05).timeout
 
+func _playable_hand() -> bool:
+	if game.hand.is_empty() or not game.hand_box.is_visible_in_tree(): return false
+	var seen := {}
+	for c in game.hand_strip.get_children():
+		if not (c is Button) or c.is_queued_for_deletion() or not c.is_visible_in_tree() or c.disabled: continue
+		if not c.get_global_rect().intersects(game.hand_box.get_global_rect()): continue
+		if c.pressed.get_connections().is_empty(): continue
+		seen[c.get_meta("hand_card_index", -1)] = true
+	return seen.size() == game.hand.size()
+
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() != 3 or OS.get_environment("DUO_TEST_PROFILE") != "isolated":
@@ -97,6 +107,21 @@ func _run() -> void:
 		stage = "первый ход"
 		while game._traveling or game.enemies.is_empty() or game.hand.is_empty() or game.busy or not net.battle().active(): await process_frame
 		await _barrier("turn")
+		stage = "кнопки гостя после загрузки"
+		await create_timer(0.8).timeout
+		if not _playable_hand():
+			_fail()
+			return
+		if not host:
+			var saved_cards: Array = game.hand.duplicate()
+			var remaining: Array = game.deck.duplicate()
+			game.hand_box.hide()
+			for child in game.hand_strip.get_children(): child.queue_free()
+			await create_timer(1.0).timeout
+			if not _playable_hand() or game.hand != saved_cards or game.deck != remaining:
+				_fail()
+				return
+		await _barrier("visible")
 		if is_instance_valid(game.settings_panel) and game.settings_panel.visible:
 			_fail()
 			return
@@ -126,6 +151,10 @@ func _run() -> void:
 		game._on_end_turn()
 		stage = "второй ход"
 		while game.busy or game.hand.is_empty() or int(hall._battle.get("turn", 0)) <= turn: await process_frame
+		await create_timer(0.8).timeout
+		if not _playable_hand():
+			_fail()
+			return
 		await _barrier("passed")
 	print("DUO_PASS ", args[0], " ", args[1])
 	quit(0)
