@@ -99,7 +99,10 @@ func try_show() -> bool:
 
 
 func _pick_event() -> int:
-	var total: int = Data.EVENTS.size()
+	var total: int = Data.EVENTS.size()-3
+	var actor: Variant = _g()
+	var vault: int = actor._architecture_modules["hall"].next_vault() if actor != null else 0
+	if vault > 0: return total+vault-1
 	var pool: Array = []
 	for i in total:
 		if not _used.has(i):
@@ -160,7 +163,7 @@ func _make_overlay(g: Variant) -> Control:
 	ov.tree_exiting.connect(func() -> void:
 		if g.settings_panel == ov:
 			g.settings_panel = null)
-	g._add_scene_backdrop(ov, load("res://assets/ember/room%d.webp" % posmod(int(_ev.get("id",1))-1,4)), 0.44)
+	g._add_scene_backdrop(ov, load("res://assets/ember/room%d.webp" % int({910:2,911:1,912:0}.get(int(_ev.get("id",1)),posmod(int(_ev.get("id",1))-1,4)))), 0.44)
 	return ov
 
 
@@ -301,6 +304,7 @@ func _make_die(parent: Control, pos: Vector2) -> Control:
 
 
 func _hint_for(rule: String) -> String:
+	if _ev.has("keeper"): return "Бой только по обоюдному согласию. При истечении времени вы уйдёте без боя."
 	match rule:
 		"prisoner": return "Выбор тайный. Награда зависит от пары: что выбрали вы и что выбрал напарник."
 		"cipher": return "У каждого своя половина шифра. Вместе вы сложите ответ, но выбор делается втайне."
@@ -340,12 +344,12 @@ func _on_timeout(tok: int) -> void:
 		else:
 			for pid in NetSession.players.keys():
 				if not _answers.has(int(pid)):
-					_host_receive(int(pid), randi() % maxi(1, _order.size()))
+					_host_receive(int(pid), 1 if _ev.has("keeper") else randi() % maxi(1, _order.size()))
 	else:
 		if dice:
 			_on_dice_press()
 		elif _my_pick < 0 and not _buttons.is_empty():
-			_on_pick(randi() % _buttons.size())
+			_on_pick(_order.find(1) if _ev.has("keeper") else randi() % _buttons.size())
 
 
 # ------------------------------------------------------------------ выбор (тайный)

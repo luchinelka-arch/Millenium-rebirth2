@@ -432,5 +432,6 @@ func _gen_biome_map() -> void:
 	var edges = _game._make_sparse_map_edges(tiers)
 	var layout = _game._map_generate_layout(tiers)
 	_game.biome_map = {"biome": _game.biome_index(), "tiers": tiers, "edges": edges, "layout_x": layout["layout_x"], "layout_y": layout["layout_y"], "layout_version": 9}
+	_game.biome_map["seven_bridge"] = bool(_game._architecture_modules["hall"].owned("fate_1"))
 	_game.map_taken = [-1, -1, -1, -1, -1, -1, -1, -1, -1]
 	_game.save_run_file()

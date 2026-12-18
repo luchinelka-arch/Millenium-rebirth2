@@ -275,10 +275,16 @@ func _rebuild() -> void:
 		names.append(str(b["name"]))
 	names.append("Короны рас")
 	names.append("Свершения")
-	var w: float = 1800.0 / float(names.size())
-	for i in names.size():
+	var deep: bool = _tab >= 5 and _tab < Content.BRANCHES.size()
+	var tabs: Array = range(5,Content.BRANCHES.size()) if deep else [0,1,2,3,4,Content.BRANCHES.size(),Content.BRANCHES.size()+1]
+	var change := _button("‹ ОСНОВНЫЕ" if deep else "СЕМЬ ПУТЕЙ ›", GOLD, Rect2(1420,24,252,48),19)
+	change.pressed.connect(_on_tab.bind(0 if deep else 5))
+	_tabs_box.add_child(change)
+	var w: float = 1800.0 / float(tabs.size())
+	for j in tabs.size():
+		var i := int(tabs[j])
 		var col: Color = _tab_color(i)
-		var btn := _button(str(names[i]).to_upper(), col if i == _tab else col.darkened(0.5), Rect2(60.0 + w * float(i), TAB_Y, w - 8.0, TAB_H), 18)
+		var btn := _button(str(names[i]).to_upper(), col if i == _tab else col.darkened(0.5), Rect2(60.0 + w * float(j), TAB_Y, w - 8.0, TAB_H), 17 if deep else 18)
 		btn.pressed.connect(_on_tab.bind(i))
 		_tabs_box.add_child(btn)
 	if _tab < Content.BRANCHES.size():
@@ -379,7 +385,12 @@ func _tree_input(ev: InputEvent) -> void:
 func _build_tree() -> void:
 	var col: Color = _branch_color(_tab)
 	var br: Dictionary = Content.BRANCHES[_tab]
-	_body.add_child(_label(str(br["sub"]), 22, col.lightened(0.3), Rect2(72, 202, 1180, 35)))
+	var hint := str(br["sub"])
+	if br["key"] == "pact":
+		var chosen: Dictionary = _hall().node_def(str(_hall().state().get("next_pact","")))
+		hint = "Договор на следующие забеги: " + str(chosen.get("n","не выбран")) + "   ·   активен только один"
+	if br["key"] == "hunt": hint += "   ·   Виды: %d" % int(_hall().field_notes())
+	_body.add_child(_label(hint, 21, col.lightened(0.3), Rect2(72, 202, 1180, 35)))
 	var nodes: Array = _nodes_of(_tab)
 	if _view_reset:
 		_reset_view(nodes)
@@ -451,6 +462,7 @@ func _emblem(branch: int) -> Texture2D:
 ## Иконка узла: рисованный медальон assets/ui/hall_nodes/<id>.png (V90);
 ## если файла нет — запасной процедурный медальон в цвете ветви.
 func _node_icon(n: Dictionary, col: Color) -> Texture2D:
+	if n.get("kind") == "seven": return _emblem(int(n["br"]))
 	if n.get("kind") == "watch": return load("res://assets/ember/%s.png" % ["steal","buckler","buff"][int(n["gx"])]) as Texture2D
 	var nid: String = str(n["id"])
 	if not _art_cache.has(nid):
@@ -658,6 +670,17 @@ func _build_detail() -> void:
 	_body.add_child(_label(info, 20, GOLD, Rect2(DETAIL_POS + Vector2(24, 400), Vector2(DETAIL_SZ.x - 48.0, 150)), HORIZONTAL_ALIGNMENT_LEFT, true))
 	if _message != "":
 		_body.add_child(_label(_message, 20, GREEN if _message_ok else RED, Rect2(DETAIL_POS + Vector2(24, 560), Vector2(DETAIL_SZ.x - 48.0, 90)), HORIZONTAL_ALIGNMENT_LEFT, true))
+	if st == "owned" and str(n["id"]).begins_with("pact_"):
+		var active := str(_hall().state().get("next_pact","")) == str(n["id"])
+		var toggle := _button("СНЯТЬ ДОГОВОР" if active else "ЗАКЛЮЧИТЬ", GOLD, Rect2(DETAIL_POS+Vector2(24,DETAIL_SZ.y-80),Vector2(DETAIL_SZ.x-48,56)),21)
+		toggle.pressed.connect(func() -> void:
+			var hs: Dictionary = _hall().state()
+			hs["next_pact"] = "" if active else str(n["id"])
+			_game.save_meta()
+			_message = "Договор снят." if active else "Выбран для следующих забегов."
+			_message_ok = true
+			_rebuild())
+		_body.add_child(toggle)
 	if st == "available":
 		var buy := _button("ИЗУЧИТЬ — %d" % int(n["cost"]), GREEN, Rect2(DETAIL_POS + Vector2(24, DETAIL_SZ.y - 80.0), Vector2(DETAIL_SZ.x - 48.0, 56)), 24)
 		var nid: String = str(n["id"])

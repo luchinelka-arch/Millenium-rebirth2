@@ -573,7 +573,7 @@ func _dice_text(eff: Dictionary) -> String:
 
 ## Возвращает копию события, где подходящие выборы заменены броском d20.
 func _with_auto_dice(ev: Dictionary) -> Dictionary:
-	if _event_has_dice(ev):
+	if ev.get("seven",false) or _event_has_dice(ev):
 		return ev
 	var out: Dictionary = ev.duplicate(true)
 	var choices: Array = out.get("choices", [])

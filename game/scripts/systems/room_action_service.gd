@@ -1204,12 +1204,14 @@ func _style_event_dialog_surface(panel: Panel, fill: Color = Color("100c1b", 0.9
 	surface.content_margin_bottom = 14.0
 	panel.add_theme_stylebox_override("panel", surface)
 
+const HIDDEN_CHAMBERS := [{"id": 910, "title": "Чёрный архив", "type": "neutral", "scene": 2, "desc": "В читальном зале нет окон. Старая книга предлагает переписать одну страницу, прежде чем свеча погаснет.", "choices": [{"text": "Переписать страницу", "eff": {"card_random": "rare"}}, {"text": "Взять чернила на продажу", "eff": {"gold": 23}}], "seven": true}, {"id": 911, "title": "Колокольня без лестниц", "type": "neutral", "scene": 1, "desc": "За потайной стеной висит колокол. Звонарь чередует блок и тяжёлый удар. Победа принесёт ещё 35 золота.", "choices": [{"text": "Бросить вызов", "eff": {"start_battle": true, "seven_keeper": 1}}, {"text": "Уйти тихо", "eff": {}}], "seven": true}, {"id": 912, "title": "Обсерватория затмения", "type": "neutral", "scene": 0, "desc": "Картограф ночи рисует ваш путь на небе. Он чередует яд, удар и двойной урон. За победу — ещё 50 золота.", "choices": [{"text": "Бросить вызов", "eff": {"start_battle": true, "seven_keeper": 2}}, {"text": "Уйти тихо", "eff": {}}], "seven": true}]
 func show_event_room() -> void:
 	_game.busy = true
 	if _game.end_btn != null and is_instance_valid(_game.end_btn):
 		_game.end_btn.disabled = true
 	# V85: спутники больше не встречаются в событиях — их приводят поручения доски объявлений.
-	if not NetSession.coop_active() and randf() < 0.24 and not _game.WANDERERS.is_empty():
+	var vault: int = 0 if NetSession.coop_active() else _game._architecture_modules["hall"].next_vault()
+	if vault == 0 and not NetSession.coop_active() and randf() < 0.24 and not _game.WANDERERS.is_empty():
 		_game._show_wanderer(_game.WANDERERS[randi() % _game.WANDERERS.size()])
 		return
 
@@ -1217,13 +1219,17 @@ func show_event_room() -> void:
 	var coop_ev: Node = NetSession.coop_events() if NetSession.coop_active() else null
 	if coop_ev != null and coop_ev.try_show():
 		return
-	var bag: Array = _game.run_stats.get("encounter_bag", [])
-	if bag.is_empty():
-		bag = range(_game.EVENTS.size())
-		bag.shuffle()
-	var key := clampi(int(bag.pop_back()),0,_game.EVENTS.size()-1)
-	_game.run_stats["encounter_bag"] = bag
-	var ev: Dictionary = _game.EVENTS[key]
+	var ev: Dictionary
+	if vault > 0:
+		ev = HIDDEN_CHAMBERS[vault-1].duplicate(true)
+	else:
+		var bag: Array = _game.run_stats.get("encounter_bag", [])
+		if bag.is_empty():
+			bag = range(_game.EVENTS.size())
+			bag.shuffle()
+		var key := clampi(int(bag.pop_back()),0,_game.EVENTS.size()-1)
+		_game.run_stats["encounter_bag"] = bag
+		ev = _game.EVENTS[key]
 	var overlay = ColorRect.new()
 	overlay.name = "ReadableEventDialogueOverlay"
 	overlay.size = Vector2(_game.VW, _game.VH)
@@ -1460,7 +1466,10 @@ func event_resolve(eff: Dictionary, overlay: Control, event_type: String = "neut
 			eff["relic_random"] = true
 		if not eff.has("gold"):
 			eff["gold"] = int(ceil(20.0 * reward_scale))
-	if eff.has("start_battle"):
+	if eff.has("seven_keeper"):
+		_game.run_stats["seven_keeper"] = int(eff["seven_keeper"])
+		lines.append("Страж принял вызов. Дополнительное золото — только за победу.")
+	elif eff.has("start_battle"):
 		# Засада — рискованный выбор: за согласие на бой игрок сразу получает золото и зелье.
 		eff["gold"] = int(ceil(25.0 * reward_scale))
 		eff["potion_random"] = true

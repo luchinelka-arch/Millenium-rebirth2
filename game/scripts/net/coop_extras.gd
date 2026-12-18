@@ -266,6 +266,8 @@ func _apply(kind: String, n: int) -> void:
 
 
 ## Карта сыграна (вызывается из play_card перед снятием замка «занят»).
+var _soul_cards := 0
+var _soul_cured := false
 func on_card_played(info: Dictionary, _card: String) -> void:
 	if not coop_on():
 		return
@@ -281,6 +283,14 @@ func on_card_played(info: Dictionary, _card: String) -> void:
 	if int(info.get("block", 0)) > 0 and _has(R_THREAD):
 		_send("block", 2)
 	if helped:
+		var hall: Variant = g._architecture_modules["hall"]
+		_soul_cards += 1
+		if _soul_cards == 1 and hall.owned("soul_1"): _send("block",3)
+		if _soul_cards == 2 and hall.owned("soul_2"): _send("energy",1)
+		if not _soul_cured and hall.owned("soul_3"):
+			_soul_cured = true
+			_send("heal",3)
+			_apply("heal",3)
 		_say("Помощь напарнику", Color("ffd88a"))
 		if _has(R_RINGS):
 			g.draw_cards(1)
@@ -297,6 +307,8 @@ func on_battle_start() -> void:
 	if g == null:
 		return
 	_turn_no = 0
+	_soul_cards = 0
+	_soul_cured = false
 	var h: String = bond_heritage()
 	if h != "":
 		var b: Dictionary = BOND[h]
@@ -326,6 +338,7 @@ func on_turn_start() -> void:
 	if g == null or cb == null:
 		return
 	_turn_no += 1
+	_soul_cards = 0
 	for item in _queue:
 		_apply(str(item[0]), int(item[1]))
 	_queue.clear()

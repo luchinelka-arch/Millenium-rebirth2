@@ -509,6 +509,8 @@ func _enemy_catalog() -> Array:
 		if names.has(boss_name): continue
 		names[boss_name] = true
 		catalogue.append({"name":boss_name,"hp":88 + 19 * i,"dmg":9 + i,"style":"golem","map":str(_game.BIOMES[i].get("boss_map", "golem")),"biome":i,"boss":true})
+	catalogue.append({"name":"Медный Звонарь","map":"golem","biome":0,"style":"guard","hp":32,"dmg":5,"boss":false})
+	catalogue.append({"name":"Картограф ночи","map":"golem","biome":0,"style":"eye","hp":29,"dmg":5,"boss":false})
 	return catalogue
 
 func _enemy_journal_texture(def: Dictionary, discovered: bool) -> Texture2D:
@@ -526,6 +528,8 @@ func _enemy_journal_texture(def: Dictionary, discovered: bool) -> Texture2D:
 func _enemy_journal_lore(def: Dictionary) -> String:
 	var enemy_name = str(def.get("name", ""))
 	var lore_by_name = {
+		"Медный Звонарь":"Сторож колокольни запирает себя под бронзовым сводом. Сначала набирает блок, затем бьёт молотом. Готовьте защиту ко второму ходу.",
+		"Картограф ночи":"Он заносит живых на карту мёртвых. Накладывает яд, атакует и на третий ход наносит двойной урон. Затем цикл повторяется.",
 		"Могильщик":"Сторож погоста, не заметивший собственной смерти. Железная лопата — и оружие, и щит: мелкие удары от неё отскакивают, поэтому могильщика выгодно бить тяжёлыми картами.",
 		"Восковой призрак":"Тень, оплывшая свечным воском. Горящая свеча в его руке поджигает того, кто подошёл слишком близко.",
 		"Кровавый нетопырь":"Хищная летучая мышь из подземных склепов. Каждый укус возвращает ей силы, поэтому затягивать с ней бой нельзя.",
