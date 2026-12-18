@@ -89,9 +89,16 @@ func _run() -> void:
 		else: net.host_start()
 	while not net.in_run: await process_frame
 	if not resume_run:
+		# Current start flow presents vows before the race chooser. The automated
+		# duo test explicitly chooses the "no vows" route, then continues normally.
+		stage = "обеты"
+		var vow_gate: Variant = game._architecture_modules.get("vow_gate_ui")
+		while vow_gate == null or not vow_gate.is_open(): await process_frame
+		vow_gate._on_no_vows()
 		stage = "раса"
-		while game.race_offers.is_empty() or game.settings_panel == null: await process_frame
-		game._architecture_modules["race"]._pick_race(str(game.race_offers[0]), game.settings_panel)
+		while game.race_offers.size() != 3 or not is_instance_valid(game.settings_panel) or not bool(game.settings_panel.get_meta("race_selection_screen", false)):
+			await process_frame
+		game._pick_race(str(game.race_offers[0]), game.settings_panel)
 		await _barrier("race")
 		await create_timer(0.6).timeout
 		game._finish_intro_and_open_map()
