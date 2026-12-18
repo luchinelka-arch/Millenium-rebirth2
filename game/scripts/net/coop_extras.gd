@@ -285,6 +285,9 @@ func on_card_played(info: Dictionary, _card: String) -> void:
 	if helped:
 		var hall: Variant = g._architecture_modules["hall"]
 		_soul_cards += 1
+		if _soul_cards == 1 and hall.owned("soul_4"): _send("block", 2)
+		if _soul_cards == 2 and hall.owned("soul_5"): _send("heal", 1)
+		if _soul_cards == 3 and hall.owned("soul_6"): _send("draw", 1)
 		if _soul_cards == 1 and hall.owned("soul_1"): _send("block",3)
 		if _soul_cards == 2 and hall.owned("soul_2"): _send("energy",1)
 		if not _soul_cured and hall.owned("soul_3"):
@@ -540,6 +543,16 @@ func _process(delta: float) -> void:
 	_poll = 0.0
 	var cb: Node = _cb()
 	var visible_now: bool = coop_on() and cb != null and bool(cb._in_battle)
+	if visible_now and is_instance_valid(_panel):
+		var g: Variant = _g()
+		if is_instance_valid(g) and is_instance_valid(g.player_visual):
+			var origin: Vector2 = g.get_global_transform_with_canvas() * Vector2(g.VW * 0.24, g.base_player_pos.y)
+			var local_anchor: Vector2 = _panel.get_canvas_transform().affine_inverse() * origin
+			var scale_ui := clampf((local_anchor.x - 144.0) / 330.0, 0.62, 1.0)
+			_panel.scale = Vector2.ONE * scale_ui
+			_panel.position = Vector2(12.0, maxf(85.0, local_anchor.y - 225.0 - 132.0 * scale_ui))
+			if 12.0 + 330.0 * scale_ui > local_anchor.x - 126.0:
+				_panel.position.y = maxf(56.0, local_anchor.y - 346.0 - 132.0 * scale_ui)
 	if _panel != null and _panel.visible != visible_now:
 		_panel.visible = visible_now
 		if visible_now:

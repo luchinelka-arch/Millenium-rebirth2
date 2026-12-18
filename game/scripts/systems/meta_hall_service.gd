@@ -558,6 +558,11 @@ func apply_run_start() -> void:
 	if contract not in ["pact_1","pact_2","pact_3"] or not owned(contract): contract = ""
 	_game.run_stats["seven_pact"] = contract
 	_game.run_stats["seven_seen"] = field_notes()
+	if owned("legacy_4"): _game.gold += 12
+	if owned("legacy_5"):
+		_game.player_max_hp += 2
+		_game.player_hp = mini(_game.player_max_hp, _game.player_hp + 2)
+	if contract != "" and owned("bond_5"): _game.gold += 15
 	if owned("legacy_1"):
 		if _game._hero_title() == "ЭЙРА": _game.gold += 24
 		else:
@@ -827,6 +832,27 @@ func on_battle_start_player() -> void:
 	var block := 2 if owned("watch_1") else 0
 	if owned("watch_2") and _game.player_hp * 3 <= _game.player_max_hp: block += 4
 	var known := int(_game.run_stats.get("seven_seen",0))
+	var book: Variant = _game.run_stats.get("seven_forge", {})
+	var forged: int = book.size() if book is Dictionary else 0
+	var rooms := int(_game.run_stats.get("seven_room", 0))
+	if forged >= 1 and owned("forge_4"): block += 2
+	if forged >= 1 and owned("forge_5"): _game.player_thorns += 1
+	if forged >= 2 and owned("forge_6"): _game.battle_strength += 1
+	if rooms >= 1 and owned("secret_4"): block += 2
+	if rooms >= 2 and owned("secret_5"): _game.player_thorns += 1
+	if rooms >= 3 and owned("secret_6"): _game.battle_strength += 1
+	if known >= 10 and owned("hunt_4"): block += 2
+	if known >= 20 and owned("hunt_5"): _game.player_thorns += 1
+	if known >= 40 and owned("hunt_6"): block += 4
+	if owned("legacy_6"):
+		if _game._hero_title() == "ЭЙРА": block += 3
+		else: _game.player_thorns += 2
+	if _game.run_stats.get("seven_pact", "") != "":
+		if owned("bond_4"): block += 2
+		if owned("bond_6"): _game.player_thorns += 2
+	if _game.player_hp * 2 <= _game.player_max_hp and owned("fate_4"): block += 3
+	if _game.player_hp == _game.player_max_hp and owned("fate_5"): block += 2
+	if _game.player_hp * 4 <= _game.player_max_hp and owned("fate_6"): _game.battle_strength += 1
 	if known >= 5 and owned("hunt_1"): block += 2
 	if known >= 15 and owned("hunt_2"): _game.player_thorns += 2
 	if known >= 30 and owned("hunt_3"): _game.battle_strength += 1

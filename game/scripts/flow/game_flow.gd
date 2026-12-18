@@ -508,7 +508,7 @@ func start_run(is_new_run: bool = true) -> void:
 	var ach_start = _game._architecture_modules.get("achievements_v2")
 	if ach_start != null: ach_start.on_run_start()
 	var loaded = false
-	if (not NetSession.in_run or NetSession.resume_pending) and FileAccess.file_exists(NetSession.COOP_SAVE_PATH if NetSession.in_run else _game.RUN_PATH):
+	if (not NetSession.in_run or NetSession.resume_pending) and (not NetSession.saved_run_info().is_empty() if NetSession.in_run else FileAccess.file_exists(_game.RUN_PATH)):
 		loaded = _game.load_run_file()
 	NetSession.resume_pending = false
 	if loaded and _game.player_race != "":

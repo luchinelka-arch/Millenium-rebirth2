@@ -185,7 +185,7 @@ func sprite_frames_for(skin_id: String) -> SpriteFrames:
 	for anim_name in ANIMS.keys():
 		var def: Dictionary = ANIMS[anim_name]
 		frames.add_animation(str(anim_name))
-		frames.set_animation_speed(str(anim_name), float(def["fps"]))
+		frames.set_animation_speed(str(anim_name), 1.67 if is_eira(skin_id) and anim_name == "idle" else float(def["fps"]))
 		frames.set_animation_loop(str(anim_name), bool(def["loop"]))
 		for i in int(def["count"]):
 			var tex = _game._load_pixel_png(frame_path(skin_id, str(anim_name), i))

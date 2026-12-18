@@ -446,15 +446,12 @@ func host_start() -> void:
 
 ## Что записано в кооп-сохранении этого компьютера: {} если сохранения нет.
 func saved_run_info() -> Dictionary:
-	if not FileAccess.file_exists(COOP_SAVE_PATH):
-		return {}
-	var f := FileAccess.open(COOP_SAVE_PATH, FileAccess.READ)
-	if f == null:
-		return {}
-	var data: Variant = JSON.parse_string(f.get_as_text())
-	if not (data is Dictionary) or str(data.get("coop_run_id", "")) == "":
-		return {}
-	return {"id": str(data["coop_run_id"]), "floor": int(data.get("floor", 1)), "race": str(data.get("player_race", ""))}
+	for path in [COOP_SAVE_PATH, COOP_SAVE_PATH + ".bak"]:
+		if not FileAccess.file_exists(path): continue
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if not (data is Dictionary) or str(data.get("coop_run_id", "")) == "": continue
+		return {"id": str(data["coop_run_id"]), "floor": int(data.get("floor", 1)), "race": str(data.get("player_race", ""))}
+	return {}
 
 
 ## Хозяин: продолжить сохранённый забег. Сначала спрашиваем гостя, есть ли у него то же сохранение.
@@ -1070,6 +1067,12 @@ func _rpc_go(kind: String, tier: int, idx: int) -> void:
 	if g == null:
 		return
 	var target: Vector2 = g._map_boss_pos() if tier >= 9 else g._map_node_pos(tier, idx)
+	# Закрываем локальную навигацию до запуска общей поездки, без возврата в старое меню.
+	var overlay: Variant = g.settings_panel
+	if is_instance_valid(overlay):
+		overlay.hide()
+		overlay.queue_free()
+		g._close_settings_navigation()
 	var pk_go: Node = peek()
 	if pk_go != null:
 		pk_go.clear_votes()

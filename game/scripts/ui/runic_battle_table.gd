@@ -586,11 +586,12 @@ func _update_hero_bar() -> void:
 		return
 	# V77: над головой Руни, как у врагов. Под ногами полоска заходила на руку карт.
 	var head_offset := Vector2(-BAR_W * 0.5, -_hero_art_height() - HEAD_GAP - BAR_H)
+	# Берём ту же опору, что и при раскладке сцены; не наследуем сдвиг удара.
+	var anchor := Vector2(VW * 0.24, _battle_ground_y()) + head_offset
 	if hero_bar.get_parent() == player_visual:
-		# Фигура покачивается при ударе — полоску держим над исходной точкой.
-		hero_bar.position = (base_player_pos - player_visual.position) + head_offset
+		hero_bar.position = player_visual.to_local(to_global(anchor))
 	else:
-		hero_bar.position = player_visual.position + head_offset
+		hero_bar.position = anchor
 	var frac := clampf(float(player_hp) / maxf(1.0, float(player_max_hp)), 0.0, 1.0)
 	hero_fill.size.x = maxf(0.0, (BAR_W - 4.0) * frac)
 	hero_text.text = "%d/%d" % [maxi(0, player_hp), player_max_hp]

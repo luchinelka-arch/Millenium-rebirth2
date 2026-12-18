@@ -125,7 +125,7 @@ func save_run_file() -> void:
 		"freeze_resist_pending":_game.player_freeze_resist_pending,
 		"freeze_skip_turn_pending":_game.player_freeze_skip_turn_pending}
 	# Кооп: пустую колоду у выбравшего расу в файл не пишем — иначе она затрёт хорошее сохранение.
-	if NetSession.in_run and _game.player_race != "" and (save_deck.size() + save_hand.size() + save_discard.size() + save_exhaust.size()) == 0:
+	if NetSession.in_run and (NetSession.resume_pending or NetSession.run_id.is_empty() or _game.player_race == "" or save_deck.is_empty()):
 		push_warning("Кооп: колода пуста, сохранение пропущено, чтобы не затереть прежнее.")
 		return
 	_write_json_safely(_path(), JSON.stringify(data))
@@ -178,10 +178,28 @@ func _read_save_dict(path: String) -> Variant:
 			return parsed
 	return null
 
+func _coop_cards(snapshot: Dictionary) -> Array:
+	var out: Array = []
+	for key in ["deck", "hand", "discard", "exhaust_pile"]:
+		var pile: Variant = snapshot.get(key, [])
+		if not (pile is Array): continue
+		for c in pile:
+			if c is String and not c.strip_edges().is_empty(): out.append(c.strip_edges())
+	return out
+
 func load_run_file() -> bool:
 	_game.run_finished = false
 	var data: Variant = _read_save_dict(_path())
 	if not (data is Dictionary): return false
+	if NetSession.in_run:
+		if NetSession.run_id == "" or data.get("coop_run_id", "") != NetSession.run_id: return false
+		var recovered := _coop_cards(data)
+		if recovered.is_empty():
+			var backup: Variant = _read_save_dict(_path() + ".bak")
+			if backup is Dictionary and backup.get("coop_run_id", "") == NetSession.run_id and backup.get("player_race", "") == data.get("player_race", ""):
+				recovered = _coop_cards(backup)
+		data["deck"] = recovered
+		for key in ["hand", "discard", "exhaust_pile"]: data[key] = []
 	_game.floor_num = int(data.get("floor", 1))
 	_game.player_hp = int(data.get("hp", 40))
 	_game.player_max_hp = int(data.get("max_hp", 40))
