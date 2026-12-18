@@ -1,0 +1,131 @@
+extends SceneTree
+## Только для изолированных профилей тестового запуска tools/duo_roundtrip.py.
+var stage := "запуск"
+var host := false
+var game: Variant
+var net: Variant
+var base := ""
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _fail() -> void:
+	push_error("DUO_FAIL " + stage)
+	quit(1)
+
+func _barrier(key: String) -> void:
+	stage = key
+	var flag := FileAccess.open(base + key + (".host" if host else ".guest"), FileAccess.WRITE)
+	flag.close()
+	while not FileAccess.file_exists(base + key + (".guest" if host else ".host")):
+		await create_timer(0.05).timeout
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() != 3 or OS.get_environment("DUO_TEST_PROFILE") != "isolated":
+		_fail()
+		return
+	host = args[0] == "host"
+	var resume_run := args[1] == "resume"
+	base = args[2] + "/" + args[1] + "-"
+	create_timer(90.0).timeout.connect(_fail)
+	net = root.get_node("NetSession")
+	game = load("res://node_2d.tscn").instantiate()
+	root.add_child(game)
+	current_scene = game
+	await process_frame
+	await process_frame
+	stage = "сеть"
+	if host:
+		if net.host_game() != OK:
+			_fail()
+			return
+	await _barrier("server")
+	if not host and net.join_game("127.0.0.1") != OK:
+		_fail()
+		return
+	while net.players.size() != 2:
+		await process_frame
+	await _barrier("lobby")
+	if host:
+		if resume_run: net.host_resume()
+		else: net.host_start()
+	while not net.in_run: await process_frame
+	if not resume_run:
+		stage = "раса"
+		while game.race_offers.is_empty() or game.settings_panel == null: await process_frame
+		game._architecture_modules["race"]._pick_race(str(game.race_offers[0]), game.settings_panel)
+		await _barrier("race")
+		await create_timer(0.6).timeout
+		game._finish_intro_and_open_map()
+	stage = "карта"
+	while game.biome_map.get("tiers", []).is_empty() or game.player_race == "": await process_frame
+	await _barrier("map")
+	await create_timer(0.8).timeout
+	stage = "колода"
+	if game.deck.is_empty():
+		_fail()
+		return
+	var cards: Array = game.deck.duplicate()
+	cards.sort()
+	if not resume_run:
+		game.save_run_file()
+		var out := FileAccess.open("user://qa_cards.json", FileAccess.WRITE)
+		out.store_string(JSON.stringify(cards))
+		out.close()
+		if net.saved_run_info().get("id", "") != net.run_id or net.run_id == "":
+			_fail()
+			return
+		await _barrier("saved")
+	else:
+		if JSON.stringify(cards) != FileAccess.get_file_as_string("user://qa_cards.json"):
+			_fail()
+			return
+		var idx: int = game.biome_map["tiers"][0].find("battle")
+		if idx < 0:
+			_fail()
+			return
+		if not host:
+			game.show_quests_panel()
+			await process_frame
+			if not is_instance_valid(game.settings_panel):
+				stage = "не открыт журнал"
+				_fail()
+				return
+		await _barrier("journal")
+		net.intercept_travel("battle", 0, idx)
+		stage = "первый ход"
+		while game._traveling or game.enemies.is_empty() or game.hand.is_empty() or game.busy or not net.battle().active(): await process_frame
+		await _barrier("turn")
+		if is_instance_valid(game.settings_panel) and game.settings_panel.visible:
+			_fail()
+			return
+		await create_timer(0.5).timeout
+		var poison: Dictionary = {}
+		for i in game.enemies.size():
+			if game.enemies[i].get("hp", 0) > 0: poison[i] = int(game.enemies[i].get("poison", 0))
+		if host: game.player_hp = maxi(1, game.player_max_hp - 8)
+		var hp_before: int = game.player_hp
+		await _barrier("before_poison")
+		if not host:
+			game.hand[0] = "Маска лекаря"
+			game.energy = maxi(game.energy, 3)
+			game.refresh_hand()
+			await game.play_card(0)
+			if not game.exhaust_pile.has("Маска лекаря"):
+				_fail()
+				return
+		stage = "яд и лечение"
+		for i in poison:
+			while int(game.enemies[i].get("poison", 0)) < int(poison[i]) + 5: await process_frame
+		if host:
+			while game.player_hp < mini(game.player_max_hp, hp_before + 5): await process_frame
+		await _barrier("after_poison")
+		var hall: Variant = game._architecture_modules["hall"]
+		var turn: int = int(hall._battle.get("turn", 0))
+		game._on_end_turn()
+		stage = "второй ход"
+		while game.busy or game.hand.is_empty() or int(hall._battle.get("turn", 0)) <= turn: await process_frame
+		await _barrier("passed")
+	print("DUO_PASS ", args[0], " ", args[1])
+	quit(0)

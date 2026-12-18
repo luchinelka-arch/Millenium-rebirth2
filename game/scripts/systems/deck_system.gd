@@ -182,6 +182,11 @@ func cast_cue(info: Dictionary, target: int, partner: bool) -> void:
 		_game.add_child(burst)
 		burst.launch(start,end_point,school)
 
+func affects_enemy(info: Dictionary) -> bool:
+	for key in ["dmg", "weaken_dmg", "vuln", "chill", "poison", "burn", "bleed", "freeze", "stun", "oil", "ignite_burst", "burn_mult", "poison_mult", "poison_tick", "breaks_block", "execute", "chill_poison", "chill_burn"]:
+		if info.has(key): return true
+	return false
+
 func play_card(i: int, forced_target_index: int = -1) -> void:
 	if _game.busy or i < 0 or i >= _game.hand.size(): return
 	var card: String = str(_game.hand[i])
@@ -197,7 +202,7 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 	var selected_target_index = forced_target_index
 	if selected_target_index >= 0 and (selected_target_index >= _game.enemies.size() or int(_game.enemies[selected_target_index].get("hp", 0)) <= 0):
 		selected_target_index = -1
-	var card_needs_single_target = not bool(info.get("multi", false)) and (info.has("dmg") or info.has("weaken_dmg") or info.has("vuln") or info.has("chill"))
+	var card_needs_single_target = not bool(info.get("multi", false)) and affects_enemy(info)
 	var taunt_force: int = _game._architecture_modules["mobs"].taunt_index()
 	if card_needs_single_target and taunt_force >= 0 and selected_target_index != taunt_force:
 		if selected_target_index >= 0: _game._architecture_modules["mobs"].taunt_notice(taunt_force)
@@ -385,7 +390,7 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 				await _game.get_tree().create_timer(0.2).timeout
 	# Дополнительные эффекты привязаны к тем же целям, что и урон.
 	# Массовая карта получает все живые цели; одиночная — только выбранную.
-	var has_targeted_non_damage_effect = not info.has("dmg") and (info.has("weaken_dmg") or info.has("vuln") or info.has("chill"))
+	var has_targeted_non_damage_effect = not info.has("dmg") and affects_enemy(info)
 	if bool(info.get("multi", false)) and (info.has("dmg") or has_targeted_non_damage_effect):
 		for enemy_index in _game.enemies.size():
 			if int(_game.enemies[enemy_index].get("hp", 0)) > 0 and not card_effect_targets.has(enemy_index):
@@ -1473,14 +1478,16 @@ func _apply_card_synergy(info: Dictionary, synergy_class: String) -> Dictionary:
 	return info
 
 func _card_duration_note(info: Dictionary) -> Dictionary:
-	# Internal effect duration stays in the card data and rules; do not append a technical
-	# battle-duration disclaimer to the text shown on the card face.
+	if bool(info.get("exhaust", false)):
+		var text := str(info.get("desc", "")).strip_edges()
+		if not text.to_lower().begins_with("сжигается"):
+			info["desc"] = "Сжигается. " + text.replace("Сжигается.", "").replace("Сжигается", "").strip_edges()
 	return info
 
 func _card_energy_impact_score(info: Dictionary) -> float:
 	var score = 0.0
 	var hit_count = maxi(1, int(info.get("hits", 1)))
-	var target_multiplier = 1.45 if bool(info.get("multi", false)) else 1.0
+	var target_multiplier = 1.25 if bool(info.get("multi", false)) else 1.0
 	score += float(info.get("dmg", 0)) * float(hit_count) * target_multiplier
 	score += float(info.get("block", 0)) * 0.72
 	score += float(info.get("heal", 0)) * 0.78
@@ -1610,7 +1617,7 @@ func card_info(cname: String, remote_mode: int = -1) -> Dictionary:
 			var upgraded_cost := int(_game.card_info(base).get("cost", info2.get("cost", 1)))
 			var up_src: Dictionary = _game.CARD_UPGRADES[base] if _game.CARD_UPGRADES.has(base) else _game.auto_upgrades.get(cname, {})
 			if up_src.has("cost"):
-				upgraded_cost = clampi(int(up_src["cost"]), 0, 5)
+				upgraded_cost = mini(upgraded_cost, clampi(int(up_src["cost"]), 0, 5))
 			info2["cost"] = upgraded_cost
 		return _game._card_duration_note(info2)
 	return _game._card_duration_note(_game.CARDS["Удар"].duplicate())

@@ -1993,6 +1993,11 @@ func make_card_frame(info: Dictionary, title_text: String, show_affordability: b
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# V80: в руке числа урона/блока актуальные (с силой и снаряжением) и подсвечены цветом.
 	var live_desc := str(info.get("desc_bbcode", ""))
+	if bool(info.get("exhaust", false)):
+		if not full_card_desc.to_lower().contains("сжигается"):
+			full_card_desc = "Сжигается. " + full_card_desc
+		if live_desc != "" and not live_desc.to_lower().contains("сжигается"):
+			live_desc = "Сжигается. " + live_desc
 	if live_desc != "":
 		desc.bbcode_enabled = true
 		var live_text: String = live_desc.strip_edges().replace("; ", "\n").replace(" · ", "\n")

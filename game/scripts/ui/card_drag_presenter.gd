@@ -137,7 +137,7 @@ func _card_needs_target() -> bool:
 		return false
 	if bool(info.get("multi", false)):
 		return false
-	return info.has("dmg") or info.has("weaken_dmg") or info.has("vuln") or info.has("execute") or info.has("poison") or info.has("burn") or info.has("oil") or info.has("chill") or info.has("ignite_burst") or info.has("burn_mult")
+	return bool(_game._architecture_modules["deck"].affects_enemy(info))
 
 func _card_unaffordable() -> bool:
 	var info: Dictionary = _card_info()
