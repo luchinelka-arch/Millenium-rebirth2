@@ -20,6 +20,29 @@ func _barrier(key: String) -> void:
 	while not FileAccess.file_exists(base + key + (".guest" if host else ".host")):
 		await create_timer(0.05).timeout
 
+func _hand_debug() -> String:
+	if game == null or not is_instance_valid(game):
+		return "game-invalid"
+	var panel_text := "none"
+	if is_instance_valid(game.settings_panel):
+		panel_text = "%s visible=%s queued=%s" % [game.settings_panel.name, str(game.settings_panel.visible), str(game.settings_panel.is_queued_for_deletion())]
+	var parts: Array[String] = []
+	if is_instance_valid(game.hand_strip):
+		for child in game.hand_strip.get_children():
+			var idx := int(child.get_meta("hand_card_index", -1)) if child.has_meta("hand_card_index") else -1
+			var connections := child.pressed.get_connections().size() if child is Button else -1
+			var rect_text := str(child.get_global_rect()) if child is Control else "no-rect"
+			parts.append("%s idx=%d queued=%s tree=%s visible=%s disabled=%s alpha=%.2f conn=%d rect=%s" % [
+				child.get_class(), idx, str(child.is_queued_for_deletion()), str(child.is_inside_tree()),
+				str(child.is_visible_in_tree()), str(child.disabled) if child is BaseButton else "n/a",
+				float(child.modulate.a) if child is CanvasItem else 0.0, connections, rect_text])
+	return "hand=%s deck=%d discard=%d exhaust=%d box_valid=%s box_visible=%s strip_valid=%s strip_visible=%s end_visible=%s end_disabled=%s panel={%s} children={%s}" % [
+		JSON.stringify(game.hand), game.deck.size(), game.discard.size(), game.exhaust_pile.size(),
+		str(is_instance_valid(game.hand_box)), str(game.hand_box.is_visible_in_tree()) if is_instance_valid(game.hand_box) else "false",
+		str(is_instance_valid(game.hand_strip)), str(game.hand_strip.is_visible_in_tree()) if is_instance_valid(game.hand_strip) else "false",
+		str(game.end_btn.is_visible_in_tree()) if is_instance_valid(game.end_btn) else "false",
+		str(game.end_btn.disabled) if is_instance_valid(game.end_btn) else "true", panel_text, " | ".join(parts)]
+
 func _playable_hand() -> bool:
 	if game.hand.is_empty() or not game.hand_box.is_visible_in_tree(): return false
 	var seen := {}
@@ -156,6 +179,7 @@ func _run() -> void:
 		stage = "кнопки гостя после загрузки"
 		await create_timer(0.8).timeout
 		if not _playable_hand():
+			push_error("DUO_HAND_DEBUG " + ("host" if host else "guest") + " " + _hand_debug())
 			_fail()
 			return
 		if not host:
@@ -169,6 +193,7 @@ func _run() -> void:
 				return
 		await _barrier("visible")
 		if is_instance_valid(game.settings_panel) and game.settings_panel.visible:
+			push_error("DUO_MODAL_DEBUG " + ("host" if host else "guest") + " " + _hand_debug())
 			_fail()
 			return
 		await create_timer(0.5).timeout
