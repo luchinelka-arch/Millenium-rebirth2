@@ -30,6 +30,33 @@ func _playable_hand() -> bool:
 		seen[c.get_meta("hand_card_index", -1)] = true
 	return seen.size() == game.hand.size()
 
+## Reproduce the reported legacy guest save: all card piles are empty, but the
+## old starter_deck_seeded flag still says that a starter deck was already created.
+func _corrupt_guest_card_save() -> bool:
+	var save_path := "user://runi_coop.save"
+	if not FileAccess.file_exists(save_path):
+		return false
+	var source := FileAccess.open(save_path, FileAccess.READ)
+	if source == null:
+		return false
+	var parsed: Variant = JSON.parse_string(source.get_as_text())
+	source.close()
+	if not (parsed is Dictionary):
+		return false
+	for pile_name in ["deck", "hand", "discard", "exhaust_pile"]:
+		parsed[pile_name] = []
+	parsed["starter_deck_seeded"] = true
+	var damaged_text := JSON.stringify(parsed)
+	# Corrupt both copies so the test proves the starter-deck fallback, rather
+	# than passing because a valid backup happens to exist.
+	for path in [save_path, save_path + ".bak"]:
+		var output := FileAccess.open(path, FileAccess.WRITE)
+		if output == null:
+			return false
+		output.store_string(damaged_text)
+		output.close()
+	return true
+
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() != 3 or OS.get_environment("DUO_TEST_PROFILE") != "isolated":
@@ -86,11 +113,23 @@ func _run() -> void:
 		if net.saved_run_info().get("id", "") != net.run_id or net.run_id == "":
 			_fail()
 			return
-		await _barrier("saved")
-	else:
-		if JSON.stringify(cards) != FileAccess.get_file_as_string("user://qa_cards.json"):
+		if not host and not _corrupt_guest_card_save():
+			stage = "не удалось подготовить повреждённое сохранение гостя"
 			_fail()
 			return
+		await _barrier("saved")
+	else:
+		if host:
+			if JSON.stringify(cards) != FileAccess.get_file_as_string("user://qa_cards.json"):
+				_fail()
+				return
+		else:
+			# Guest save was deliberately emptied on disk while keeping the stale true flag.
+			# A valid race starter deck must be reconstructed before entering the map.
+			if game.player_race == "" or game._card_inventory_total() < 10 or not game.starter_deck_seeded:
+				stage = "стартовая колода гостя не восстановлена из пустого сохранения"
+				_fail()
+				return
 		var idx: int = game.biome_map["tiers"][0].find("battle")
 		if idx < 0:
 			_fail()
