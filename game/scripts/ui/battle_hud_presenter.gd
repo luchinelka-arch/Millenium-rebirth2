@@ -3,9 +3,50 @@ extends "res://scripts/core/game_module_base.gd"
 ## Extracted battle ui responsibilities.
 ## Method bodies are migrated from the original GameRoot without gameplay/content changes.
 
+const ARENA_LIGHTS := [
+	["ff9947", "7158bf", Vector2(0.22, 0.54), 2.6], # Катакомбы
+	["46ffd2", "fc6bc2", Vector2(0.37, 0.76), 1.2], # Гроты
+	["96eaff", "5686ff", Vector2(0.64, 0.12), 0.7], # Лёд
+	["ff5816", "ffbc45", Vector2(0.50, 0.81), 3.8], # Кузня
+	["c478ff", "55ddff", Vector2(0.18, 0.31), 1.8], # Шахты
+	["b1e950", "50a488", Vector2(0.72, 0.66), 1.4], # Болото
+	["83cfff", "fff0b5", Vector2(0.30, 0.09), 0.6], # Крепость
+	["ffda83", "fff1cc", Vector2(0.50, 0.08), 0.9], # Обитель
+	["ec68ff", "56eaff", Vector2(0.68, 0.27), 2.2], # Разлом
+	["ae43ec", "eb305d", Vector2(0.55, 0.35), 1.6], # Трон
+	["b4bcff", "ff3254", Vector2(0.50, 0.21), 2.9] # Финал
+]
+
 func _battle_background_modulate() -> Color:
-	# Сохраняем прежнюю холодную тонировку оригинальной арены финального босса.
-	return Color(0.80, 0.82, 0.92, 1.0) if _game._uses_final_boss_arena() else Color.WHITE
+	var idx := 10 if _game._uses_final_boss_arena() else clampi(_game.biome_index(), 0, 9)
+	var cfg: Array = ARENA_LIGHTS[idx]
+	var bg: TextureRect = _game.bg_rect
+	if is_instance_valid(bg) and int(bg.get_meta("light_id", -1)) != idx:
+		bg.set_meta("light_id", idx)
+		var mat := ShaderMaterial.new()
+		var sh := Shader.new()
+		sh.code = """
+shader_type canvas_item;
+uniform vec4 key_light : source_color;
+uniform vec4 rim : source_color;
+uniform vec2 source_pos;
+uniform float speed;
+void fragment(){
+ vec2 p = UV - source_pos;
+ vec2 q = UV - (vec2(1.0) - source_pos);
+ float a = exp(-dot(p,p)*6.0)*(0.16+0.022*sin(TIME*speed));
+ float b = exp(-dot(q,q)*9.0)*0.115;
+ vec3 light = a*key_light.rgb + b*rim.rgb;
+ COLOR.rgb = COLOR.rgb * (vec3(0.89)+light) + light*0.44;
+}
+"""
+		mat.shader = sh
+		mat.set_shader_parameter("key_light", Color(cfg[0]))
+		mat.set_shader_parameter("rim", Color(cfg[1]))
+		mat.set_shader_parameter("source_pos", cfg[2])
+		mat.set_shader_parameter("speed", cfg[3])
+		bg.material = mat
+	return Color.WHITE
 
 func _battle_background_texture() -> Texture2D:
 	# Оригинальная арена остаётся только для последнего этажа финального босса.

@@ -343,7 +343,10 @@ func _show_battle_reward(picks: Array, is_boss: bool, was_elite: bool) -> void:
 		var btn = _game.make_card_frame(_game.card_info(cname), cname)
 		btn.position = Vector2(reward_start_x + i * (reward_card_w + reward_gap), _game.VH * 0.24)
 		btn.pressed.connect(func() -> void:
+			if overlay.has_meta("card_claimed"): return
+			overlay.set_meta("card_claimed", true)
 			_game.deck.append(cname)
+			if NetSession.in_run: _game.save_run_file()
 			if not cname in _game.meta["cards_seen"]: _game.meta["cards_seen"].append(cname)
 			if str(_game.CARDS[cname].get("rarity", "common")) == "legendary":
 				_game.unlock_achievement("legendary_1")

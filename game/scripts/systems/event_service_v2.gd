@@ -55,7 +55,7 @@ func show_event(ev_in: Dictionary, overlay: Control) -> void:
 	scroll.add_child(Kit.label(str(ev.get("title", "Событие")), Vector2(100, 34), Vector2(panel_w - 200.0, 50), 32, Kit.GOLD_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false))
 	var desc: Label = Kit.label(str(ev.get("desc", "")), Vector2(70, 92), Vector2(panel_w - 140.0, 104), 18, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	scroll.add_child(desc)
+	Kit.readable(scroll, desc)
 	Kit.divider(scroll, 206.0, 640.0, accent)
 
 	# Кнопки выбора.
@@ -66,7 +66,16 @@ func show_event(ev_in: Dictionary, overlay: Control) -> void:
 	var btn_h: float = 60.0
 	var btn_x: float = (panel_w - btn_w) * 0.5
 	var step: float = 140.0 if choices.size() <= 3 else 112.0
-	var y0: float = 236.0
+	var y0: float = 8.0
+	var options := ScrollContainer.new()
+	options.name = "EventOptions"
+	options.position = Vector2(0, 222)
+	options.size = Vector2(panel_w, panel_h - 256.0)
+	options.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.add_child(options)
+	var surface := Control.new()
+	surface.custom_minimum_size = Vector2(panel_w - 22, 12 + step * choices.size())
+	options.add_child(surface)
 	var buttons: Array = []
 	for i in range(choices.size()):
 		var ch: Dictionary = choices[i]
@@ -78,17 +87,18 @@ func show_event(ev_in: Dictionary, overlay: Control) -> void:
 		btn.position = Vector2(btn_x, by)
 		btn.size = Vector2(btn_w, btn_h)
 		btn.pivot_offset = Vector2(btn_w * 0.5, btn_h * 0.5)
-		btn.clip_text = true
-		btn.add_theme_font_size_override("font_size", 20)
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn.tooltip_text = btn.text
+		btn.add_theme_font_size_override("font_size", 16 if btn.text.length() > 58 else 20)
 		_game._style_clean_gothic_button(btn, _choice_color(eff))
-		scroll.add_child(btn)
+		surface.add_child(btn)
 
 		# Что даёт выбор: иконки наград и цены. Пустой выбор — «ничего не происходит».
 		var info := Control.new()
 		info.position = Vector2(btn_x, by + btn_h + 6.0)
 		info.size = Vector2(btn_w, 34)
 		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		scroll.add_child(info)
+		surface.add_child(info)
 		var chips: Array = Kit.effect_chips(_game.event_effect_preview(eff, ev_type))
 		if _eff_has_dice(eff):
 			chips = [{"key": "dice", "text": "бросок d20: исход решит судьба", "good": true}]

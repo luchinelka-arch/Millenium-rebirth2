@@ -7,7 +7,7 @@ extends Node
 ## Данные уходят по сети маленькими пакетами; хозяина и гостя модуль не различает.
 
 const MARKER_ICON := "res://assets/ui/coop_partner_marker.png"
-const BTN_POS := Vector2(10.0, 92.0)
+const BTN_POS := Vector2(292.0, 42.0)
 
 var _layer: CanvasLayer = null
 var _root: Control = null
@@ -56,7 +56,7 @@ func _ready() -> void:
 
 	# плашка «напарник разыграл карту»
 	_play_box = PanelContainer.new()
-	_play_box.position = Vector2(10.0, 130.0)
+	_play_box.position = Vector2(292.0, 78.0)
 	_play_box.custom_minimum_size = Vector2(250.0, 0.0)
 	_play_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
@@ -357,7 +357,7 @@ func _build_window_content() -> void:
 		old.free()
 	var vp: Vector2 = _window.get_viewport_rect().size
 	var bw := minf(1240.0, vp.x - 60.0)
-	var bh := minf(760.0, vp.y - 40.0)
+	var bh := minf(850.0, vp.y - 84.0)
 	var body: Panel = Kit.make_window(_window, Vector2((vp.x - bw) * 0.5, (vp.y - bh) * 0.5), Vector2(bw, bh), "gold")
 	body.name = "Body"
 	Kit.ribbon(body, "СУМКА И КОЛОДА: %s" % _partner_name().to_upper(), bw * 0.5, -19.0, 560.0, Kit.GOLD_LIGHT, 18)
@@ -379,16 +379,31 @@ func _build_window_content() -> void:
 		str(_snapshot.get("race", "")), int(_snapshot.get("hp", 0)), int(_snapshot.get("max_hp", 0)),
 		int(_snapshot.get("gold", 0)), int(_snapshot.get("floor", 0)),
 		int(_snapshot.get("strength", 0)), int(_snapshot.get("thorns", 0))],
-		Vector2(40, 22), Vector2(bw - 260.0, 30), 18, Kit.VIOLET_LIGHT, HORIZONTAL_ALIGNMENT_LEFT, false))
-	Kit.divider(body, 66.0, bw - 120.0, "gold")
+		Vector2(40, 36), Vector2(bw - 260.0, 30), 16, Kit.VIOLET_LIGHT, HORIZONTAL_ALIGNMENT_LEFT, false))
+	Kit.divider(body, 76.0, bw - 120.0, "gold")
 
+	var side: float = clampf(bw * 0.28, 220.0, 350.0)
+	var detail_panel := Panel.new()
+	detail_panel.position = Vector2(bw - side - 26.0, 94.0)
+	detail_panel.size = Vector2(side, bh - 128.0)
+	detail_panel.add_theme_stylebox_override("panel", Kit.surface(Color("171022"), Color("805f41")))
+	body.add_child(detail_panel)
+	_details = RichTextLabel.new()
+	_details.name = "FriendDetails"
+	_details.position = Vector2(18, 18)
+	_details.size = detail_panel.size - Vector2(36, 36)
+	_details.add_theme_font_size_override("normal_font_size", 18)
+	_details.add_theme_color_override("default_color", Kit.PARCH_TEXT)
+	_details.text = "ОСМОТР\n\nНаведи курсор на предмет или карту. Нажми, чтобы закрепить описание. Нажми повторно, чтобы снять закрепление."
+	_pinned = ""
+	detail_panel.add_child(_details)
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(30.0, 80.0)
-	scroll.size = Vector2(bw - 60.0, bh - 104.0)
+	scroll.position = Vector2(30.0, 94.0)
+	scroll.size = Vector2(bw - side - 70.0, bh - 128.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
 	var col := VBoxContainer.new()
-	col.custom_minimum_size = Vector2(bw - 90.0, 0.0)
+	col.custom_minimum_size = Vector2(bw - side - 100.0, 0.0)
 	col.add_theme_constant_override("separation", 12)
 	scroll.add_child(col)
 
@@ -401,14 +416,14 @@ func _build_window_content() -> void:
 			var edef: Dictionary = g.EQUIP_DEFS.get(ename, {})
 			eq_items.append({"name": ename, "desc": str(edef.get("desc", "")), "rarity": str(edef.get("rarity", "common")),
 				"tex": g._equipment_art_texture(ename, str(edef.get("slot", slot)))})
-	_icon_section(col, "ЭКИПИРОВКА", eq_items, bw - 90.0)
+	_icon_section(col, "ЭКИПИРОВКА", eq_items, bw - side - 100.0)
 
 	var rel_items: Array = []
 	for rn in _snapshot.get("relics", []):
 		var rd: Dictionary = g.RELICS.get(str(rn), {})
 		rel_items.append({"name": str(rn), "desc": str(rd.get("desc", "")), "rarity": str(rd.get("rarity", "common")),
 			"tex": g._relic_art_texture(str(rn), str(rd.get("rarity", "common")))})
-	_icon_section(col, "РЕЛИКВИИ", rel_items, bw - 90.0)
+	_icon_section(col, "РЕЛИКВИИ", rel_items, bw - side - 100.0)
 
 	var pot_items: Array = []
 	for pn in _snapshot.get("potions", []):
@@ -417,7 +432,7 @@ func _build_window_content() -> void:
 		if ptex == null:
 			ptex = g._potion_art_texture(pd)
 		pot_items.append({"name": str(pn), "desc": str(pd.get("desc", "")), "rarity": "common", "tex": ptex})
-	_icon_section(col, "ЗЕЛЬЯ", pot_items, bw - 90.0)
+	_icon_section(col, "ЗЕЛЬЯ", pot_items, bw - side - 100.0)
 
 	# Колода — настоящие карточки с рамкой, как в руке; число копий — значком в углу.
 	var cards: Dictionary = _snapshot.get("cards", {})
@@ -428,7 +443,7 @@ func _build_window_content() -> void:
 	head.text = "КОЛОДА (%d карт)" % total
 	col.add_child(head)
 	var grid := HFlowContainer.new()
-	grid.custom_minimum_size = Vector2(bw - 90.0, 0.0)
+	grid.custom_minimum_size = Vector2(bw - side - 100.0, 0.0)
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
 	col.add_child(grid)
@@ -447,6 +462,7 @@ func _build_window_content() -> void:
 		card.focus_mode = Control.FOCUS_NONE
 		card.mouse_filter = Control.MOUSE_FILTER_PASS
 		holder.add_child(card)
+		_inspect(card, cname, str(info.get("desc", "")), "Стоимость: %s · Копий: %s" % [info.get("cost", 0), cards[k]])
 		var n: int = int(cards[k])
 		if n > 1:
 			var badge := Kit.label("×%d" % n, Vector2(CARD_W - 46.0, -4.0), Vector2(46.0, 28.0), 18, Kit.GOLD_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false)
@@ -471,7 +487,7 @@ func _icon_section(parent: VBoxContainer, title: String, items: Array, width: fl
 	var g: Variant = _g()
 	for it in items:
 		var cell := Panel.new()
-		cell.custom_minimum_size = Vector2(112.0, 132.0)
+		cell.custom_minimum_size = Vector2(148.0, 156.0)
 		var st := StyleBoxFlat.new()
 		st.bg_color = Color(0.07, 0.04, 0.14, 0.96)
 		var rc: Color = g.RARITY_COLORS.get(str(it.get("rarity", "common")), Color("b18b5c"))
@@ -479,17 +495,32 @@ func _icon_section(parent: VBoxContainer, title: String, items: Array, width: fl
 		st.set_border_width_all(2)
 		st.set_corner_radius_all(6)
 		cell.add_theme_stylebox_override("panel", st)
-		cell.tooltip_text = "%s\n%s" % [str(it["name"]), str(it["desc"])]
+		_inspect(cell, str(it["name"]), str(it["desc"]), str(g.RARITY_NAMES.get(it["rarity"], it["rarity"])))
 		flow.add_child(cell)
 		var icon := TextureRect.new()
 		icon.texture = g._fit_ui_icon_texture(it["tex"], Vector2i(76, 76)) if it["tex"] != null else null
-		icon.position = Vector2(18.0, 8.0)
+		icon.position = Vector2(36.0, 8.0)
 		icon.size = Vector2(76.0, 76.0)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(icon)
-		var nm := Kit.label(str(it["name"]), Vector2(4.0, 86.0), Vector2(104.0, 44.0), 13, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		var nm := Kit.label(str(it["name"]), Vector2(4.0, 86.0), Vector2(140.0, 64.0), 13, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		cell.add_child(nm)
+
+var _details: RichTextLabel
+var _pinned := ""
+
+func _inspect(widget: Control, title: String, effect: String, category: String) -> void:
+	var full := title + "\n" + category + "\n\n" + (effect if not effect.is_empty() else "Описание отсутствует в каталоге.")
+	widget.mouse_filter = Control.MOUSE_FILTER_PASS
+	widget.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	widget.mouse_entered.connect(func() -> void:
+		if is_instance_valid(_details) and _pinned.is_empty(): _details.text = full)
+	widget.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed and is_instance_valid(_details):
+			_pinned = "" if _pinned == full else full
+			_details.text = full if _pinned.is_empty() else "ЗАКРЕПЛЕНО\n\n" + full
+			_details.scroll_to_line(0))

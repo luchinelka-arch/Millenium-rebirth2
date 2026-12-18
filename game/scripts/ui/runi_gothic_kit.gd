@@ -163,6 +163,12 @@ static func label(text: String, pos: Vector2, size_v: Vector2, font_size: int, c
 	l.add_theme_constant_override("outline_size", 2)
 	if wrap:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	elif size_v.x > 0.0:
+		var face: Font = l.get_theme_font("font")
+		var px := font_size
+		while px > 11 and face.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > size_v.x - 3.0:
+			px -= 1
+		l.add_theme_font_size_override("font_size", px)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
@@ -264,3 +270,16 @@ static func chip_row(parent: Control, chips: Array, pos: Vector2, width: float, 
 		box.add_child(l)
 		row.add_child(box)
 	return row
+
+
+static func readable(parent: Control, text_label: Label) -> void:
+	var pane := ScrollContainer.new()
+	pane.name = "EventDescriptionScroll"
+	pane.position = text_label.position
+	pane.size = text_label.size
+	pane.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(pane)
+	text_label.custom_minimum_size = Vector2(0, pane.size.y)
+	text_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pane.add_child(text_label)

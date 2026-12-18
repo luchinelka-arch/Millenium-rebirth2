@@ -649,7 +649,7 @@ func _card_upgrade_preview_text(card_name: String) -> String:
 		return "Карта уже улучшена."
 	var current = _game.card_info(card_name)
 	var changes: Dictionary = _game.CARD_UPGRADES[card_name].duplicate(true) if _game.CARD_UPGRADES.has(card_name) else _game._generated_card_upgrade_values(current)
-	var field_titles = {"dmg":"Урон", "block":"Блок", "heal":"Лечение", "strength":"Сила атаки", "stone":"Блок/ход", "draw":"Добор", "energy_gain":"Энергия", "energy_per_turn":"Энергия/ход", "poison":"Яд", "burn":"Поджог", "bleed":"Кровотечение", "vuln":"Уязвимость", "regen":"Лечение/ход", "lifesteal":"Вампиризм", "thorns":"Шипы", "crit":"Крит", "dodge":"Уклонение", "max_hp":"Макс. HP", "attack_poison":"Яд на атаках", "attack_burn":"Поджог на атаках", "flat_dmg":"Урон атак", "battle_max_hp":"Макс. HP в бою", "max_energy":"Макс. энергия", "freeze_chance":"Шанс заморозки", "retain":"Сохраняется в руке", "exhaust":"Сжигается", "chill":"Иней", "ignite_burst":"Сила подрыва"}
+	var field_titles = {"ally_draw":"Добор союзника", "ally_block":"Блок союзника", "ally_strength":"Сила союзника", "ally_heal":"Лечение союзника", "ally_energy":"Энергия союзника", "ally_thorns":"Шипы союзника", "dmg":"Урон", "block":"Блок", "heal":"Лечение", "strength":"Сила атаки", "stone":"Блок/ход", "draw":"Добор", "energy_gain":"Энергия", "energy_per_turn":"Энергия/ход", "poison":"Яд", "burn":"Поджог", "bleed":"Кровотечение", "vuln":"Уязвимость", "regen":"Лечение/ход", "lifesteal":"Вампиризм", "thorns":"Шипы", "crit":"Крит", "dodge":"Уклонение", "max_hp":"Макс. HP", "attack_poison":"Яд на атаках", "attack_burn":"Поджог на атаках", "flat_dmg":"Урон атак", "battle_max_hp":"Макс. HP в бою", "max_energy":"Макс. энергия", "freeze_chance":"Шанс заморозки", "retain":"Сохраняется в руке", "exhaust":"Сжигается", "chill":"Иней", "ignite_burst":"Сила подрыва"}
 	var preview_parts: Array[String] = []
 	# V85: цену показываем явно — раньше улучшение «только цена» выглядело пустым.
 	if changes.has("cost") and int(changes["cost"]) != int(current.get("cost", 0)):
@@ -855,7 +855,7 @@ func _card_upgrade_rows(card_name: String) -> Array:
 		return rows
 	var current: Dictionary = _game.card_info(card_name)
 	var changes: Dictionary = _game.CARD_UPGRADES[card_name].duplicate(true) if _game.CARD_UPGRADES.has(card_name) else _game._generated_card_upgrade_values(current)
-	var titles = {"dmg":"Урон", "hits":"Удары", "block":"Блок", "heal":"Лечение", "strength":"Сила", "stone":"Блок/ход", "draw":"Добор", "energy_gain":"Энергия", "energy_per_turn":"Энергия/ход", "poison":"Яд", "burn":"Поджог", "bleed":"Кровотечение", "vuln":"Уязвимость", "regen":"Лечение/ход", "lifesteal":"Вампиризм", "thorns":"Шипы", "crit":"Крит", "dodge":"Уклонение", "max_hp":"Макс. HP", "attack_poison":"Яд на атаках", "attack_burn":"Поджог на атаках", "flat_dmg":"Урон атак", "battle_max_hp":"Макс. HP в бою", "max_energy":"Макс. энергия", "freeze_chance":"Шанс заморозки", "cost":"Стоимость"}
+	var titles = {"ally_draw":"Добор союзника", "ally_block":"Блок союзника", "ally_strength":"Сила союзника", "ally_heal":"Лечение союзника", "ally_energy":"Энергия союзника", "ally_thorns":"Шипы союзника", "dmg":"Урон", "hits":"Удары", "block":"Блок", "heal":"Лечение", "strength":"Сила", "stone":"Блок/ход", "draw":"Добор", "energy_gain":"Энергия", "energy_per_turn":"Энергия/ход", "poison":"Яд", "burn":"Поджог", "bleed":"Кровотечение", "vuln":"Уязвимость", "regen":"Лечение/ход", "lifesteal":"Вампиризм", "thorns":"Шипы", "crit":"Крит", "dodge":"Уклонение", "max_hp":"Макс. HP", "attack_poison":"Яд на атаках", "attack_burn":"Поджог на атаках", "flat_dmg":"Урон атак", "battle_max_hp":"Макс. HP в бою", "max_energy":"Макс. энергия", "freeze_chance":"Шанс заморозки", "cost":"Стоимость"}
 	for key in changes.keys():
 		if key == "v80" or key == "up_desc": continue
 		var before = current.get(key, false if changes[key] is bool else 0)
@@ -1192,7 +1192,7 @@ func show_upgrade_chooser() -> void:
 		var prev := _game.make_card_frame(info, cc, false, Vector2(card_w, card_h)) as Button
 		prev.name = "UpgradeCardPreview"
 		prev.position = Vector2((cell_w - card_w) * 0.5, 6.0)
-		prev.tooltip_text = _game._card_upgrade_preview_text(cc)
+		prev.tooltip_text = "" # сравнение уже видно справа
 		if cc.ends_with("+"):
 			prev.modulate = Color(0.62, 0.60, 0.68, 1.0)
 			var rune := _forge_label("✦ УЛУЧШЕНА", 12, FORGE_GOLD, Rect2(0, card_h * 0.42, card_w, 24), HORIZONTAL_ALIGNMENT_CENTER, true)
@@ -1439,6 +1439,7 @@ func _card_energy_impact_score(info: Dictionary) -> float:
 
 func _balanced_card_energy_cost(card_name: String, info: Dictionary) -> int:
 	var original_cost = clampi(int(info.get("cost", 1)), 0, 5)
+	if bool(info.get("coop", false)): return original_cost
 	if bool(info.get("curse", false)):
 		return 0
 	# V80: у карт архетипов главный эффект не числовой (масло, подрыв, катализатор, сожжение),
@@ -1487,7 +1488,7 @@ func card_info(cname: String) -> Dictionary:
 			if not regenerated.has("cost"): regenerated["cost"] = int(_game.card_info(base).get("cost", info2.get("cost", 1)))
 			regenerated["v80"] = true
 			_game.auto_upgrades[cname] = regenerated
-		if _game.auto_upgrades.has(cname):
+		if _game.auto_upgrades.has(cname) and not bool(info2.get("coop", false)):
 			for k2 in _game.auto_upgrades[cname]: info2[k2] = _game.auto_upgrades[cname][k2]
 			info2["is_up"] = true
 		# V80: текст улучшенной карты больше не собирается из одних цифр (раньше «Совершенство+»

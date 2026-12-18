@@ -1344,11 +1344,9 @@ func pick_one(title: String, sub: String, options: Array, can_reroll: bool) -> i
 
 ## То же, но может вернуть {"reroll": true} — игрок попросил перебросить расклад.
 func pick_one_ex(title: String, sub: String, options: Array, can_reroll: bool) -> Dictionary:
-	var layer: Control = _open_pick_layer(title, sub)
 	if title == "КОЛЕСО ПРЕДКОВ":
-		await spin_wheel_visual(layer)
-		if layer == null or not is_instance_valid(layer):
-			return {"index": 0, "reroll": false}
+		return await _duo_wheel(title, options, can_reroll, true)
+	var layer: Control = _open_pick_layer(title, sub)
 	var n: int = options.size()
 	var w := 360.0
 	var gap := 40.0
@@ -1368,115 +1366,110 @@ func pick_one_ex(title: String, sub: String, options: Array, can_reroll: bool) -
 const WHEEL_TEX := "res://assets/ui/wheel/wheel_flat.png"
 const WHEEL_TEX_3D := "res://assets/ui/wheel/wheel_3d.png"
 
-## Настоящее колесо-рулетка: большая картинка крутится с замедлением, сверху — золотая стрелка, шарик
-## бежит по ободу в обратную сторону. Играет ~2,6 с и убирает себя. Нажатие мыши/Enter — пропустить.
-func spin_wheel_visual(layer: Control, caption: String = "Колесо крутится…") -> void:
-	var tex: Texture2D = _picture(WHEEL_TEX)
-	if tex == null:
-		await _game.get_tree().create_timer(0.6).timeout
-		return
-	var holder := Control.new()
-	holder.name = "AncestorWheel"
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var d := 520.0
-	holder.size = Vector2(d, d)
-	holder.position = Vector2((_game.VW - d) * 0.5, 250.0)
-	holder.pivot_offset = holder.size * 0.5
-	layer.add_child(holder)
-	# Свечение под колесом.
-	var halo := Panel.new()
-	halo.size = Vector2(d, d)
-	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var hs := StyleBoxFlat.new()
-	hs.bg_color = Color(0.1, 0.05, 0.18, 1.0)
-	hs.set_corner_radius_all(int(d * 0.5))
-	hs.shadow_color = Color(0.72, 0.45, 1.0, 0.55)
-	hs.shadow_size = 40
-	halo.add_theme_stylebox_override("panel", hs)
-	holder.add_child(halo)
-	var rim := Control.new()          # вращающаяся часть
-	rim.size = Vector2(d, d)
-	rim.pivot_offset = rim.size * 0.5
-	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(rim)
-	var pic := TextureRect.new()
-	pic.texture = tex
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_SCALE
-	pic.size = Vector2(d, d)
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rim.add_child(pic)
-	# Шарик на ободе (крутится в другую сторону).
-	var ball_holder := Control.new()
-	ball_holder.size = Vector2(d, d)
-	ball_holder.pivot_offset = ball_holder.size * 0.5
-	ball_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(ball_holder)
-	var ball := Panel.new()
-	ball.size = Vector2(22, 22)
-	ball.position = Vector2(d * 0.5 - 11.0, 14.0)
-	var bs := StyleBoxFlat.new()
-	bs.bg_color = Color("fff3d0")
-	bs.set_corner_radius_all(11)
-	bs.shadow_color = Color(1.0, 0.9, 0.6, 0.8)
-	bs.shadow_size = 8
-	ball.add_theme_stylebox_override("panel", bs)
-	ball.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ball_holder.add_child(ball)
-	# Золотая стрелка-указатель сверху.
-	var ptr := Polygon2D.new()
-	ptr.polygon = PackedVector2Array([Vector2(d * 0.5 - 18.0, -26.0), Vector2(d * 0.5 + 18.0, -26.0), Vector2(d * 0.5, 22.0)])
-	ptr.color = Color("f2c53d")
-	holder.add_child(ptr)
-	var cap := _label(caption, 30, GOLD, Rect2(0, 250.0 + d + 24.0, _game.VW, 44), HORIZONTAL_ALIGNMENT_CENTER)
-	layer.add_child(cap)
-	var total := 2.6
-	var turns := 3.0 + randf() * 2.0
-	var tw: Tween = holder.create_tween().set_parallel(true)
-	tw.tween_property(rim, "rotation", TAU * turns, total).from(0.0).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	tw.tween_property(ball_holder, "rotation", -TAU * (turns + 2.0), total).from(0.0).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	var left := total + 0.35
-	while left > 0.0 and is_instance_valid(holder):
-		await _game.get_tree().create_timer(0.05).timeout
-		left -= 0.05
-		if Input.is_key_pressed(KEY_ENTER) or Input.is_key_pressed(KEY_SPACE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-			break
-	if tw != null and tw.is_valid():
-		tw.kill()
-	if is_instance_valid(holder):
-		holder.queue_free()
-	if is_instance_valid(cap):
-		cap.queue_free()
-
-## «Колесо»: настоящее вращающееся колесо, затем показ результата. Возвращает {"reroll": bool}.
 func show_wheel_result(title: String, options: Array, can_reroll: bool) -> Dictionary:
-	var layer: Control = _open_pick_layer(title, "Колесо крутится…")
-	await spin_wheel_visual(layer)
-	if layer == null or not is_instance_valid(layer):
-		return {"reroll": false}
-	var n: int = options.size()
-	var w := 360.0
-	var gap := 40.0
-	var x0: float = (_game.VW - (float(n) * w + float(n - 1) * gap)) * 0.5
+	return await _duo_wheel(title, options, can_reroll, false)
+
+func _duo_wheel(title: String, options: Array, can_reroll: bool, choose: bool) -> Dictionary:
+	var n := options.size()
+	if n < 1 or n > 3: return {"index": 0, "reroll": false}
+	var sub := "Рука судьбы  ·  выбери один из отмеченных даров" if choose else ("Второе деление  ·  забери оба дара" if n == 2 else "Дар под золотой стрелкой")
+	var layer: Control = _open_pick_layer(title, sub)
+	var colors := [Color("ffd165"), Color("5de9fb"), Color("ef95ff")]
+	var center := Vector2(float(_game.VW) * 0.5 - 330, 532)
+	var disk := Node2D.new()
+	disk.name = "AncestorWheel"
+	disk.position = center
+	layer.add_child(disk)
+	var step := TAU / 12.0
+	var stop := randi_range(0, 11)
+	var slots := {}
+	var badges: Array[Label] = []
+	var sectors: Array[Polygon2D] = []
 	for i in n:
-		var opt: Dictionary = options[i]
-		var rarity: String = str(opt.get("rarity", "common"))
-		var col: Color = _game.RARITY_COLORS.get(rarity, Color("b45adf"))
-		var rect := Rect2(x0 + float(i) * (w + gap), 260.0, w, 360.0)
-		rect.size.y = 400.0
-		layer.add_child(_panel(rect, col, Color(0.05, 0.035, 0.1, 0.95)))
-		var wi: Dictionary = _option_icon(opt, col)
-		if wi.get("tex") != null:
-			layer.add_child(circle_icon(wi["tex"] as Texture2D, rect.position + Vector2(w * 0.5, 78.0), 120.0, col, bool(wi.get("framed", false))))
-		layer.add_child(_title(str(opt["name"]), 26, INK, Rect2(rect.position + Vector2(16, 148), Vector2(w - 32.0, 60))))
-		layer.add_child(_label(str(opt["desc"]), 19, TEXT, Rect2(rect.position + Vector2(16, 214), Vector2(w - 32.0, 170)), HORIZONTAL_ALIGNMENT_CENTER, true))
-	var ok := _button("ПРИНЯТЬ", GREEN, Rect2((_game.VW - 360.0) * 0.5 - (280.0 if can_reroll else 0.0), 700.0, 360.0, 60), 24)
-	ok.pressed.connect(func() -> void: picked.emit({"reroll": false}))
-	layer.add_child(ok)
+		var slot := (stop + roundi(12.0 * i / n)) % 12
+		slots[slot] = i
+		var ptr := Polygon2D.new()
+		ptr.color = colors[i]
+		ptr.position = center
+		ptr.rotation = TAU * i / n
+		ptr.polygon = PackedVector2Array([Vector2(-19,-289),Vector2(19,-289),Vector2(0,-241)])
+		ptr.z_index = 2
+		layer.add_child(ptr)
+	for j in 12:
+		var angle := step * j - PI / 2.0
+		var wedge := Polygon2D.new()
+		var pts := PackedVector2Array([Vector2.ZERO])
+		for q in 17:
+			pts.append(Vector2.from_angle(angle + (q / 16.0 - 0.5) * (step - 0.012)) * 268.0)
+		wedge.polygon = pts
+		wedge.color = Color("493464") if j % 2 else Color("2c2343")
+		disk.add_child(wedge)
+		sectors.append(wedge)
+		var label := _label(str(j+1), 23, GOLD, Rect2(Vector2.from_angle(angle)*211.0-Vector2(47,36),Vector2(94,72)),HORIZONTAL_ALIGNMENT_CENTER,true)
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.pivot_offset = label.size * 0.5
+		disk.add_child(label)
+		badges.append(label)
+	var medallion := TextureRect.new()
+	medallion.texture = _picture(WHEEL_TEX)
+	medallion.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	medallion.size = Vector2(278,278)
+	medallion.position = Vector2(-139,-139)
+	medallion.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	disk.add_child(medallion)
+	var end_angle := 5.0 * TAU - step * stop
+	var tw: Tween = layer.create_tween()
+	tw.tween_property(disk,"rotation",end_angle,2.5).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	var cap := _label("Колесо вращается…",28,GOLD,Rect2(center.x+345,460,570,90),HORIZONTAL_ALIGNMENT_CENTER)
+	layer.add_child(cap)
+	var released := false
+	while is_instance_valid(layer) and tw.is_running():
+		var down := Input.is_key_pressed(KEY_ENTER) or Input.is_key_pressed(KEY_SPACE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		if not down: released = true
+		if released and down: break
+		await _game.get_tree().process_frame
+	if not is_instance_valid(layer): return {"index": 0, "reroll": false}
+	if tw.is_valid(): tw.kill()
+	disk.rotation = -step * stop
+	cap.queue_free()
+	for label in badges: label.rotation = -disk.rotation
+	for slot in slots:
+		var idx: int = slots[slot]
+		var opt: Dictionary = options[idx]
+		var col: Color = colors[idx]
+		sectors[slot].color = col.darkened(0.58)
+		var icon: Dictionary = _option_icon(opt,col)
+		badges[slot].text = str(idx+1)
+		if icon.get("tex") != null:
+			var anchor := Vector2.from_angle(step*float(slot)-PI/2.0)
+			var badge := circle_icon(icon["tex"] as Texture2D, anchor*184.0, 60.0, col, bool(icon.get("framed",false)))
+			badge.pivot_offset = Vector2(30,30)
+			badge.rotation = -disk.rotation
+			disk.add_child(badge)
+			badges[slot].position = anchor*230.0 - badges[slot].size*0.5
+		badges[slot].add_theme_color_override("font_color", col)
+		var xx := center.x + 328.0
+		var yy := 498.0 - n * 84.0 + idx * 168.0
+		layer.add_child(_panel(Rect2(xx,yy,620,152),col))
+		layer.add_child(_label("СТРЕЛКА %d  /  %s" % [idx+1, opt["name"]],22,col,Rect2(xx+20,yy+12,580,40),HORIZONTAL_ALIGNMENT_LEFT,true))
+		layer.add_child(_label(str(opt["desc"]),19,TEXT,Rect2(xx+20,yy+55,405 if choose else 580,82),HORIZONTAL_ALIGNMENT_LEFT,true))
+		if choose:
+			var take := _button("ВЫБРАТЬ",col,Rect2(xx+435,yy+67,166,56),18)
+			take.pressed.connect(_duo_pick.bind(layer,idx,false))
+			layer.add_child(take)
+	if not choose:
+		var ok := _button("ЗАБРАТЬ ОБА" if n == 2 else "ЗАБРАТЬ ДАР",GREEN,Rect2(center.x+458,688,360,60),22)
+		ok.pressed.connect(_duo_pick.bind(layer,0,false))
+		layer.add_child(ok)
 	if can_reroll:
-		var rr := _button("ПЕРЕКРУТИТЬ (1 раз)", VIOLET, Rect2((_game.VW - 360.0) * 0.5 + 280.0, 700.0, 360.0, 60), 22)
-		rr.pressed.connect(func() -> void: picked.emit({"reroll": true}))
+		var rr := _button("КРУТИТЬ ЕЩЁ РАЗ",VIOLET,Rect2(center.x+458,772,360,60),20)
+		rr.pressed.connect(_duo_pick.bind(layer,0,true))
 		layer.add_child(rr)
 	var res: Dictionary = await picked
 	_close_pick_layer()
 	return res
+
+func _duo_pick(layer: Control, index: int, reroll: bool) -> void:
+	if not is_instance_valid(layer) or layer != _pick_layer or layer.has_meta("resolved"): return
+	layer.set_meta("resolved",true)
+	picked.emit({"index":index,"reroll":reroll})

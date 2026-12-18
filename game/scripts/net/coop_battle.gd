@@ -495,6 +495,9 @@ func on_game_over() -> void:
 
 ## Напарник отключился: если мы ждали его в конце хода, сразу начинаем ход врагов.
 func on_partner_left() -> void:
+	_phase_pass = false
+	_phase_shadow.clear()
+	_in_action = false
 	var was_ghost: bool = _fallen_local
 	var waiting: bool = _in_battle and _ended_local and not was_ghost
 	var in_fight: bool = _in_battle
@@ -523,7 +526,8 @@ func on_partner_left() -> void:
 		g.update_ui()
 		return
 	if waiting:
-		g.busy = false
+		_unghost()
+		g._sync_modal_battle_overlay()
 		await g._architecture_modules["combat"]._on_end_turn()
 
 

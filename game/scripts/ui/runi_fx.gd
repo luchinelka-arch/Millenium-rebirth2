@@ -59,6 +59,8 @@ var _dot: Texture2D = null
 var _t := 0.0
 var _blink_in := 3.0
 var _blink := 0.0
+var _duo_anim := ""
+var _duo_age := 1.0
 
 ## Создаёт и привязывает эффекты к спрайту. Возвращает узел (или null, если спрайт не нашёл кадры).
 static func attach(spr: AnimatedSprite2D, skin_id: String, eyes_on: bool = true) -> RuniFx:
@@ -206,6 +208,13 @@ func _process(delta: float) -> void:
 	if _sprite == null or not is_instance_valid(_sprite):
 		return
 	_t += delta
+	if _sprite.is_visible_in_tree():
+		if _duo_anim != str(_sprite.animation):
+			_duo_anim = str(_sprite.animation)
+			_duo_age = 0.0
+		if _duo_age < 0.5 or (_duo_anim == "walk" and not _skin.begins_with("eira_")):
+			_duo_age += delta
+			queue_redraw()
 	_place()
 	# Моргание: глаза на мгновение гаснут.
 	_blink_in -= delta
@@ -227,3 +236,78 @@ func _process(delta: float) -> void:
 	if _aura != null and _skin != "default":
 		var st: Array = STYLES[_skin]
 		_aura.modulate.a = float(st[3]) * (0.8 + 0.25 * sin(_t * 1.7))
+
+
+func _draw() -> void:
+	if not is_instance_valid(_sprite): return
+	if not _skin.begins_with("eira_"):
+		_runi_traces()
+		return
+	if _duo_age >= 0.46: return
+	if not _duo_anim in ["guard", "attack", "hurt", "cast"]: return
+	var t := _duo_age / 0.46
+	var center := BODY - (Vector2(250, 160) if _sprite.centered else Vector2.ZERO)
+	var tint: Color = STYLES[_skin][1]
+	tint.a = 0.82 * (1.0 - t)
+	var sign_x := -1.0 if _sprite.flip_h else 1.0
+	var start := PI if _sprite.flip_h else 0.0
+	if _duo_anim == "guard":
+		draw_arc(center, 98.0 + t * 28.0, start - 1.35, start + 1.35, 32, tint, 6.0, true)
+	elif _duo_anim == "hurt":
+		draw_arc(center, 26.0 + 112.0 * t, 0, TAU, 36, tint, 3.0, true)
+	else:
+		var angle := start + sign_x * (2.2 * t - 1.45)
+		draw_arc(center, 128.0, angle - 0.68, angle + 0.68, 30, tint, 7.0, true)
+	var count: int = int({"eira_dawn": 12, "eira_frost": 6, "eira_ember": 9, "eira_rose": 5, "eira_shadow": 7}.get(_skin, 4))
+	for j in count:
+		var dir := Vector2.RIGHT.rotated(TAU * j / count + t * sign_x)
+		var q := center + dir * (59 + t * 95)
+		if _skin in ["eira_frost", "eira_dawn"]:
+			draw_line(q, q + dir * (20 - 14 * t), tint, 3.0, true)
+		else:
+			draw_circle(q, 5.0 * (1.0 - t), tint)
+
+
+func _runi_traces() -> void:
+	var pos := BODY - (Vector2(250,160) if _sprite.centered else Vector2.ZERO)
+	var col: Color = STYLES[_skin][1]
+	var kind: String = str(STYLES[_skin][2])
+	var side := -1.0 if _sprite.flip_h else 1.0
+	if _duo_anim == "walk":
+		for i in 5:
+			var phase := fposmod(_t * 1.8 + i * 0.2, 1.0)
+			col.a = (1.0 - phase) * 0.7
+			var foot := pos + Vector2(-side * (16 + phase * 98), 119 - phase * 24 + sin(i * 4.0) * 6)
+			draw_circle(foot, 4.5 - phase * 3, col)
+		return
+	if _duo_age >= 0.46 or _duo_anim not in ["guard", "attack", "cast", "hurt"]: return
+	var t := _duo_age / 0.46
+	var angle := 0.0 if side > 0 else PI
+	col.a = 0.85 * (1.0 - t)
+	match _duo_anim:
+		"guard":
+			for r in [99.0,112.0]:
+				draw_arc(pos, float(r) + 14*t, angle-1.32, angle+1.32, 12, col, 4.0, true)
+		"hurt":
+			draw_arc(pos, 115.0 - t*73.0, 0.0, TAU, 32, col, 4.0, true)
+		_:
+			for j in 3:
+				var a := angle + side * (t * 2.35 - 1.2 - j * 0.19)
+				draw_arc(pos, 134.0 - 8*j, a-0.74, a+0.74, 26, col, 6.0 - 2*j, true)
+	var count := 6 if kind == "snow" else 10
+	for j in count:
+		var dir := Vector2.from_angle(TAU * j / count + side * t * 0.8)
+		var q := pos + dir * (52 + 103*t)
+		match kind:
+			"snow", "glints", "rays":
+				draw_line(q-dir*9, q+dir*13, col, 3.0, true)
+				draw_line(q-dir.orthogonal()*6, q+dir.orthogonal()*6, col, 2.0, true)
+			"bubbles", "coins":
+				draw_arc(q, 6.0 + (j%3), 0, TAU, 14, col, 2.5, true)
+				if kind == "coins": draw_line(q-Vector2(0,4),q+Vector2(0,4),col,2.0)
+			"embers", "ash":
+				draw_line(q, q+Vector2(4,-18*t), col, 4.0, true)
+			"petals", "shadow":
+				draw_arc(q, 8.0, dir.angle(), dir.angle()+PI, 8, col, 5.0, true)
+			_:
+				draw_circle(q, 5.0 * (1.0-t), col)

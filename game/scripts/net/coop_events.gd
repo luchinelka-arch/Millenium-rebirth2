@@ -212,7 +212,7 @@ func _open(idx: int, order: Array) -> void:
 	win.add_child(Kit.label(str(_ev["title"]), Vector2(100, 34), Vector2(pw - 200.0, 50), 32, Kit.GOLD_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false))
 	var desc: Label = Kit.label(str(_ev["desc"]), Vector2(70, 92), Vector2(pw - 140.0, 120), 19, Kit.PARCH_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	win.add_child(desc)
+	Kit.readable(win, desc)
 	Kit.divider(win, 222.0, 680.0, accent)
 	win.add_child(Kit.label(_hint_for(str(_ev["rule"])), Vector2(70, 232), Vector2(pw - 140.0, 30), 16, Kit.VIOLET_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false))
 
@@ -241,7 +241,8 @@ func _build_choice(g: Variant, win: Panel, pw: float) -> void:
 		b.text = str(choices[int(_order[pos_i])])
 		b.position = Vector2((pw - btn_w) * 0.5, y0 + float(pos_i) * step)
 		b.size = Vector2(btn_w, 62)
-		b.clip_text = true
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.tooltip_text = b.text
 		b.add_theme_font_size_override("font_size", 21)
 		g._style_clean_gothic_button(b, Color("a98bdb"))
 		b.pressed.connect(_on_pick.bind(pos_i))

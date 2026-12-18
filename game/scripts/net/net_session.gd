@@ -12,7 +12,7 @@ signal port_result(verdict: String, address: String, details: String)
 
 const PORT := 24565
 const MAX_PLAYERS := 2
-const PROTOCOL := 3
+const PROTOCOL := 5
 const COOP_SAVE_PATH := "user://runi_coop.save"
 const PROFILE_PATH := "user://coop_profile.cfg"
 const NICK_MAX := 16
@@ -57,6 +57,24 @@ var _port_gen := 0
 var _port_wanted := false
 var _votes: Dictionary = {}
 var _authorized := false
+var route_committed := false
+var waiting_for_map := false
+var reward_pending := false
+var leaving_pair := false
+var lobby_done := false
+
+func _save_between_rooms() -> void:
+	var root_game: Variant = _main()
+	if in_run and root_game != null and root_game.player_race != "" and not root_game.run_finished:
+		root_game.save_run_file()
+
+func _clear_pair_state() -> void:
+	waiting_for_map = false
+	route_committed = false
+	reward_pending = false
+	leaving_pair = false
+	lobby_done = false
+
 var _pending_map_peer := 0
 var _pending_map_biome := -1
 var _status: Label = null
@@ -488,18 +506,29 @@ func _rpc_start_resume(id: String) -> void:
 ## Хозяин НЕ рвёт связь, пока напарник не подтвердит, что его файл сохранения записан
 ## (раньше хозяин закрывал сеть через 0,35 с, а гость сохранялся через 0,6 с и терял карты).
 var _save_ack_received := false
+var _save_declined := false
 
 func leave_to_lobby_saving() -> void:
-	if not in_run:
+	if not in_run or leaving_pair:
 		return
+	if reward_pending:
+		toast("Сначала заверши выбор награды.", 3.0)
+		return
+	leaving_pair = true
+	_save_between_rooms()
 	if _peer != null and players.size() >= MAX_PLAYERS:
 		_save_ack_received = false
+		_save_declined = false
 		rpc("_rpc_partner_to_lobby")
 		# ждём подтверждения до 4 секунд; без ответа (старая версия игры, обрыв) выходим как раньше
 		var waited := 0.0
-		while not _save_ack_received and waited < 4.0:
+		while not _save_ack_received and not _save_declined and in_run and waited < 4.0:
 			await get_tree().create_timer(0.1).timeout
 			waited += 0.1
+		if _save_declined or (not _save_ack_received and coop_active()):
+			leaving_pair = false
+			toast("Нет подтверждения. Дождись напарника и повтори выход.", 4.0)
+			return
 		# небольшая пауза, чтобы последний пакет дошёл до напарника до закрытия сессии
 		await get_tree().create_timer(0.25).timeout
 	_go_lobby_saved()
@@ -509,24 +538,34 @@ func leave_to_lobby_saving() -> void:
 func _rpc_partner_to_lobby() -> void:
 	if not in_run:
 		return
+	if reward_pending:
+		rpc_id(multiplayer.get_remote_sender_id(), "_rpc_reward_busy")
+		return
+	leaving_pair = true
 	toast("Напарник вышел в лобби. Забег сохранён.", 3.0)
 	# Сначала записываем файл прямо сейчас и подтверждаем хозяину, потом уходим на титульный экран.
 	var g: Variant = _main()
 	if g != null:
 		g.save_run_file()
-	if _peer != null and not is_host():
-		rpc_id(1, "_rpc_save_ack")
+	if _peer != null:
+		rpc_id(multiplayer.get_remote_sender_id(), "_rpc_save_ack")
 	await get_tree().create_timer(0.3).timeout
 	_go_lobby_saved()
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func _rpc_reward_busy() -> void:
+	if leaving_pair and players.has(multiplayer.get_remote_sender_id()): _save_declined = true
+
+@rpc("any_peer", "call_remote", "reliable")
 func _rpc_save_ack() -> void:
-	if is_host():
+	if leaving_pair and players.has(multiplayer.get_remote_sender_id()):
 		_save_ack_received = true
 
 
 func _go_lobby_saved() -> void:
+	if lobby_done or not in_run: return
+	lobby_done = true
 	var g: Variant = _main()
 	if g == null:
 		return
@@ -538,6 +577,7 @@ func _go_lobby_saved() -> void:
 
 
 func end_session() -> void:
+	_clear_pair_state()
 	solo_battle = false
 	var pk_end: Node = peek()
 	if pk_end != null:
@@ -590,6 +630,8 @@ func _on_connection_failed() -> void:
 
 
 func _on_server_disconnected() -> void:
+	_save_between_rooms()
+	if leaving_pair: return
 	var was_running: bool = in_run
 	players.clear()
 	players_changed.emit()
@@ -606,6 +648,9 @@ func _on_server_disconnected() -> void:
 
 
 func _on_peer_disconnected(id: int) -> void:
+	if not players.has(id): return
+	_save_between_rooms()
+	if leaving_pair: return
 	var pname: String = "Партнёр"
 	if players.has(id):
 		pname = str(players[id].get("name", "Партнёр"))
@@ -789,9 +834,14 @@ func _host_set_race(id: int, rname: String, skin: String = "default") -> void:
 
 ## Вызывается из _travel_to. true — клик превращён в голос, сам переход пока не делаем.
 func intercept_travel(kind: String, tier: int, idx: int) -> bool:
+	if in_run and reward_pending and not _authorized:
+		toast("Заверши выбор награды перед переходом.", 3.0)
+		return true
 	if not in_run or _peer == null or _authorized or players.size() < 2:
 		return false
 	var g: Variant = _main()
+	if route_committed: return true
+	route_committed = true
 	var title: String = kind
 	if g != null:
 		title = str(g._map_kind_title(kind))
@@ -861,6 +911,11 @@ func _check_votes() -> void:
 ## Напарник ушёл: снимаем всё, что могло ждать его ответа (монета, общее событие, ожидание карты, голоса),
 ## чтобы игра не зависала. Вызывается при отключении любой стороны.
 func release_waits(reason: String = "") -> void:
+	if waiting_for_map:
+		waiting_for_map = false
+		var map_game: Variant = _main()
+		if map_game != null and in_run and not leaving_pair: map_game.call_deferred("show_map")
+	route_committed = false
 	_coin_active = false
 	_coin_sides.clear()
 	_coin_votes.clear()
@@ -1009,6 +1064,8 @@ func _rpc_toast(text: String, secs: float) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _rpc_go(kind: String, tier: int, idx: int) -> void:
+	route_committed = false
+	if not in_run or leaving_pair: return
 	var g: Variant = _main()
 	if g == null:
 		return
@@ -1034,6 +1091,7 @@ func _map_is_valid(g: Variant) -> bool:
 
 ## Вызывается в начале show_map. true — карту рисовать пока нельзя: ждём её у хозяина.
 func map_gate() -> bool:
+	waiting_for_map = false
 	if not in_run or _peer == null or players.size() < 2:
 		return false
 	var g: Variant = _main()
@@ -1044,6 +1102,7 @@ func map_gate() -> bool:
 		return false
 	if _map_is_valid(g):
 		return false
+	waiting_for_map = true
 	toast("Ждём карту от хозяина…", 30.0)
 	rpc_id(1, "_rpc_request_map", int(g.biome_index()))
 	return true
@@ -1081,6 +1140,8 @@ func _send_map(id: int, g: Variant) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_map(bm: Dictionary, taken: Array) -> void:
+	if not waiting_for_map or not in_run: return
+	waiting_for_map = false
 	var g: Variant = _main()
 	if g == null:
 		return
@@ -1104,7 +1165,7 @@ func _build_hud() -> void:
 
 	# Плашка коопа: компактная, слева под «Этаж/Биом» (справа её закрывали шестерёнка и список врагов).
 	_status = Label.new()
-	_status.position = Vector2(10.0, 58.0)
+	_status.position = Vector2(292.0, 12.0)
 	_status.custom_minimum_size = Vector2(0.0, 26.0)
 	_status.size = Vector2(250.0, 26.0)
 	_status.clip_text = true

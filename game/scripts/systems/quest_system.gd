@@ -8,6 +8,7 @@ const DIFF_WORDS := ["", "ЛЁГКОЕ", "НЕПРОСТОЕ", "ОПАСНОЕ"]
 const DIFF_COLORS := [Color("cdb2f2"), Color("8fd19a"), Color("e0bd79"), Color("e2737b")]
 
 func show_quests_panel() -> void:
+	if NetSession.in_run and (NetSession.route_committed or NetSession.leaving_pair or _game._traveling): return
 	if _game.settings_panel and is_instance_valid(_game.settings_panel): return
 	var board_mod = _game._architecture_modules.get("quest_board")
 	if board_mod == null: return
@@ -133,7 +134,7 @@ func _make_quest_row(q: Dictionary, _active: bool) -> Button:
 	row.add_child(foot)
 	if done:
 		row.pressed.connect(func() -> void:
-			row.disabled = true
+			if not NetSession.in_run: row.disabled = true
 			_game._claim_quest_reward(q))
 	else:
 		row.tooltip_text = "Поручение спутника: идёт, пока ты поднимаешься по этажам."
@@ -235,6 +236,9 @@ func _make_taken_scroll(parent: Control, d: Dictionary, pos: Vector2, w: float, 
 		btn.size = Vector2(w - 60.0, 50)
 		_game._style_clean_gothic_button(btn, Kit.GOLD)
 		btn.pressed.connect(func() -> void:
+			if NetSession.in_run:
+				_game._claim_quest_reward(d)
+				return
 			btn.disabled = true
 			_coin_burst(holder)
 			var ftw: Tween = holder.create_tween()
@@ -406,6 +410,9 @@ func _update_companion_quests() -> void:
 			_game.save_run_file()
 
 func _claim_quest_reward(q: Dictionary) -> void:
+	if NetSession.in_run and (NetSession.reward_pending or NetSession.route_committed or NetSession.leaving_pair or _game._traveling or _game._is_mid_battle_checkpoint() or (NetSession.battle() != null and NetSession.battle().active())):
+		NetSession.toast("Награда останется в журнале. Забери её между боями до выбора пути.", 4.0)
+		return
 	# КВЕСТЫ: награда выдаётся нажатием на выполненный квест
 	var qid = str(q["id"])
 	var st: Dictionary = _game.active_quests.get(qid, {})
@@ -453,9 +460,15 @@ func _claim_quest_reward(q: Dictionary) -> void:
 	if steps.is_empty():
 		_game.show_quests_panel()
 	else:
+		var paired: bool = NetSession.in_run
+		var origin: String = NetSession.run_id
+		NetSession.reward_pending = paired
 		picker.run(str(q.get("name", "Поручение")), steps, func() -> void:
+			if paired and (not NetSession.in_run or NetSession.run_id != origin): return
+			NetSession.reward_pending = false
 			_game.save_run_file()
-			_game.show_quests_panel())
+			_game._sync_modal_battle_overlay()
+			if not paired: _game.show_quests_panel())
 func _mark_enemy_seen(enemy_name_value: String) -> void:
 	var clean_name = enemy_name_value.replace("Элитный ", "").replace("Мутировавший ", "")
 	if not _game.meta.has("enemies_seen") or not (_game.meta["enemies_seen"] is Array): _game.meta["enemies_seen"] = []
