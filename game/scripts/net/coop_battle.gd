@@ -692,3 +692,75 @@ func _rpc_run_over() -> void:
 	if g != null and not g.run_finished:
 		NetSession.toast("Напарник пал. Забег окончен.", 4.0)
 		g.game_over()
+
+
+# Локальные кнопки гостя не входят в сетевой снимок врагов.
+var _hand_check_delay := 0.0
+var _retry_hand: Array = []
+
+func _process(delta: float) -> void:
+	if not _in_battle: return
+	_hand_check_delay -= delta
+	if _hand_check_delay > 0.0: return
+	_hand_check_delay = 0.35
+	_repair_guest_hand()
+
+func _repair_guest_hand() -> void:
+	if not active() or NetSession.is_host() or not _ready_for_snapshots: return
+	if _dead_local or _fallen_local or _ended_local or _in_action or _phase_pass: return
+	var g: Variant = _g()
+	if not is_instance_valid(g) or g.busy or g.run_finished or g.player_hp <= 0 or g._traveling: return
+	if g.hand.is_empty() or g.enemies.is_empty() or g._all_enemies_dead(): return
+	if g._target_selection_active or not g._modal_battle_visibility_snapshot.is_empty(): return
+	for panel in [g.settings_panel, g.settings_window_layer, g.relic_discovery_layer, g.map_layer]:
+		if is_instance_valid(panel) and panel.visible and not panel.is_queued_for_deletion(): return
+	if not is_instance_valid(g.hand_box) or not is_instance_valid(g.hand_strip): return
+	if not is_instance_valid(g.end_btn) or not g.end_btn.is_visible_in_tree() or g.end_btn.disabled: return
+	var box: Control = g.hand_box
+	var strip: Control = g.hand_strip
+	box.show()
+	strip.show()
+	box.modulate.a = 1.0
+	strip.modulate.a = 1.0
+	var found := {}
+	var visible_cards := 0
+	for child in strip.get_children():
+		if not (child is Button) or child.is_queued_for_deletion(): continue
+		var button := child as Button
+		var idx := int(button.get_meta("hand_card_index", -1))
+		if idx < 0 or idx >= g.hand.size() or not button.is_visible_in_tree(): continue
+		if button.disabled or button.modulate.a <= 0.01 or button.pressed.get_connections().is_empty(): continue
+		found[idx] = true
+		if button.get_global_rect().intersects(box.get_global_rect()): visible_cards += 1
+	if found.size() == g.hand.size() and visible_cards > 0:
+		_retry_hand.clear()
+		return
+	if _retry_hand == g.hand:
+		_guest_text_hand(g, box, strip)
+		return
+	_retry_hand = g.hand.duplicate()
+	# Только перерисовка: не меняем энергию, колоду, сброс и пепел.
+	g.refresh_hand()
+
+func _guest_text_hand(g: Variant, box: Control, strip: Control) -> void:
+	for old in strip.get_children(): old.queue_free()
+	var w := maxf(320.0, float(g.VW) - 600.0)
+	box.size = Vector2(w, 270.0)
+	box.position = Vector2((float(g.VW) - w) * 0.5, float(g.VH) - 290.0)
+	var step := clampf(w / float(g.hand.size()), 125.0, 185.0)
+	strip.custom_minimum_size = Vector2(maxf(w, step * g.hand.size()), 240.0)
+	strip.size = strip.custom_minimum_size
+	for i in g.hand.size():
+		var card := str(g.hand[i])
+		var info: Dictionary = g.card_info(card)
+		var btn := Button.new()
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn.clip_text = true
+		btn.position = Vector2(step * i, 5)
+		btn.size = Vector2(step - 4, 230)
+		btn.text = "%s  ·  %d\n%s" % [card, 0 if g.all_cards_free or g.next_card_free else int(info.get("cost", 0)), str(info.get("desc", ""))]
+		btn.set_meta("hand_card_index", i)
+		btn.pressed.connect(g._on_hand_card_pressed.bind(i))
+		btn.gui_input.connect(g._on_hand_card_gui_input.bind(i))
+		strip.add_child(btn)
+	box.set_deferred("scroll_horizontal", 0)
