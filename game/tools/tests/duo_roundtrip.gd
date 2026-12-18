@@ -30,7 +30,7 @@ func _hand_debug() -> String:
 	if is_instance_valid(game.hand_strip):
 		for child in game.hand_strip.get_children():
 			var idx := int(child.get_meta("hand_card_index", -1)) if child.has_meta("hand_card_index") else -1
-			var connections := child.pressed.get_connections().size() if child is Button else -1
+			var connections: int = child.pressed.get_connections().size() if child is Button else -1
 			var rect_text := str(child.get_global_rect()) if child is Control else "no-rect"
 			parts.append("%s idx=%d queued=%s tree=%s visible=%s disabled=%s alpha=%.2f conn=%d rect=%s" % [
 				child.get_class(), idx, str(child.is_queued_for_deletion()), str(child.is_inside_tree()),
