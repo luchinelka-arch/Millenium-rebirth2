@@ -39,10 +39,14 @@ func _hand_debug() -> String:
 				float(child.modulate.a) if child is CanvasItem else 0.0, connections, str(intersects_box), rect_text])
 	var viewport_text := str(game.get_viewport_rect()) if game != null else "none"
 	var box_rect_text := str(game.hand_box.get_global_rect()) if is_instance_valid(game.hand_box) else "none"
+	var box_size_text := str(game.hand_box.size) if is_instance_valid(game.hand_box) else "none"
+	var box_scale_text := str(game.hand_box.scale) if is_instance_valid(game.hand_box) else "none"
+	var box_transform_text := str(game.hand_box.get_global_transform()) if is_instance_valid(game.hand_box) else "none"
+	var box_parent_text := str(game.hand_box.get_parent().get_path()) if is_instance_valid(game.hand_box) and game.hand_box.get_parent() != null else "none"
 	var strip_rect_text := str(game.hand_strip.get_global_rect()) if is_instance_valid(game.hand_strip) else "none"
-	return "hand=%s deck=%d discard=%d exhaust=%d VW=%.1f VH=%.1f viewport=%s box_rect=%s strip_rect=%s box_valid=%s box_visible=%s strip_valid=%s strip_visible=%s end_visible=%s end_disabled=%s panel={%s} children={%s}" % [
+	return "hand=%s deck=%d discard=%d exhaust=%d VW=%.1f VH=%.1f viewport=%s box_rect=%s box_size=%s box_scale=%s box_transform=%s box_parent=%s strip_rect=%s box_valid=%s box_visible=%s strip_valid=%s strip_visible=%s end_visible=%s end_disabled=%s panel={%s} children={%s}" % [
 		JSON.stringify(game.hand), game.deck.size(), game.discard.size(), game.exhaust_pile.size(), float(game.VW), float(game.VH),
-		viewport_text, box_rect_text, strip_rect_text,
+		viewport_text, box_rect_text, box_size_text, box_scale_text, box_transform_text, box_parent_text, strip_rect_text,
 		str(is_instance_valid(game.hand_box)), str(game.hand_box.is_visible_in_tree()) if is_instance_valid(game.hand_box) else "false",
 		str(is_instance_valid(game.hand_strip)), str(game.hand_strip.is_visible_in_tree()) if is_instance_valid(game.hand_strip) else "false",
 		str(game.end_btn.is_visible_in_tree()) if is_instance_valid(game.end_btn) else "false",
