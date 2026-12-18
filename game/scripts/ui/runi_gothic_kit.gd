@@ -283,3 +283,14 @@ static func readable(parent: Control, text_label: Label) -> void:
 	text_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pane.add_child(text_label)
+
+static func crest(parent: Control, key: String, at: Vector2) -> void:
+	var seal := TextureRect.new()
+	seal.texture = load("res://assets/ui/duo/%s.png" % key)
+	seal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	seal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	seal.position = at
+	seal.size = Vector2(36,36)
+	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	seal.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	parent.add_child(seal)

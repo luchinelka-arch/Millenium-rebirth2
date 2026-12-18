@@ -27,6 +27,16 @@ func _initialize() -> void:
 		if not ResourceLoader.exists(art) or load(art) == null: failures += 1
 	for k in ["journal", "talents", "inventory", "relics", "deck", "potions", "companions", "bestiary", "achievements"]:
 		if load("res://assets/ui/duo/%s.png" % k) == null: failures += 1
+	var factory := preload("res://scripts/ui/game_icon_art_factory.gd").new()
+	var assets := {}
+	for key in Catalog.CARDS:
+		var file := factory._card_art_file(Catalog.CARDS[key],str(key))
+		var path := ("res://assets/ember/%s.webp" if file.begins_with("glyph_") else "res://dark_fantasy_card_pack/illustrations/%s.png") % file
+		if file == "" or not ResourceLoader.exists(path) or assets.has(file):
+			push_error("Карта: %s, рисунок: %s" % [key, file])
+			failures += 1
+		assets[file] = true
+	if assets.size() != Catalog.CARDS.size(): failures += 1
 	if count != 48: failures += 1
 	print("DUO cards=", count, " failures=", failures)
 	quit(0 if failures == 0 else 1)

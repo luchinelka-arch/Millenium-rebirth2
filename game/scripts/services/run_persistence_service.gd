@@ -63,8 +63,8 @@ func unlock_achievement(id: String) -> void:
 	var hall_hook = _game._architecture_modules.get("hall")
 	if hall_hook != null and hall_hook.has_method("on_achievement"):
 		hall_hook.on_achievement(id)
-	if _game.player_visual and is_instance_valid(_game.player_visual):
-		_game.float_text(Vector2(_game.VW/2 - 130, _game.VH*0.22), "Достижение: " + str(_game.ACHIEVEMENTS[id]["name"]), Color(1, 0.9, 0.4))
+	var notice: Variant = _game._architecture_modules.get("ui_notices")
+	if notice != null: notice.show_banner(str(_game.ACHIEVEMENTS[id]["name"]), "ДОСТИЖЕНИЕ ПОЛУЧЕНО")
 func _is_mid_battle_checkpoint() -> bool:
 	# Не полагаемся на busy: он может быть true во время анимации вражеского хода.
 	# Живые враги + видимая боевая панель означают, что бой ещё не завершён.

@@ -492,6 +492,7 @@ func show_talent_tree(race_override: String = "", read_only_preview: bool = fals
 	title.size = Vector2(1060, 36)
 	title.add_theme_font_size_override("font_size", 23)
 	title.add_theme_color_override("font_color", Color("e4d4ff"))
+	preload("res://scripts/ui/runi_gothic_kit.gd").crest(title,"talents",Vector2(-43,0))
 	panel.add_child(title)
 	var status = Label.new()
 	status.text = ("Раса: %s     Наследие: %s     ПРЕДПРОСМОТР ДО ВЫБОРА" % [display_race, heritage] if read_only_preview else "Раса: %s     Свободные очки: %d     Вложено: %d     Корона: %s" % [display_race, int(progress["points"]), int(progress["spent"]), "получена" if bool(progress["crown"]) else "не получена"])
@@ -1143,6 +1144,7 @@ func _show_race_talent_preview(rname: String, owner_overlay: Control) -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 23)
 	title.add_theme_color_override("font_color", Color("efd0a0"))
+	preload("res://scripts/ui/runi_gothic_kit.gd").crest(title,"talents",Vector2(0,0))
 	panel.add_child(title)
 	var hint = Label.new()
 	hint.text = "Все ветви наследия и эффекты, которые можно открыть после выбора расы."

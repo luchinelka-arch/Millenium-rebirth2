@@ -12,7 +12,7 @@ signal port_result(verdict: String, address: String, details: String)
 
 const PORT := 24565
 const MAX_PLAYERS := 2
-const PROTOCOL := 5
+const PROTOCOL := 6
 const COOP_SAVE_PATH := "user://runi_coop.save"
 const PROFILE_PATH := "user://coop_profile.cfg"
 const NICK_MAX := 16

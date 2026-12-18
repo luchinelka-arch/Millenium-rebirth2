@@ -71,6 +71,7 @@ static func attach(spr: AnimatedSprite2D, skin_id: String, eyes_on: bool = true)
 		old.queue_free()
 	var fx := RuniFx.new()
 	fx.name = "RuniFx"
+	fx.add_to_group("hero_embers")
 	fx._sprite = spr
 	fx._skin = skin_id if STYLES.has(skin_id) else "default"
 	fx.z_index = 1
@@ -207,6 +208,8 @@ func _place() -> void:
 func _process(delta: float) -> void:
 	if _sprite == null or not is_instance_valid(_sprite):
 		return
+	visible = _sprite.is_visible_in_tree() and not get_tree().has_group("reading_book")
+	if not visible: return
 	_t += delta
 	if _sprite.is_visible_in_tree():
 		if _duo_anim != str(_sprite.animation):

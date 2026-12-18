@@ -156,6 +156,8 @@ func show_compendium() -> void:
 	_grid.add_theme_constant_override("h_separation", int(PAGE_GAP))
 	_grid.add_theme_constant_override("v_separation", int(PAGE_GAP))
 	scroll.add_child(_grid)
+	_grid.sort_children.connect(_paint_nearby)
+	scroll.get_v_scroll_bar().value_changed.connect(func(_value): _paint_nearby())
 
 	# Правая колонка — описание выбранной карты
 	var side := Panel.new()
@@ -180,7 +182,31 @@ func show_compendium() -> void:
 	panel.add_child(close)
 	_rebuild()
 
+var _paint_list: Array = []
+var _paint_queued := false
+func _paint_nearby() -> void:
+	if _paint_queued or not is_instance_valid(_grid) or not _grid.is_inside_tree(): return
+	_paint_queued = true
+	_game.get_tree().process_frame.connect(_draw_slice, CONNECT_ONE_SHOT)
+
+func _draw_slice() -> void:
+	_paint_queued = false
+	if not is_instance_valid(_grid) or not _grid.is_visible_in_tree(): return
+	var window := (_grid.get_parent() as Control).get_global_rect().grow(200)
+	var budget := 6
+	for record in _paint_list:
+		var cell: Control = record[0]
+		if not is_instance_valid(cell) or cell.get_child_count() != 0: continue
+		if not window.intersects(cell.get_global_rect()): continue
+		var view := _make_slot(str(record[1]),bool(record[2]))
+		cell.add_child(view)
+		budget -= 1
+		if budget <= 0:
+			_paint_nearby()
+			return
+
 func _rebuild() -> void:
+	_paint_list.clear()
 	if _grid == null or not is_instance_valid(_grid): return
 	for ch in _grid.get_children():
 		ch.queue_free()
@@ -196,7 +222,13 @@ func _rebuild() -> void:
 		if discovered: found += 1
 		if _filter != "all" and group != _filter: continue
 		shown += 1
-		_grid.add_child(_make_slot(cname, discovered))
+		var cell := Control.new()
+		cell.custom_minimum_size = CARD_SIZE
+		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_grid.add_child(cell)
+		_paint_list.append([cell,cname,discovered])
+	_paint_nearby()
+	_grid.queue_sort()
 	var group_total := 0
 	var group_found := 0
 	for cname in all_cards:
@@ -211,6 +243,7 @@ func _rebuild() -> void:
 func _make_slot(cname: String, discovered: bool) -> Control:
 	var holder := Control.new()
 	holder.custom_minimum_size = CARD_SIZE
+	holder.size = CARD_SIZE
 	if discovered:
 		var frame: Button = _game.make_card_frame(_game.card_info(cname), cname, false, CARD_SIZE)
 		frame.position = Vector2.ZERO

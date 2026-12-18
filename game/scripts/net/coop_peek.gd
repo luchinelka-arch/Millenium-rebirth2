@@ -175,20 +175,22 @@ func _process(delta: float) -> void:
 # ------------------------------------------------------------------ разыгранные карты
 
 ## Вызывается из play_card: моя карта и цель уходят напарнику.
-func announce_card(card: String, target_name: String) -> void:
+func announce_card(card: String, target_name: String, target_idx: int = -1) -> void:
 	if not _on():
 		return
-	rpc("_rpc_card", card, target_name)
+	rpc("_rpc_card", card, target_name, target_idx)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_card(card: String, target_name: String) -> void:
+func _rpc_card(card: String, target_name: String, target_idx: int = -1) -> void:
 	if not _on():
 		return
 	var g: Variant = _g()
 	if g == null:
 		return
-	var info: Dictionary = g.card_info(card) if g.CARDS.has(card) else {}
+	if not g.CARDS.has(card) and not g.CARDS.has(card.trim_suffix("+")): return
+	var info: Dictionary = g.card_info(card)
+	if target_idx >= -1 and target_idx < g.enemies.size(): g._architecture_modules["deck"].cast_cue(info,target_idx,true)
 	_play_title.text = "%s: %s" % [_partner_name(), card]
 	_play_target.text = ("Цель: %s" % target_name) if target_name != "" else _describe_card(info)
 	var tex: Texture2D = null

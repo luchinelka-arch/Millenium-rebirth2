@@ -158,6 +158,30 @@ func _choose_discard_cards(amount: int) -> void:
 	_game.refresh_hand()
 	_game.update_ui()
 
+const EmberCast = preload("res://scripts/ember_cast.gd")
+func cast_cue(info: Dictionary, target: int, partner: bool) -> void:
+	if not is_instance_valid(_game.player_visual) or not _game.player_visual.is_visible_in_tree(): return
+	var actor: Node2D = _game.player_visual
+	if partner:
+		actor = actor.get_node_or_null("CoopPartnerFigure") as Node2D
+		if actor == null: return
+	var start: Vector2 = actor.global_position - Vector2(0,98 if partner else 126)
+	var school := EmberCast.school(info)
+	var ends: Array[Vector2] = []
+	if info.has("dmg") or info.has("poison") or info.has("burn") or info.has("chill") or info.has("vuln") or info.get("multi",false):
+		for idx in _game.enemies.size():
+			if not info.get("multi",false) and target >= 0 and idx != target: continue
+			var foe: Dictionary = _game.enemies[idx]
+			var body: Node2D = foe.get("visual") as Node2D
+			if is_instance_valid(body) and int(foe.get("hp",0)) > 0:
+				ends.append(body.global_position-Vector2(0,107))
+				if not info.get("multi",false): break
+	if ends.is_empty(): ends.append(start)
+	for end_point in ends:
+		var burst := EmberCast.new()
+		_game.add_child(burst)
+		burst.launch(start,end_point,school)
+
 func play_card(i: int, forced_target_index: int = -1) -> void:
 	if _game.busy or i < 0 or i >= _game.hand.size(): return
 	var card: String = str(_game.hand[i])
@@ -194,6 +218,7 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 		if card_flight_ghost != null and is_instance_valid(card_flight_ghost) and drop_from.x >= 0.0:
 			card_flight_ghost.global_position = drop_from
 	_game.energy -= cost
+	cast_cue(info,selected_target_index,false)
 	# Кооп: напарник видит, какую карту я разыграл и по кому
 	if NetSession.coop_active():
 		var peek_node: Node = NetSession.peek()
@@ -203,7 +228,7 @@ func play_card(i: int, forced_target_index: int = -1) -> void:
 				target_title = str(_game.enemies[selected_target_index].get("name", "враг"))
 			elif bool(info.get("multi", false)):
 				target_title = "все враги"
-			peek_node.announce_card(card, target_title)
+			peek_node.announce_card(card, target_title, selected_target_index)
 	if _game.next_card_free: _game.next_card_free = false
 	if _game.player_crown_first_card_free and not _game.race_crown_card_used: _game.race_crown_card_used = true
 	_game.hand.remove_at(i)

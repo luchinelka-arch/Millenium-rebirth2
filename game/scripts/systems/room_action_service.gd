@@ -1146,6 +1146,9 @@ func _build_dark_shop_door(overlay: Control) -> void:
 
 func _event_scene_texture(event_data: Dictionary) -> Texture2D:
 	var event_title = str(event_data.get("title", "")).to_lower()
+	if event_data.has("scene"): return load("res://assets/ember/room%d.webp" % clampi(int(event_data["scene"]),0,3))
+	for hint in [["вод",0],["колод",0],["куз",1],["огн",1],["книг",2],["архив",2],["лес",3],["дерев",3]]:
+		if event_title.contains(hint[0]): return load("res://assets/ember/room%d.webp" % hint[1])
 	if event_title.contains("знам") or event_title.contains("флаг"):
 		return _game.EVENT_RUINS_ART
 	if event_title.contains("торгов") or event_title.contains("купец") or event_title.contains("лавк") or event_title.contains("гадал"):
@@ -1214,7 +1217,13 @@ func show_event_room() -> void:
 	var coop_ev: Node = NetSession.coop_events() if NetSession.coop_active() else null
 	if coop_ev != null and coop_ev.try_show():
 		return
-	var ev: Dictionary = _game.EVENTS[randi() % _game.EVENTS.size()]
+	var bag: Array = _game.run_stats.get("encounter_bag", [])
+	if bag.is_empty():
+		bag = range(_game.EVENTS.size())
+		bag.shuffle()
+	var key := clampi(int(bag.pop_back()),0,_game.EVENTS.size()-1)
+	_game.run_stats["encounter_bag"] = bag
+	var ev: Dictionary = _game.EVENTS[key]
 	var overlay = ColorRect.new()
 	overlay.name = "ReadableEventDialogueOverlay"
 	overlay.size = Vector2(_game.VW, _game.VH)
@@ -1226,7 +1235,7 @@ func show_event_room() -> void:
 		if _game.settings_panel == overlay:
 			_game.settings_panel = null)
 	_bind_room_escape_action(overlay)
-	_game._add_scene_backdrop(overlay, _game._event_scene_texture(ev), 0.62)
+	_game._add_scene_backdrop(overlay, _game._event_scene_texture(ev), 0.42)
 	var amb_ev = _game._architecture_modules.get("ambient_fx")
 	if amb_ev != null: amb_ev.decorate_event(overlay)
 
@@ -2288,12 +2297,44 @@ func show_chest_room() -> void:
 	tray_style.set_corner_radius_all(14)
 	tray.add_theme_stylebox_override("panel", tray_style)
 	overlay.add_child(tray)
-	_game._animate_modal_entrance(tray, 0.05)
+	tray.modulate.a = 0.0
+	var vault := TextureRect.new()
+	vault.texture = preload("res://assets/ember/closed.png")
+	vault.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vault.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	vault.size = Vector2(310,230)
+	vault.pivot_offset = vault.size * 0.5
+	vault.position = overlay.size*0.5 - vault.pivot_offset
+	vault.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(vault)
+	var opening := vault.create_tween()
+	opening.tween_property(vault,"scale",Vector2(1.08,0.92),0.24)
+	opening.tween_callback(func(): vault.texture = preload("res://assets/ember/open.png"))
+	opening.tween_property(vault,"scale",Vector2.ONE,0.14).set_trans(Tween.TRANS_BACK)
+	opening.tween_property(vault,"position:y",float(_game.VH)-220.0,0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	opening.parallel().tween_property(vault,"scale",Vector2.ONE*0.54,0.48)
+	opening.parallel().tween_property(tray,"modulate:a",1.0,0.42)
+	var flight := func(btn: Button, slot: int) -> void:
+		var end_pos := btn.position
+		btn.pivot_offset = btn.size/2
+		btn.position = overlay.size * 0.5 - btn.pivot_offset
+		btn.scale = Vector2.ONE*0.09
+		btn.modulate.a = 0
+		btn.rotation = (slot-1)*0.28
+		btn.disabled = true
+		var fly := btn.create_tween()
+		fly.tween_interval(0.35+slot*0.09)
+		fly.tween_property(btn,"modulate:a",1.0,0.14)
+		fly.parallel().tween_property(btn,"scale",Vector2.ONE,0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		fly.parallel().tween_property(btn,"rotation",0.0,0.42)
+		fly.parallel().tween_property(btn,"position",end_pos-Vector2(0,54),0.27).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		fly.tween_property(btn,"position",end_pos,0.16)
+		fly.tween_callback(func(): btn.disabled = false)
 	for i in range(equipment_picks.size()):
 		var gear_card = _game._build_chest_equipment_card(equipment_picks[i], overlay, Vector2(card_width, card_height))
 		gear_card.position = Vector2(start_x + float(i) * (card_width + gap), row_y)
-		_game._pack_reveal(gear_card, 0.32 + float(i) * 0.13)
 		overlay.add_child(gear_card)
+		flight.call(gear_card,i)
 
 	if chest_has_relic:
 		var relic_card = Button.new()
@@ -2357,8 +2398,8 @@ func show_chest_room() -> void:
 			if _game.settings_panel == overlay: _game.settings_panel = null
 			overlay.queue_free()
 			_game._show_relic_acquired(chest_relic_name))
-		_game._pack_reveal(relic_card, 0.32 + float(reward_count) * 0.13)
 		overlay.add_child(relic_card)
+		flight.call(relic_card,reward_count)
 		var refuse = Button.new()
 		refuse.text = "Отказаться от реликвии"
 		refuse.position = Vector2(relic_card.position.x, row_y + card_height + 4.0)

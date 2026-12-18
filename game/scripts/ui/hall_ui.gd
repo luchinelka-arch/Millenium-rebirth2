@@ -18,12 +18,12 @@ const AMBER := Color("f2c53d")
 const NODE_SIZE := 84.0
 const KEY_SIZE := 108.0
 const GRID := 230.0
-const VP_POS := Vector2(60.0, 190.0)
-const VP_SIZE := Vector2(1230.0, 860.0)
+const VP_POS := Vector2(60.0, 241.0)
+const VP_SIZE := Vector2(1230.0, 809.0)
 const MIN_ZOOM := 0.5
 const MAX_ZOOM := 1.6
-const DETAIL_POS := Vector2(1330.0, 190.0)
-const DETAIL_SZ := Vector2(530.0, 860.0)
+const DETAIL_POS := Vector2(1330.0, 241.0)
+const DETAIL_SZ := Vector2(530.0, 809.0)
 const TAB_Y := 118.0
 const TAB_H := 52.0
 const SCROLL_STEP := 60.0
@@ -158,6 +158,14 @@ func _tab_color(i: int) -> Color:
 	return GOLD
 
 func _build_frame() -> void:
+	var fresco := TextureRect.new()
+	fresco.texture = preload("res://assets/ember/hall.webp")
+	fresco.size = Vector2(1920,1080)
+	fresco.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fresco.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	fresco.modulate = Color(0.66,0.61,0.77,0.86)
+	fresco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.add_child(fresco)
 	# V90: живой фон — светлячки, руны, туман и лучи (самым нижним слоем, под всем интерфейсом).
 	var amb_hall = _game._architecture_modules.get("ambient_fx")
 	if amb_hall != null:
@@ -371,7 +379,7 @@ func _tree_input(ev: InputEvent) -> void:
 func _build_tree() -> void:
 	var col: Color = _branch_color(_tab)
 	var br: Dictionary = Content.BRANCHES[_tab]
-	_body.add_child(_label(str(br["sub"]), 22, col.lightened(0.3), Rect2(60, 176, 1200, 30)))
+	_body.add_child(_label(str(br["sub"]), 22, col.lightened(0.3), Rect2(72, 202, 1180, 35)))
 	var nodes: Array = _nodes_of(_tab)
 	if _view_reset:
 		_reset_view(nodes)
@@ -382,7 +390,7 @@ func _build_tree() -> void:
 	clip.clip_contents = true
 	clip.mouse_filter = Control.MOUSE_FILTER_STOP
 	clip.gui_input.connect(_tree_input)
-	_body.add_child(_panel(Rect2(VP_POS, VP_SIZE), col, Color(0.02, 0.015, 0.05, 0.9)))
+	_body.add_child(_panel(Rect2(VP_POS, VP_SIZE), col, Color(0.02, 0.015, 0.05, 0.64)))
 	_body.add_child(clip)
 	_world = Control.new()
 	_world.name = "HallTreeWorld"
@@ -443,6 +451,7 @@ func _emblem(branch: int) -> Texture2D:
 ## Иконка узла: рисованный медальон assets/ui/hall_nodes/<id>.png (V90);
 ## если файла нет — запасной процедурный медальон в цвете ветви.
 func _node_icon(n: Dictionary, col: Color) -> Texture2D:
+	if n.get("kind") == "watch": return load("res://assets/ember/%s.png" % ["steal","buckler","buff"][int(n["gx"])]) as Texture2D
 	var nid: String = str(n["id"])
 	if not _art_cache.has(nid):
 		var pic: Texture2D = _picture("res://assets/ui/hall_nodes/%s.png" % nid)
@@ -607,7 +616,20 @@ func _build_detail() -> void:
 	var col: Color = _branch_color(_tab)
 	_body.add_child(_panel(Rect2(DETAIL_POS, DETAIL_SZ), col))
 	if _selected == "" or _hall().node_def(_selected).is_empty():
-		_body.add_child(_label("Выбери узел, чтобы увидеть описание.\n\n✓ изучено\nЗамок: нужно свершение\nЛинии: связи между узлами", 22, Color("cfc8df"), Rect2(DETAIL_POS + Vector2(24, 24), DETAIL_SZ - Vector2(48, 48)), HORIZONTAL_ALIGNMENT_LEFT, true))
+		var branch_nodes: Array = _nodes_of(_tab)
+		var opened := 0
+		for entry in branch_nodes:
+			if _hall().owned(str(entry["id"])): opened += 1
+		_body.add_child(_title(str(Content.BRANCHES[_tab]["name"]),32,col.lightened(0.22),Rect2(DETAIL_POS + Vector2(16,50),Vector2(498,56))))
+		_body.add_child(_label("Изучено: %d из %d" % [opened,branch_nodes.size()],24,GOLD,Rect2(DETAIL_POS + Vector2(20,130),Vector2(490,46)),HORIZONTAL_ALIGNMENT_CENTER))
+		for i in branch_nodes.size():
+			var unit := 420.0 / float(branch_nodes.size())
+			var stone := ColorRect.new()
+			stone.position = DETAIL_POS + Vector2(55 + i*unit,199)
+			stone.size = Vector2(maxf(1.0,unit-3.0),7)
+			stone.color = col if i < opened else Color("423854")
+			_body.add_child(stone)
+		_body.add_child(_label("Выберите знак на древе, чтобы увидеть его дар и цену.\n\nЗолотой обод — можно изучить.\nГалочка — дар уже получен.\nЗамок — нужно свершение.\n\nПеретаскивайте древо мышью. Колесо меняет масштаб.",22,Color("d8cfe8"),Rect2(DETAIL_POS+Vector2(46,255),Vector2(438,485)),HORIZONTAL_ALIGNMENT_LEFT,true))
 		return
 	var n: Dictionary = _hall().node_def(_selected)
 	var st: String = str(_hall().node_state(n))

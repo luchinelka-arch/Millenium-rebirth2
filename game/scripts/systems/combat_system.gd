@@ -1110,6 +1110,13 @@ func _on_end_turn() -> void:
 				# Раньше первый же удар обнулял весь блок, и билд «Страж» не имел смысла.
 				_game.player_block = maxi(0, block_total - absorbed_block)
 				var effective_dodge = clampf(_game.player_dodge + _game._equipment_bonus("dodge"), 0.0, 0.80)
+				var striker := e.get("visual") as Node2D
+				if is_instance_valid(striker) and is_instance_valid(_game.player_visual):
+					var echo := preload("res://scripts/ember_cast.gd").new()
+					_game.add_child(echo)
+					var mark := str(e.get("mutation_type",""))
+					var sigil := str({"burn":"fire","frost":"ice","weak":"curse","vuln":"blood","poison":"poison"}.get(mark,"strength" if e.get("is_boss",false) else "hit"))
+					echo.launch(striker.global_position-Vector2(0,108),_game.player_visual.global_position-Vector2(0,115),sigil)
 				var attack_dodged: bool = false
 				if effective_dodge > 0.0 and randf() < effective_dodge:
 					dmg = 0

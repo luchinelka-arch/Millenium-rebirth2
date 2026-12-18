@@ -25,6 +25,7 @@ func show_quests_panel() -> void:
 	var bh: float = 900.0
 	var board: Panel = board_mod.make_wood_board(dim, Vector2(bw, bh))
 	Kit.ribbon(board, "ВЗЯТЫЕ ПОРУЧЕНИЯ", bw * 0.5, -19.0, 380.0, Kit.GOLD_LIGHT, 20)
+	preload("res://scripts/ui/runi_gothic_kit.gd").crest(board,"journal",Vector2(36,23))
 	board.add_child(board_mod.make_label("Новые поручения висят на доске объявлений в лавке. Активно %d из %d" % [int(board_mod.regular_active_count()), int(board_mod.MAX_ACTIVE_REGULAR)], Vector2(0, 40), Vector2(bw, 24), 17, Kit.VIOLET_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false))
 	Kit.divider(board, 84.0, 620.0, "gold")
 	var regular: Array = []
@@ -619,6 +620,7 @@ func show_bestiary_panel() -> void:
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dim.add_child(frame)
 	dim.add_child(o.make_title("БЕСТИАРИЙ ЗАМКА ТЫСЯЧЕЛЕТИЯ", 38, GOLD, Rect2(px, py + 20.0, pw, 50.0)))
+	preload("res://scripts/ui/runi_gothic_kit.gd").crest(dim,"bestiary",Vector2(px+40,py+24))
 	var catalogue: Array = _game._enemy_catalog()
 	var seen_array: Array = _game.meta.get("enemies_seen", [])
 	var discovered_count = 0
@@ -822,7 +824,14 @@ func show_bestiary_panel() -> void:
 		thumb.size = Vector2(44, 44)
 		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		thumb.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		thumb.texture = _game._enemy_journal_texture(def, discovered)
+		var fetch_portrait := func() -> void:
+			if not is_instance_valid(thumb) or not thumb.is_visible_in_tree() or thumb.texture != null: return
+			if scroll.get_global_rect().grow(92).intersects(thumb.get_global_rect()):
+				thumb.texture = _game._enemy_journal_texture(def,discovered)
+		scroll.get_v_scroll_bar().value_changed.connect(func(_v): fetch_portrait.call())
+		thumb.visibility_changed.connect(fetch_portrait)
+		row.item_rect_changed.connect(fetch_portrait)
+		_game.get_tree().process_frame.connect(fetch_portrait, CONNECT_ONE_SHOT)
 		thumb.modulate = Color.WHITE if discovered else Color(0.30, 0.28, 0.38, 0.9)
 		thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(thumb)
@@ -921,6 +930,7 @@ func show_achievements() -> void:
 	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	header.add_theme_font_size_override("font_size", 25)
 	header.add_theme_color_override("font_color", Color("f0d39d"))
+	preload("res://scripts/ui/runi_gothic_kit.gd").crest(header,"achievements",Vector2(0,0))
 	panel.add_child(header)
 	var stats = Panel.new()
 	stats.position = Vector2(30, 66)

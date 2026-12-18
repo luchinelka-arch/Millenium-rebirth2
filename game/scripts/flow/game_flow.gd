@@ -367,7 +367,6 @@ func _process(delta: float) -> void:
 		if _game.all_cards_free or _game.next_card_free: dragged_cost = 0
 		dragged_card_unaffordable = dragged_cost > _game.energy
 	for e in _game.enemies:
-		if e.has("visual") and is_instance_valid(e["visual"]): e["visual"].position.y = e["base_pos"].y + sin(_game.t * 1.7 + 1.0) * 4.0
 		_game._architecture_modules["mobs"].animate_enemy(e, _game.t)
 		if e.has("target_button") and is_instance_valid(e["target_button"]):
 			var target_control = e["target_button"] as Button

@@ -160,7 +160,7 @@ func _make_overlay(g: Variant) -> Control:
 	ov.tree_exiting.connect(func() -> void:
 		if g.settings_panel == ov:
 			g.settings_panel = null)
-	g._add_scene_backdrop(ov, g.EVENT_RUINS_ART, 0.66)
+	g._add_scene_backdrop(ov, load("res://assets/ember/room%d.webp" % posmod(int(_ev.get("id",1))-1,4)), 0.44)
 	return ov
 
 
@@ -207,6 +207,7 @@ func _open(idx: int, order: Array) -> void:
 	var pos := Vector2((g.VW - pw) * 0.5, (g.VH - ph) * 0.5)
 	var accent: String = "gold" if is_dice else "violet"
 	var win: Panel = Kit.make_window(ov, pos, Vector2(pw, ph), accent)
+	Kit.crest(win, "companions", Vector2(46,41))
 	var badge: String = "ОБЩЕЕ СОБЫТИЕ · %s" % str(_ev["group"]).to_upper()
 	Kit.ribbon(win, badge, pw * 0.5, -19.0, 520.0, Kit.GOLD_LIGHT if is_dice else Kit.VIOLET_LIGHT, 16)
 	win.add_child(Kit.label(str(_ev["title"]), Vector2(100, 34), Vector2(pw - 200.0, 50), 32, Kit.GOLD_LIGHT, HORIZONTAL_ALIGNMENT_CENTER, false))
