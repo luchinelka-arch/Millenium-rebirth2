@@ -584,6 +584,8 @@ func _refresh_panel() -> void:
 	_lbl_bond.text = ("Узы: %s" % str(BOND[h]["title"])) if h != "" else ""
 	_lbl_bond.tooltip_text = str(BOND[h]["desc"]) if h != "" else ""
 	if _figure != null and is_instance_valid(_figure):
+		var guard := _figure.get_node_or_null("EmberShield") as Sprite2D
+		if guard != null: guard.visible = int(_stats.get("block",0)) > 0 and not fallen
 		_figure.modulate = Color(0.55, 0.55, 0.7, 0.55) if fallen else Color.WHITE
 
 
@@ -651,6 +653,13 @@ func refresh_figure() -> void:
 	tag.add_theme_color_override("font_outline_color", Color("050711"))
 	tag.add_theme_constant_override("outline_size", 4)
 	root.add_child(tag)
+	var buckler := Sprite2D.new()
+	buckler.name = "EmberShield"
+	buckler.texture = preload("res://assets/ember/buckler.png")
+	buckler.position = Vector2(53,-82)
+	buckler.scale = Vector2(0.5,0.5)
+	buckler.visible = int(_stats.get("block",0)) > 0
+	root.add_child(buckler)
 	g.player_visual.add_child(root)
 	g.player_visual.move_child(root, 0)
 	_figure = root

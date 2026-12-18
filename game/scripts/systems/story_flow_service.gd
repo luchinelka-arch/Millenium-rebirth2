@@ -89,6 +89,7 @@ func show_ending_comic(ending: String) -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	_game.add_child(root)
 	_game.ending_comic_layer = root
+	root.add_to_group("reading_book")
 	_game._render_ending_comic_page()
 
 func _change_ending_comic_page(step: int) -> void:
@@ -423,6 +424,7 @@ func show_intro() -> void:
 	_game.intro_scene_index = 0
 	_game.intro_overlay = Control.new()
 	_game.intro_overlay.name = "RuniPrologueBook"
+	_game.intro_overlay.add_to_group("reading_book")
 	_game.intro_overlay.position = Vector2.ZERO
 	_game.intro_overlay.size = Vector2(_game.VW, _game.VH)
 	_game.intro_overlay.mouse_filter = Control.MOUSE_FILTER_STOP

@@ -65,14 +65,9 @@ func _tex(file_name: String) -> Texture2D:
 ## Нарезка атласа: каждая плитка — отдельная текстура с областью atlas.
 func _load_icons() -> void:
 	intent_icons.clear()
-	var atlas := _tex("intent_atlas.png")
-	if atlas == null:
-		return
-	for i in range(INTENT_ORDER.size()):
-		var piece := AtlasTexture.new()
-		piece.atlas = atlas
-		piece.region = Rect2(i * INTENT_TILE, 0, INTENT_TILE, INTENT_TILE)
-		intent_icons[INTENT_ORDER[i]] = piece
+	for key in ["attack","block","heal","buff","poison","burn","frost","weak","vuln","charge","steal","doom","double","bow","special","bleed"]:
+		intent_icons[key] = load("res://assets/ember/%s.png" % key)
+
 
 func _filigree(host: Control, margin: int) -> void:
 	if host == null or not is_instance_valid(host) or host.has_node("RunicFiligree"):
@@ -173,11 +168,7 @@ func build_ui() -> void:
 func _nav_texture(path: String) -> Texture2D:
 	if path == "":
 		return null
-	var img := Image.new()
-	if img.load(path) != OK:
-		return null
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 func _polish_nav_icons() -> void:
 	for i in range(battle_nav_buttons.size()):
@@ -187,10 +178,10 @@ func _polish_nav_icons() -> void:
 		var icon := button.get_node_or_null("NavigationIcon") as TextureRect
 		if icon == null or icon.texture == null:
 			continue
-		var sharp := _nav_texture(icon.texture.resource_path)
+		var sharp := icon.texture
 		if sharp != null:
 			icon.texture = sharp
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 func _layout_table() -> void:
 	if not is_instance_valid(end_btn) or not is_instance_valid(hand_box):
@@ -261,24 +252,34 @@ func _sync_crystals() -> void:
 # ---------------------------------------------------------------- намерения
 
 func _intent_kind(foe: Dictionary) -> String:
-	var badge = foe.get("intent_badge")
-	if not is_instance_valid(badge):
-		return "special"
-	var icon := badge.get_node_or_null("Icon") as TextureRect
-	if icon == null or icon.texture == null:
-		return "special"
-	var tex: Texture2D = icon.texture
-	if tex == intent_tex_block or tex == intent_icons.get("block", null):
-		return "block"
-	if tex == intent_tex_heal or tex == intent_icons.get("heal", null):
-		return "heal"
-	if tex == intent_tex_ice or tex == intent_icons.get("debuff", null):
-		return "debuff"
-	if tex == intent_tex_attack or tex == HUD_SWORD_ART or tex == intent_icons.get("attack", null):
-		return "attack"
-	if tex == intent_icons.get("buff", null):
-		return "buff"
+	if int(foe.get("frozen",0)) > 0: return "frost"
+	if foe.get("intent_elite_poison",false): return "poison"
+	if foe.get("intent_elite_weak",false): return "weak"
+	if foe.get("intent_elite_ambush",false): return "attack"
+	var act := str(foe.get("mob_act",""))
+	if foe.get("intent_block",false) or act in ["shield","bulwark","guard_ally","totem"]: return "block"
+	if foe.get("intent_heal",false) or act in ["heal","resurrect","incense","rewind_ally"]: return "heal"
+	if act in ["steal","thief_wait","flee"]: return "steal"
+	if act in ["charge","double","doom"]: return act
+	if act in ["alarm","brood","hatch"]: return "buff"
+	var txt := str(foe.get("mob_text", "")).to_lower()
+	for pair in [["ядов","poison"],[" яд ","poison"],["спор","poison"],["ожог","burn"],["замороз","frost"],["слабость","weak"],["уязвим","vuln"],["кровотеч","bleed"],["залп","bow"],["стрел","bow"]]:
+		if txt.contains(str(pair[0])): return str(pair[1])
+	if int(foe.get("next",0)) > 0 and (txt.is_empty() or act in ["attack","hit"]): return "attack"
 	return "special"
+
+const IMPACT_TRAITS := {"poison":"яд 3", "burn":"горение 3", "weak":"слабость на 2 хода", "vuln":"уязвимость на 2 хода", "frost":"заморозка"}
+func _impact_trait(foe: Dictionary) -> String:
+	if not foe.get("mutated",false) or int(foe.get("next",0)) <= 0 or int(foe.get("frozen",0)) > 0: return ""
+	if foe.get("intent_block",false) or foe.get("intent_heal",false) or foe.get("intent_elite_poison",false) or foe.get("intent_elite_weak",false): return ""
+	var key := str(foe.get("mutation_type",""))
+	return key if IMPACT_TRAITS.has(key) else ""
+
+func _move_tip(foe: Dictionary) -> String:
+	var tip := str(foe.get("name","Враг")) + " • " + str(_architecture_modules["combat"]._intent_text_single(foe))
+	var trait_key := _impact_trait(foe)
+	if trait_key != "": tip += "\nПри уроне по здоровью: " + str(IMPACT_TRAITS[trait_key])
+	return tip + str(_architecture_modules["mobs"].tooltip_extra(foe))
 
 func _intent_number(foe: Dictionary) -> String:
 	var badge = foe.get("intent_badge")
@@ -300,6 +301,25 @@ func _apply_intent_icons() -> void:
 		if tex == null:
 			continue
 		icon.texture = tex
+		var tip_stamp := str([kind,foe.get("next"),foe.get("mob_text"),foe.get("frozen"),foe.get("block_intent_amount"),foe.get("mutation_type"),foe.get("block"),foe.get("freeze_weak_turns")])
+		if icon.get_meta("tip_stamp", "") != tip_stamp:
+			icon.set_meta("tip_stamp",tip_stamp)
+			icon.tooltip_text = _move_tip(foe)
+		icon.mouse_filter = Control.MOUSE_FILTER_PASS
+		var rune := icon.get_node_or_null("ImpactRune") as TextureRect
+		var trait_key := _impact_trait(foe)
+		if rune == null and trait_key != "":
+			rune = TextureRect.new()
+			rune.name = "ImpactRune"
+			rune.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			rune.size = Vector2(23,23)
+			rune.position = Vector2(-17,-4)
+			rune.mouse_filter = Control.MOUSE_FILTER_PASS
+			icon.add_child(rune)
+		if rune != null:
+			rune.visible = trait_key != ""
+			rune.texture = intent_icons.get(trait_key)
+			rune.tooltip_text = icon.tooltip_text
 		icon.modulate = Color.WHITE
 		# Плитка 128 — показываем ровно в 4 раза мельче, чтобы пиксели не «плыли».
 		icon.size = Vector2(INTENT_TILE / 4.0, INTENT_TILE / 4.0)
@@ -355,7 +375,7 @@ func _refresh_enemy_rail() -> void:
 	for entry in alive:
 		var foe: Dictionary = entry["foe"]
 		signature += "%d|%s|%d|%d|%s;" % [int(entry["index"]), str(foe.get("name", "")),
-			int(foe.get("hp", 0)), int(foe.get("max_hp", 1)), _intent_kind(foe)]
+			int(foe.get("hp", 0)), int(foe.get("max_hp", 1)), _intent_kind(foe) + _intent_number(foe) + _impact_trait(foe) + str(foe.get("mob_text",""))]
 	if signature != _rail_signature:
 		_rail_signature = signature
 		_rebuild_enemy_rail(alive)
@@ -400,7 +420,8 @@ func _rebuild_enemy_rail(alive: Array) -> void:
 			mark.size = Vector2(INTENT_TILE / 8.0, INTENT_TILE / 8.0)
 			mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			mark.mouse_filter = Control.MOUSE_FILTER_PASS
+			mark.tooltip_text = _move_tip(foe)
 			row.add_child(mark)
 		var number_text := _intent_number(foe)
 		if number_text != "":

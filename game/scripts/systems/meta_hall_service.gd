@@ -338,6 +338,11 @@ func grant_reward(reward: Dictionary, source: String) -> void:
 
 ## Очередь окна «Открыто новое»: элементы хранятся в сохранении и показываются при ближайшей возможности.
 func push_unlock(kind: String, title: String, sub: String, desc: String, color: String, icon: String, pic: String = "") -> void:
+	var view: Variant = _game._architecture_modules.get("hall_ui")
+	var banners: Variant = _game._architecture_modules.get("ui_notices")
+	if banners != null and (view == null or not view.is_open()) and not is_instance_valid(_game.title_screen_layer):
+		banners.show_banner(title, "✦  " + (sub if not sub.is_empty() and sub.length() < 40 else "Новое открытие"))
+		return
 	(state()["unlock_q"] as Array).append({"kind": kind, "title": title, "sub": sub, "desc": desc, "color": color, "icon": icon, "pic": pic})
 
 func pop_unlocks() -> Array:
@@ -540,6 +545,7 @@ func perk_bonus(key: String) -> float:
 # ------------------------------------------------------------------ старт забега
 
 func apply_run_start() -> void:
+	if owned("watch_0"): _game.gold += 10
 	var st: Dictionary = state()
 	var vows: Dictionary = {}
 	for vid in (st["vows"] as Dictionary).keys():
@@ -795,7 +801,8 @@ func _reroll_pool() -> int:
 func on_battle_start_player() -> void:
 	_battle = {"turn": 0, "rerolls": _reroll_pool(), "last_pips": 0, "dice_turn": -1, "aura": 0}
 	var gold_units: int = int(_game.gold) / 25
-	var block := 0
+	var block := 2 if owned("watch_1") else 0
+	if owned("watch_2") and _game.player_hp * 3 <= _game.player_max_hp: block += 4
 	var hk: int = int(_hs().bonus("gold_block"))
 	if hk > 0:
 		block += mini(gold_units * hk, 8 * hk)

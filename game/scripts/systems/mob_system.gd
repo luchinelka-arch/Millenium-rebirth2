@@ -1092,61 +1092,41 @@ func animate_enemy(e: Dictionary, t: float) -> void:
 		var stages: Array = MobData.BOSS_ANIMS[nm]
 		prof = str(stages[mini(int(e.get("phase", 0)), stages.size() - 1)])
 	var seed_phase: float = float(str(e.get("name", "")).hash() % 628) / 100.0
-	var amp: float = 1.0
 	var phase_no: int = int(e.get("phase", 0))
 	if bool(e.get("is_boss", false)):
-		amp = 1.0 + 0.5 * float(phase_no)
 		var ti: int = mini(phase_no, MobData.PHASE_TINTS.size() - 1)
 		spr.self_modulate = MobData.PHASE_TINTS[ti]
-	var sx: float = 1.0
-	var sy: float = 1.0
-	var ox: float = 0.0
-	var oy: float = 0.0
-	var rot: float = 0.0
-	match prof:
-		"squash":
-			var w: float = sin(t * 3.2 * amp + seed_phase)
-			sy = 1.0 + 0.07 * w
-			sx = 1.0 - 0.05 * w
-		"skitter":
-			ox = sin(t * 23.0 + seed_phase) * 1.4
-			rot = sin(t * 9.0 + seed_phase) * 0.03
-		"hop":
-			oy = -absf(sin(t * 3.0 * amp + seed_phase)) * 12.0
-			sy = 1.0 + 0.03 * sin(t * 6.0 * amp + seed_phase)
-		"heavy":
-			sy = 1.0 + 0.025 * amp * sin(t * 1.4 + seed_phase)
-			sx = 1.0 - 0.012 * amp * sin(t * 1.4 + seed_phase)
-		"float":
-			oy = sin(t * 1.9 + seed_phase) * 7.0
-			rot = sin(t * 1.1 + seed_phase) * 0.02
-		"tick":
-			rot = 0.05 * (1.0 if sin(t * 5.0 + seed_phase) >= 0.0 else -1.0)
-		"sway":
-			rot = sin(t * 1.6 * amp + seed_phase) * 0.04
-			ox = sin(t * 1.6 * amp + seed_phase) * 2.0
-		"rattle":
-			ox = sin(t * 31.0 + seed_phase) * 0.9
-			rot = sin(t * 2.0 + seed_phase) * 0.015
-		"flap":
-			oy = sin(t * 6.5 + seed_phase) * 9.0
-			sy = 1.0 + 0.05 * sin(t * 13.0 + seed_phase)
-			rot = sin(t * 3.2 + seed_phase) * 0.03
-		"shudder":
-			ox = sin(t * 41.0 + seed_phase) * 2.2 * amp
-			oy = cos(t * 37.0 + seed_phase) * 1.4 * amp
-			sx = 1.0 + 0.02 * sin(t * 9.0)
-		"lurch":
-			rot = sin(t * 1.3 + seed_phase) * 0.06
-			ox = sin(t * 1.3 + seed_phase) * 5.0
-			sy = 1.0 + 0.015 * sin(t * 2.6 + seed_phase)
-		"bomb":
-			var speed: float = 4.0 + float(3 - int(e.get("bomb_timer", 3))) * 4.0
-			var pulse: float = sin(t * speed)
-			sx = 1.0 + 0.045 * pulse
-			sy = 1.0 + 0.045 * pulse
-			var k: float = clampf(float(3 - int(e.get("bomb_timer", 3))) / 3.0, 0.0, 1.0)
-			spr.self_modulate = Color(1.0, 1.0 - 0.4 * k * (0.5 + 0.5 * pulse), 1.0 - 0.45 * k * (0.5 + 0.5 * pulse))
+	var cycle := t * (1.22 + 0.12 * sin(seed_phase)) + seed_phase
+	var breath := sin(cycle)
+	var sx := 1.0
+	var sy := 1.0
+	var ox := 0.0
+	var oy := 0.0
+	var rot := 0.0
+	if int(e.get("frozen",0)) > 0:
+		spr.self_modulate = Color("aaddff")
+	else:
+		if not bool(e.get("is_boss",false)): spr.self_modulate = Color.WHITE
+		match prof:
+			"fly", "float", "hover", "ghost", "wing", "flap":
+				oy = breath * 5.0
+				ox = cos(cycle * 0.7) * 2.5
+				rot = cos(cycle) * 0.012
+			"squash", "ooze", "slime":
+				sy += breath * 0.019
+				sx -= breath * 0.014
+			"skitter", "hop":
+				ox = 2.5 * sin(cycle)
+				oy = -2.0 * pow(maxf(0.0, breath), 3.0)
+			"bomb", "tick":
+				spr.self_modulate = Color.WHITE.lerp(Color("ff673a"),0.22 + 0.17 * sin(2.0 * cycle))
+			"heavy", "tank", "golem": sy += breath * 0.005
+			_:
+				rot = breath * 0.009
+				ox = sin(cycle * 0.61) * 1.6
+				sy += breath * 0.008
+		if int(e.get("poison",0)) > 0: spr.self_modulate = spr.self_modulate.lerp(Color("95e470"),0.18 + 0.08*breath)
+		if int(e.get("burn",0)) > 0: spr.self_modulate = spr.self_modulate.lerp(Color("ff793d"),0.21 + 0.08*breath)
 	spr.scale = Vector2(float(b["sx"]) * sx, float(b["sy"]) * sy)
 	spr.position = Vector2(float(b["px"]) + ox, float(b["py"]) + oy + float(b["h"]) * float(b["sy"]) * (1.0 - sy) * 0.5)
 	spr.rotation = rot

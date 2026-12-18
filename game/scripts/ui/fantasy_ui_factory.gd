@@ -1204,13 +1204,22 @@ func _mk_top_btn(txt: String, bx: float, tooltip: String, cb: Callable, icon_key
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	# «Достижения» — самое длинное слово панели: шрифт чуть меньше, чтобы подпись не вылезала за кнопку 88 px.
-	caption.add_theme_font_size_override("font_size", 12 if caption.text.length() > 9 else 13)
+	caption.add_theme_font_size_override("font_size", 11 if txt == "ДОСТИЖЕНИЯ" else 13)
 	caption.clip_text = true
 	caption.add_theme_color_override("font_color", Color("efe3ff"))
 	caption.add_theme_color_override("font_outline_color", Color("090713"))
 	caption.add_theme_constant_override("outline_size", 3)
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(caption)
+	var center_caption := func() -> void:
+		caption.position = Vector2(0, b.size.y-25)
+		caption.size = Vector2(b.size.x,22)
+		var font: Font = caption.get_theme_font("font")
+		var fs := 13
+		while fs > 9 and font.get_string_size(caption.text,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x > b.size.x - 6: fs -= 1
+		caption.add_theme_font_size_override("font_size",fs)
+	b.resized.connect(center_caption)
+	center_caption.call()
 	var key_label = Label.new()
 	key_label.name = "NavHotkey"
 	key_label.text = str(hotkeys.get(txt, ""))

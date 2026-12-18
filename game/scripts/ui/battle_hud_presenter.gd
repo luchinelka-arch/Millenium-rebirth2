@@ -830,8 +830,7 @@ func _update_enemy_intent_badge(e: Dictionary) -> void:
 	var tint := Color(1, 1, 1, 1)
 	var planned: int = int(e.get("next", 0))
 	var act: String = str(e.get("mob_act", ""))
-	if planned <= 0 and act == "":
-		planned = int(e.get("dmg", 0))
+	if e.get("intent_elite_weak",false) or e.get("intent_elite_poison",false): planned = 0
 	if int(e.get("frozen", 0)) > 0:
 		tex = _game.intent_tex_ice
 	elif act in ["shield", "bulwark", "guard_ally", "totem", "alarm"] or bool(e.get("intent_block", false)):
@@ -842,7 +841,7 @@ func _update_enemy_intent_badge(e: Dictionary) -> void:
 	elif act in ["charge", "thief_wait", "hatch_wait", "rest", "dig", "brood", "puppet", "entangle", "doom", "spores", "steal", "flee", "hatch"]:
 		# Особое действие, а не простой удар: фиолетовый значок с «?», детали — в подсказке при наведении.
 		tint = Color(0.85, 0.6, 1.0, 1.0)
-		value_text = "?"
+		value_text = ""
 	else:
 		if planned > 0: value_text = str(planned)
 		if act == "double": value_text = "%d×2" % maxi(1, planned)
@@ -882,14 +881,14 @@ func _update_runi_shield(block_value: int) -> void:
 		_v68_shield = Sprite2D.new()
 		_v68_shield.name = "V68_RuniShield"
 		_v68_shield.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_v68_shield.position = Vector2(86, -112)
+		_v68_shield.position = Vector2(71, -112)
 		_v68_shield.z_index = 3
 		_game.player_visual.add_child(_v68_shield)
-	var tex_path: String = SHIELD_TEX
+	var tex_path: String = "res://assets/ember/buckler.png"
 	var tex = _game._load_pixel_png(tex_path)
 	if tex != null and _v68_shield.texture != tex:
 		_v68_shield.texture = tex
-		var k: float = 120.0 / maxf(1.0, float(tex.get_height()))
+		var k: float = 87.0 / maxf(1.0, float(tex.get_height()))
 		_v68_shield.scale = Vector2(k, k)
 	_v68_shield.visible = block_value > 0
 	# Чем меньше брони относительно запаса — тем прозрачнее; пульсация даёт ощущение «живого» щита.

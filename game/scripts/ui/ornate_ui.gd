@@ -153,6 +153,7 @@ func make_button(text_value: String, rect: Rect2, accent: Color = AUTO_ACCENT, f
 
 func make_title(text_value: String, font_size: int, color: Color, rect: Rect2, align: int = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
 	var label := Label.new()
+	if text_value == "СПУТНИКИ РУНИ": preload("res://scripts/ui/runi_gothic_kit.gd").crest(label,"companions",Vector2(40,6))
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.clip_text = true
 	label.text = text_value

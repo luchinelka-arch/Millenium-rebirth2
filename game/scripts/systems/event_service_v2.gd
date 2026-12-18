@@ -31,6 +31,7 @@ func show_event(ev_in: Dictionary, overlay: Control) -> void:
 	var accent: String = "gold" if (has_dice or ev_type == "good") else "violet"
 	var scroll: Panel = Kit.make_window(overlay, Vector2(px, py), Vector2(panel_w, panel_h), accent)
 	scroll.name = "EventScroll"
+	Kit.crest(scroll, "journal" if not has_dice else "relics", Vector2(46,41))
 	scroll.pivot_offset = scroll.size * 0.5
 
 	var badge_text: String = "ТАЙНА"

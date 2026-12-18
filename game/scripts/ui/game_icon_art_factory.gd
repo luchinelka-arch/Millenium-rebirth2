@@ -92,7 +92,9 @@ const RUNI_V68_SCALE := 0.74
 const RUNI_V68_FEET_Y := 313.0
 const RUNI_V68_HEIGHT := 320.0
 
+var _base_animation_frames: SpriteFrames
 func _build_runi_v68_sprite_frames() -> SpriteFrames:
+	if _base_animation_frames != null: return _base_animation_frames
 	var frames := SpriteFrames.new()
 	if frames.has_animation("default"):
 		frames.remove_animation("default")
@@ -106,6 +108,7 @@ func _build_runi_v68_sprite_frames() -> SpriteFrames:
 			if tex == null:
 				return null
 			frames.add_frame(str(anim_name), tex)
+	_base_animation_frames = frames
 	return frames
 
 func _build_runi_pixel_sprite_frames() -> SpriteFrames:
@@ -352,11 +355,15 @@ func refresh_hero_look() -> void:
 		if is_instance_valid(old_layer): old_layer.queue_free()
 	_game.equipment_wear_sprites.clear()
 	_game.equipment_wear_sprites = _game._add_worn_equipment_layers(_game.player_visual, spr.position, 0.48 if _game.runi_hero_texture != null else 6.7)
+var _pixel_pool: Dictionary = {}
 func _load_pixel_png(path: String) -> Texture2D:
-	if path.is_empty() or not ResourceLoader.exists(path):
-		return null
+	if path.is_empty(): return null
+	if _pixel_pool.has(path): return _pixel_pool[path]
+	if not ResourceLoader.exists(path): return null
 	var resource = load(path)
 	if resource is Texture2D:
+		if _pixel_pool.size() >= 96: _pixel_pool.erase(_pixel_pool.keys()[0])
+		_pixel_pool[path] = resource
 		return resource
 	return null
 
@@ -1602,19 +1609,7 @@ const EIRA_COOP_ART := {
 	"узел судьбы": "eira_coop_knot",
 }
 
-func _card_art_file(info: Dictionary, title_text: String) -> String:
-	# Девять общих иллюстраций с Руни распределяются по реальным свойствам карт.
-	# Стоимость, редкость и игровые эффекты здесь не меняются.
-	var card_name = title_text.to_lower().trim_suffix("+")	
-	var icon_name = str(info.get("icon", "sword"))
-
-	# Кооп-карты: на всех иллюстрациях изображена Эйра.
-	var eira_card: String = str(EIRA_COOP_ART.get(card_name, ""))
-	if eira_card != "":
-		return eira_card
-
-	# У этих 20 карт есть собственные сюжетные арты; проверяем имя до общей группировки эффектов.
-	var specific_card_art = {
+const UNIQUE_CORE := {
 		"верность караула": "duo_30",
 		"стойкость крови": "duo_31",
 		"кровная связь": "duo_32",
@@ -1707,8 +1702,25 @@ func _card_art_file(info: Dictionary, title_text: String) -> String:
 		"удар грома": "runi_thunder_strike",
 		"адское пламя": "runi_hellfire",
 	}
-	if specific_card_art.has(card_name):
-		return str(specific_card_art[card_name])
+const UNIQUE_GLYPHS := {"теневой клинок": "glyph_000", "проклятие": "glyph_001", "тяжкое проклятие": "glyph_002", "быстрый удар": "glyph_003", "ледяной шип": "glyph_004", "удар судьбы": "glyph_005", "смерч": "glyph_006", "молния богов": "glyph_007", "разрушение": "glyph_008", "удар вампира": "glyph_009", "сокрушение": "glyph_010", "армагеддон": "glyph_011", "удар богов": "glyph_012", "клинок судьбы": "glyph_013", "взрыв сверхновой": "glyph_014", "ярость дракона": "glyph_015", "уклонение": "glyph_016", "стойка": "glyph_017", "парирование": "glyph_018", "укрепление": "glyph_019", "концентрация": "glyph_020", "подготовка": "glyph_021", "щит-башня": "glyph_022", "тактика": "glyph_023", "защита": "glyph_024", "второй шанс": "glyph_025", "вдохновение": "glyph_026", "прицел": "glyph_027", "медитация": "glyph_028", "интуиция": "glyph_029", "барьер": "glyph_030", "готовность": "glyph_031", "исцеление": "glyph_032", "ускорение": "glyph_033", "анализ": "glyph_034", "просветление": "glyph_035", "абсолютная защита": "glyph_036", "божественное исц": "glyph_037", "мастерство": "glyph_038", "предвидение": "glyph_039", "дар жизни": "glyph_040", "бессмертие": "glyph_041", "совершенство": "glyph_042", "дар богов": "glyph_043", "гнев": "glyph_044", "стойкость": "glyph_045", "толстая кожа": "glyph_046", "кровожадность": "glyph_047", "отрава": "glyph_048", "укрепление силы": "glyph_049", "прилив": "glyph_050", "стальная воля": "glyph_051", "ученик клинка": "glyph_052", "несокрушимость": "glyph_053", "берсерк": "glyph_054", "ядовитый клинок+": "glyph_055", "ледяная аура": "glyph_056", "огненная аура": "glyph_057", "мастер клинка": "glyph_058", "кровавый пакт": "glyph_059", "вампиризм": "glyph_060", "божественная сила": "glyph_061", "барьер душ": "glyph_062", "абсолютная мощь": "glyph_063", "владыка": "glyph_064", "взгляд": "glyph_065", "смекалка": "glyph_066", "дар": "glyph_067", "хитрость": "glyph_068", "сосредоточение": "glyph_069", "мудрость": "glyph_070", "озарение": "glyph_071", "талант": "glyph_072", "изучение": "glyph_073", "проклятие боли": "glyph_074", "проклятие слабости": "glyph_075", "проклятие тьмы": "glyph_076", "проклятие крови": "glyph_077", "проклятие хаоса": "glyph_078", "проклятие жажды": "glyph_079", "проклятие ржавчины": "glyph_080", "проклятие истощения": "glyph_081", "проклятие клейма": "glyph_082", "проклятие шепота": "glyph_083", "проклятие расплаты": "glyph_084", "проклятие забвения": "glyph_085", "проклятие пепла": "glyph_086", "проклятие цепей": "glyph_087", "проклятие пустоты": "glyph_088", "проклятие эха": "glyph_089", "град клинков": "glyph_090", "кольцо огня": "glyph_091", "ледяное эхо": "glyph_092", "шквал стрел": "glyph_093", "песчаный вихрь": "glyph_094", "огненный шторм": "glyph_095", "морозный взрыв": "glyph_096", "грозовой фронт": "glyph_097", "кислотный дождь": "glyph_098", "камнепад": "glyph_099", "клинковая метель": "glyph_100", "стихия хаоса": "glyph_101", "метеоритный дождь": "glyph_102", "пепельный шквал": "glyph_103", "разлом мира": "glyph_104", "когти ночи": "glyph_105", "лесной залп": "glyph_106", "удар когтями": "glyph_107", "горный заслон": "glyph_108", "пламя дракона": "glyph_109", "страж рубежа": "glyph_110", "солдатский выпад": "glyph_111", "последний приказ": "glyph_112", "стрела ядовитых листьев": "glyph_113", "шаг между ветвей": "glyph_114", "зелёный заслон": "glyph_115", "корни-ловушка": "glyph_116", "охотничий обет": "glyph_117", "пир кровавой луны": "glyph_118", "шёпот могилы": "glyph_119", "кровавая жатва": "glyph_120", "тень бессмертия": "glyph_121", "голодный клинок": "glyph_122", "рёв орды": "glyph_123", "крушитель костей": "glyph_124", "боевой натиск": "glyph_125", "бешеный разгон": "glyph_126", "грубая стойка": "glyph_127", "каменный отклик": "glyph_128", "горный обвал": "glyph_129", "скальный панцирь": "glyph_130", "резонанс руды": "glyph_131", "несокрушимый уступ": "glyph_132", "чешуя пламени": "glyph_133", "крылья катастрофы": "glyph_134", "сердце дракона": "glyph_135", "пепельный вздох": "glyph_136", "драконья чешуя": "glyph_137", "клыки хищника": "glyph_138", "живучая плоть": "glyph_139", "рывок чудовища": "glyph_140", "рёв из глубин": "glyph_141", "звериная ярость": "glyph_142", "кровавый надрез": "glyph_143", "багровый ритуал": "glyph_144", "жажда крови": "glyph_145", "последняя капля": "glyph_146", "кровавый фонтан": "glyph_147", "цена силы": "glyph_148", "ледяная стрела": "glyph_149", "раскол": "glyph_150", "ледяной панцирь": "glyph_151", "вьюга": "glyph_152", "иней на клинке": "glyph_153", "морозная хрупкость": "glyph_154", "термический шок": "glyph_155", "ледяной яд": "glyph_156", "боевой клич": "glyph_157", "шквал ударов": "glyph_158", "удар титана": "glyph_159", "закалка": "glyph_160", "багровый обет": "glyph_161", "шрамы ярости": "glyph_162", "кровопускание": "glyph_163", "алая жертва": "glyph_164", "сердце мученика": "glyph_165", "река крови": "glyph_166", "голос проклятых": "glyph_167", "порченая кровь": "glyph_168", "чёрная клятва": "glyph_169", "шёпот бездны": "glyph_170", "метка порчи": "glyph_171", "владыка скверны": "glyph_172", "пламя жертвенника": "glyph_173", "тлеющий щит": "glyph_174", "огненная жатва": "glyph_175", "последний уголёк": "glyph_176", "пепельный вихрь": "glyph_177", "сердце вулкана": "glyph_178"}
+
+func _card_art_file(info: Dictionary, title_text: String) -> String:
+	# Девять общих иллюстраций с Руни распределяются по реальным свойствам карт.
+	# Стоимость, редкость и игровые эффекты здесь не меняются.
+	var card_name = title_text.strip_edges().to_lower().trim_suffix("+")
+	if info.has("attack_poison") and card_name.begins_with("ядовитый клинок"): card_name = "ядовитый клинок+"
+	if UNIQUE_GLYPHS.has(card_name): return str(UNIQUE_GLYPHS[card_name])	
+	var icon_name = str(info.get("icon", "sword"))
+
+	# Кооп-карты: на всех иллюстрациях изображена Эйра.
+	var eira_card: String = str(EIRA_COOP_ART.get(card_name, ""))
+	if eira_card != "":
+		return eira_card
+
+	# У этих 20 карт есть собственные сюжетные арты; проверяем имя до общей группировки эффектов.
+
+	if UNIQUE_CORE.has(card_name):
+		return str(UNIQUE_CORE[card_name])
 
 	# Проклятия получают отдельные сюжетные иллюстрации с постепенным превращением Руни.
 	# Выбор основан на конкретном названии проклятия; игровые параметры не меняются.
@@ -1785,6 +1797,7 @@ func _card_art_texture(info: Dictionary, title_text: String) -> Texture2D:
 	if _game.card_art_texture_cache.has(art_file):
 		return _game.card_art_texture_cache[art_file] as Texture2D
 	var art_path = "res://dark_fantasy_card_pack/illustrations/%s.png" % art_file
+	if str(art_file).begins_with("glyph_"): art_path = "res://assets/ember/%s.webp" % art_file
 	var loaded_art: Texture2D = null
 	if ResourceLoader.exists(art_path):
 		loaded_art = load(art_path) as Texture2D

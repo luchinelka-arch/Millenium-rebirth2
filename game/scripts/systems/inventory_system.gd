@@ -865,6 +865,9 @@ func show_relics_panel() -> void:
 	title.text = "АРХИВ РЕЛИКВИЙ"
 	title.position = Vector2(24, 14)
 	title.size = Vector2(820, 34)
+	preload("res://scripts/ui/runi_gothic_kit.gd").crest(title,"relics",Vector2(-42,0))
+	title.position.x += 42
+	title.size.x -= 42
 	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", Color("f2cb78"))
 	panel.add_child(title)
@@ -1052,6 +1055,9 @@ func show_equip_panel() -> void:
 	title.text = "СНАРЯЖЕНИЕ " + ("ЭЙРЫ" if _game._hero_title() == "ЭЙРА" else "РУНИ")
 	title.position = Vector2(64, 18)
 	title.size = Vector2(1038, 34)
+	preload("res://scripts/ui/runi_gothic_kit.gd").crest(title,"inventory",Vector2(-42,0))
+	title.position.x += 42
+	title.size.x -= 42
 	title.add_theme_font_size_override("font_size", 23)
 	title.add_theme_color_override("font_color", Color("f2c86c"))
 	panel.add_child(title)
@@ -1514,6 +1520,7 @@ func show_deck_panel() -> void:
 	title.text = "ЛЕТОПИСЬ КАРТ  ·  %d КАРТ" % total_cards
 	title.position = Vector2(70.0, 24.0)
 	title.size = Vector2(1030.0, 42.0)
+	preload("res://scripts/ui/runi_gothic_kit.gd").crest(title,"deck",Vector2(0,0))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 25)
@@ -1720,6 +1727,7 @@ func show_potions_panel() -> void:
 	title.text = "ЗЕЛЬЯ · %d / %d" % [_game.potions.size(), _game.MAX_POTIONS]
 	title.position = Vector2(90.0, 24.0)
 	title.size = Vector2(840.0, 42.0)
+	preload("res://scripts/ui/runi_gothic_kit.gd").crest(title,"potions",Vector2(0,0))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 25)
