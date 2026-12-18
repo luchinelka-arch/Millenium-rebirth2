@@ -32,12 +32,17 @@ func _hand_debug() -> String:
 			var idx := int(child.get_meta("hand_card_index", -1)) if child.has_meta("hand_card_index") else -1
 			var connections: int = child.pressed.get_connections().size() if child is Button else -1
 			var rect_text := str(child.get_global_rect()) if child is Control else "no-rect"
-			parts.append("%s idx=%d queued=%s tree=%s visible=%s disabled=%s alpha=%.2f conn=%d rect=%s" % [
+			var intersects_box: bool = child.get_global_rect().intersects(game.hand_box.get_global_rect()) if child is Control and is_instance_valid(game.hand_box) else false
+			parts.append("%s idx=%d queued=%s tree=%s visible=%s disabled=%s alpha=%.2f conn=%d intersects=%s rect=%s" % [
 				child.get_class(), idx, str(child.is_queued_for_deletion()), str(child.is_inside_tree()),
 				str(child.is_visible_in_tree()), str(child.disabled) if child is BaseButton else "n/a",
-				float(child.modulate.a) if child is CanvasItem else 0.0, connections, rect_text])
-	return "hand=%s deck=%d discard=%d exhaust=%d box_valid=%s box_visible=%s strip_valid=%s strip_visible=%s end_visible=%s end_disabled=%s panel={%s} children={%s}" % [
-		JSON.stringify(game.hand), game.deck.size(), game.discard.size(), game.exhaust_pile.size(),
+				float(child.modulate.a) if child is CanvasItem else 0.0, connections, str(intersects_box), rect_text])
+	var viewport_text := str(game.get_viewport_rect()) if game != null else "none"
+	var box_rect_text := str(game.hand_box.get_global_rect()) if is_instance_valid(game.hand_box) else "none"
+	var strip_rect_text := str(game.hand_strip.get_global_rect()) if is_instance_valid(game.hand_strip) else "none"
+	return "hand=%s deck=%d discard=%d exhaust=%d VW=%.1f VH=%.1f viewport=%s box_rect=%s strip_rect=%s box_valid=%s box_visible=%s strip_valid=%s strip_visible=%s end_visible=%s end_disabled=%s panel={%s} children={%s}" % [
+		JSON.stringify(game.hand), game.deck.size(), game.discard.size(), game.exhaust_pile.size(), float(game.VW), float(game.VH),
+		viewport_text, box_rect_text, strip_rect_text,
 		str(is_instance_valid(game.hand_box)), str(game.hand_box.is_visible_in_tree()) if is_instance_valid(game.hand_box) else "false",
 		str(is_instance_valid(game.hand_strip)), str(game.hand_strip.is_visible_in_tree()) if is_instance_valid(game.hand_strip) else "false",
 		str(game.end_btn.is_visible_in_tree()) if is_instance_valid(game.end_btn) else "false",
