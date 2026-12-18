@@ -669,16 +669,23 @@ func _generated_card_upgrade_values(info: Dictionary) -> Dictionary:
 			up["retain"] = true
 	return up
 
+func _forge_preview_changes(card_name: String, current: Dictionary) -> Dictionary:
+	var chosen: int = _temper_mode(card_name)
+	if chosen >= 1 and chosen <= 3:
+		var prop: String = str(["", "block", "draw", "cost"][chosen])
+		var result: Dictionary = _tempered(card_name, chosen)
+		var delta: Dictionary = {}
+		delta[prop] = result.get(prop, 0)
+		return delta
+	if _game.CARD_UPGRADES.has(card_name):
+		return _game.CARD_UPGRADES[card_name].duplicate(true)
+	return _game._generated_card_upgrade_values(current)
+
 func _card_upgrade_preview_text(card_name: String) -> String:
 	if card_name.ends_with("+"):
 		return "Карта уже улучшена."
 	var current = _game.card_info(card_name)
-	var chosen := _temper_mode(card_name)
-	if chosen > 0:
-		var prop := str(["","block","draw","cost"][chosen])
-		var result := _tempered(card_name,chosen)
-		return [[str(["","Блок","Добор","Стоимость"][chosen]),str(current.get(prop,0)),str(result.get(prop,0))]]
-	var changes: Dictionary = _game.CARD_UPGRADES[card_name].duplicate(true) if _game.CARD_UPGRADES.has(card_name) else _game._generated_card_upgrade_values(current)
+	var changes: Dictionary = _forge_preview_changes(card_name, current)
 	var field_titles = {"ally_draw":"Добор союзника", "ally_block":"Блок союзника", "ally_strength":"Сила союзника", "ally_heal":"Лечение союзника", "ally_energy":"Энергия союзника", "ally_thorns":"Шипы союзника", "dmg":"Урон", "block":"Блок", "heal":"Лечение", "strength":"Сила атаки", "stone":"Блок/ход", "draw":"Добор", "energy_gain":"Энергия", "energy_per_turn":"Энергия/ход", "poison":"Яд", "burn":"Поджог", "bleed":"Кровотечение", "vuln":"Уязвимость", "regen":"Лечение/ход", "lifesteal":"Вампиризм", "thorns":"Шипы", "crit":"Крит", "dodge":"Уклонение", "max_hp":"Макс. HP", "attack_poison":"Яд на атаках", "attack_burn":"Поджог на атаках", "flat_dmg":"Урон атак", "battle_max_hp":"Макс. HP в бою", "max_energy":"Макс. энергия", "freeze_chance":"Шанс заморозки", "retain":"Сохраняется в руке", "exhaust":"Сжигается", "chill":"Иней", "ignite_burst":"Сила подрыва"}
 	var preview_parts: Array[String] = []
 	# V85: цену показываем явно — раньше улучшение «только цена» выглядело пустым.
@@ -884,7 +891,7 @@ func _card_upgrade_rows(card_name: String) -> Array:
 	if card_name.ends_with("+"):
 		return rows
 	var current: Dictionary = _game.card_info(card_name)
-	var changes: Dictionary = _game.CARD_UPGRADES[card_name].duplicate(true) if _game.CARD_UPGRADES.has(card_name) else _game._generated_card_upgrade_values(current)
+	var changes: Dictionary = _forge_preview_changes(card_name, current)
 	var titles = {"ally_draw":"Добор союзника", "ally_block":"Блок союзника", "ally_strength":"Сила союзника", "ally_heal":"Лечение союзника", "ally_energy":"Энергия союзника", "ally_thorns":"Шипы союзника", "dmg":"Урон", "hits":"Удары", "block":"Блок", "heal":"Лечение", "strength":"Сила", "stone":"Блок/ход", "draw":"Добор", "energy_gain":"Энергия", "energy_per_turn":"Энергия/ход", "poison":"Яд", "burn":"Поджог", "bleed":"Кровотечение", "vuln":"Уязвимость", "regen":"Лечение/ход", "lifesteal":"Вампиризм", "thorns":"Шипы", "crit":"Крит", "dodge":"Уклонение", "max_hp":"Макс. HP", "attack_poison":"Яд на атаках", "attack_burn":"Поджог на атаках", "flat_dmg":"Урон атак", "battle_max_hp":"Макс. HP в бою", "max_energy":"Макс. энергия", "freeze_chance":"Шанс заморозки", "cost":"Стоимость"}
 	for key in changes.keys():
 		if key == "v80" or key == "up_desc": continue
