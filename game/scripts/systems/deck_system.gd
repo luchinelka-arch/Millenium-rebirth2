@@ -673,6 +673,11 @@ func _card_upgrade_preview_text(card_name: String) -> String:
 	if card_name.ends_with("+"):
 		return "Карта уже улучшена."
 	var current = _game.card_info(card_name)
+	var chosen := _temper_mode(card_name)
+	if chosen > 0:
+		var prop := str(["","block","draw","cost"][chosen])
+		var result := _tempered(card_name,chosen)
+		return [[str(["","Блок","Добор","Стоимость"][chosen]),str(current.get(prop,0)),str(result.get(prop,0))]]
 	var changes: Dictionary = _game.CARD_UPGRADES[card_name].duplicate(true) if _game.CARD_UPGRADES.has(card_name) else _game._generated_card_upgrade_values(current)
 	var field_titles = {"ally_draw":"Добор союзника", "ally_block":"Блок союзника", "ally_strength":"Сила союзника", "ally_heal":"Лечение союзника", "ally_energy":"Энергия союзника", "ally_thorns":"Шипы союзника", "dmg":"Урон", "block":"Блок", "heal":"Лечение", "strength":"Сила атаки", "stone":"Блок/ход", "draw":"Добор", "energy_gain":"Энергия", "energy_per_turn":"Энергия/ход", "poison":"Яд", "burn":"Поджог", "bleed":"Кровотечение", "vuln":"Уязвимость", "regen":"Лечение/ход", "lifesteal":"Вампиризм", "thorns":"Шипы", "crit":"Крит", "dodge":"Уклонение", "max_hp":"Макс. HP", "attack_poison":"Яд на атаках", "attack_burn":"Поджог на атаках", "flat_dmg":"Урон атак", "battle_max_hp":"Макс. HP в бою", "max_energy":"Макс. энергия", "freeze_chance":"Шанс заморозки", "retain":"Сохраняется в руке", "exhaust":"Сжигается", "chill":"Иней", "ignite_burst":"Сила подрыва"}
 	var preview_parts: Array[String] = []
@@ -1176,7 +1181,7 @@ func show_upgrade_chooser() -> void:
 		var note := "Улучшится одна копия из %d." % copies_total if copies_total > 1 else "Карта в колоде одна — она и станет сильнее."
 		side_body.add_child(_forge_label(note + "\nПосле ковки привал завершится.", 14, Color("b9acd0"), Rect2(28, note_y, side_w - 56, 44)))
 		forge_btn.disabled = bool(state["done"])
-		forge_btn.text = "ВЫКОВАТЬ"
+		forge_btn.text = "ВЫБРАТЬ ЗАКАЛКУ" if _game._architecture_modules["hall"].owned("forge_1") and _temper_mode(cname)==0 and not all_cards.has(cname+"+") and not _game.CARDS.has(cname+"+") else "ВЫКОВАТЬ"
 
 	var select_card := func(cname: String) -> void:
 		if bool(state["done"]) or cname.ends_with("+"):
@@ -1295,7 +1300,7 @@ func show_upgrade_chooser() -> void:
 		list.add_child(_forge_label("НЕТ КАРТ ДЛЯ УЛУЧШЕНИЯ", 22, Color("e0d4ef"), Rect2(0, list.size.y * 0.45, list_w, 40), HORIZONTAL_ALIGNMENT_CENTER, true))
 
 	# ---------- ковка
-	forge_btn.pressed.connect(func() -> void:
+	var finish_forge := func() -> void:
 		var cname: String = str(state["selected"])
 		if cname == "" or bool(state["done"]) or cname.ends_with("+"):
 			return
@@ -1343,7 +1348,56 @@ func show_upgrade_chooser() -> void:
 		var leave_timer: SceneTreeTimer = _game.get_tree().create_timer(1.15)
 		leave_timer.timeout.connect(func() -> void:
 			if is_instance_valid(dim):
-				_game._finish_encounter_to_map(dim)))
+				_game._finish_encounter_to_map(dim))
+
+	forge_btn.pressed.connect(func() -> void:
+		var base := str(state["selected"])
+		if base.is_empty() or bool(state["done"]) or base.ends_with("+") or dim.has_node("SevenTemper"): return
+		var hall: Variant = _game._architecture_modules["hall"]
+		if not hall.owned("forge_1") or _temper_mode(base) > 0 or _game.CARDS.has(base+"+"):
+			finish_forge.call()
+			return
+		for pile in [_game.deck,_game.hand,_game.discard,_game.exhaust_pile]:
+			if pile.has(base+"+"):
+				finish_forge.call()
+				return
+		var veil := ColorRect.new()
+		veil.name = "SevenTemper"
+		veil.size = dim.size
+		veil.color = Color("10091bee")
+		veil.mouse_filter = Control.MOUSE_FILTER_STOP
+		veil.z_index = 38
+		dim.add_child(veil)
+		var options := [0,1]
+		if hall.owned("forge_2"): options.append(2)
+		if hall.owned("forge_3") and int(card_info(base).get("cost",0)) > 0: options.append(3)
+		var heading := _forge_label("КУЗНИЦА ПРЕДКОВ  ·  " + base.to_upper(),28,FORGE_GOLD,Rect2(0,VH*0.5-332,VW,58),HORIZONTAL_ALIGNMENT_CENTER,true)
+		veil.add_child(heading)
+		veil.add_child(_forge_label("Улучшится одна копия. Все будущие улучшения этой карты в забеге повторят выбранную закалку.",18,FORGE_VELLUM,Rect2(0,VH*0.5-273,VW,46),HORIZONTAL_ALIGNMENT_CENTER))
+		for slot in options.size():
+			var m := int(options[slot])
+			var center: float = VW*0.5 + (slot-(options.size()-1)*0.5)*286.0
+			var spec: Dictionary = _upgraded_preview_info(base) if m == 0 else _tempered(base,m)
+			var thumb := _game.make_card_frame(spec,base+"+",false,Vector2(205,287)) as Button
+			thumb.position = Vector2(center-102,VH*0.5-210)
+			thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			veil.add_child(thumb)
+			var effect := str(["Штатное улучшение","Исходная карта +5 блока","Исходная карта +1 добор","Исходная карта −1 энергии"][m])
+			veil.add_child(_forge_label(effect,16,FORGE_VELLUM,Rect2(center-142,VH*0.5+88,284,40),HORIZONTAL_ALIGNMENT_CENTER))
+			var pick := _forge_button(str(["ОБЫЧНАЯ","ЛАТЫ","ИСКРА","ЛЁГКИЙ СПЛАВ"][m]),Rect2(center-118,VH*0.5+142,236,50),FORGE_GOLD,18)
+			veil.add_child(pick)
+			pick.pressed.connect(func() -> void:
+				if bool(state["done"]) or str(state["selected"]) != base: return
+				if m > 0:
+					var book: Dictionary = _game.run_stats.get("seven_forge",{}) if _game.run_stats.get("seven_forge",{}) is Dictionary else {}
+					book[base] = m
+					_game.run_stats["seven_forge"] = book
+					render_side.call()
+				veil.queue_free()
+				finish_forge.call())
+		var back := _forge_button("НАЗАД",Rect2(VW*0.5-120,VH*0.5+237,240,46),Color("9986b6"),18)
+		back.pressed.connect(veil.queue_free)
+		veil.add_child(back))
 
 	# ---------- низ: подсказка и выход
 	var close := _forge_button("ВЕРНУТЬСЯ К КОСТРУ", Rect2(VW * 0.5 - 150.0, VH - 70.0, 300, 46), Color("8a7da8"), 18)
@@ -1494,7 +1548,29 @@ func _balanced_card_energy_cost(card_name: String, info: Dictionary) -> int:
 		return maxi(justified_cost, original_cost - 1)
 	return original_cost
 
-func card_info(cname: String) -> Dictionary:
+func _temper_mode(base: String) -> int:
+	var book: Variant = _game.run_stats.get("seven_forge",{})
+	if not (book is Dictionary): return 0
+	var mode: Variant = book.get(base,0)
+	if not (mode is int or mode is float): return 0
+	return int(mode) if int(mode) in [1,2,3] else 0
+
+func _tempered(base: String, mode: int) -> Dictionary:
+	var tempered: Dictionary = card_info(base).duplicate(true)
+	tempered["is_up"] = true
+	match mode:
+		1:
+			tempered["block"] = int(tempered.get("block",0))+5
+			tempered["desc"] = str(tempered.get("desc","")) + " Латы: ещё 5 блока."
+		2:
+			tempered["draw"] = int(tempered.get("draw",0))+1
+			tempered["desc"] = str(tempered.get("desc","")) + " Искра: добор +1."
+		3:
+			tempered["cost"] = maxi(0,int(tempered.get("cost",1))-1)
+			tempered["desc"] = str(tempered.get("desc","")) + " Сплав: цена −1."
+	return tempered
+
+func card_info(cname: String, remote_mode: int = -1) -> Dictionary:
 	if cname == "Проклятие слаб.": cname = "Проклятие слабости" # совместимость со старыми колодами
 	if _game.CARDS.has(cname):
 		var base_info: Dictionary = _game.CARDS[cname].duplicate(true)
@@ -1502,6 +1578,8 @@ func card_info(cname: String) -> Dictionary:
 		return _game._card_duration_note(base_info)
 	var base = cname.trim_suffix("+")
 	if _game.CARDS.has(base):
+		var mode := _temper_mode(base) if remote_mode < 0 else remote_mode
+		if mode != 0: return _tempered(str(base),mode)
 		var info2: Dictionary = _game.CARDS[base].duplicate()
 		if _game.CARD_UPGRADES.has(base):
 			for k in _game.CARD_UPGRADES[base]: info2[k] = _game.CARD_UPGRADES[base][k]

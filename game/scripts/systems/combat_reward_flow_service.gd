@@ -81,6 +81,12 @@ func win_floor() -> void:
 	if _game.floor_num > _game.MAX_FLOORS:
 		_game.quest_counters["clean_run"] = 0 if _game._run_has_cursed_cards() else 1
 	if _game.event_battle_active:
+		var guardian_id := int(_game.run_stats.get("seven_keeper",0))
+		_game.run_stats.erase("seven_keeper")
+		if guardian_id in [1,2]:
+			var bonus := 35 if guardian_id == 1 else 50
+			_game.gold += bonus
+			_game._architecture_modules["ui_notices"].show_banner("+%d золота" % bonus,"Хранитель повержен")
 		_game.event_battle_active = false
 	else:
 		_game.floor_num += 1
@@ -106,7 +112,7 @@ func win_floor() -> void:
 		_game._show_biome_transition()
 		return
 	var table: Array = _game._get_reward_table(is_boss, was_elite)
-	var picks = _game._roll_card_picks(table, 3)
+	var picks = _game._roll_card_picks(table, 4 if _game._architecture_modules["hall"].owned("fate_2") else 3)
 	_game._show_battle_reward(picks, is_boss, was_elite)
 func _roll_card_picks(table: Array, count: int) -> Array:
 	var picks: Array = []

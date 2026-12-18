@@ -178,18 +178,20 @@ func _process(delta: float) -> void:
 func announce_card(card: String, target_name: String, target_idx: int = -1) -> void:
 	if not _on():
 		return
-	rpc("_rpc_card", card, target_name, target_idx)
+	var gm: Variant = _g()
+	var temper: int = gm._architecture_modules["deck"]._temper_mode(card.trim_suffix("+")) if gm != null and card.ends_with("+") else 0
+	rpc("_rpc_card", card, target_name, target_idx, temper)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_card(card: String, target_name: String, target_idx: int = -1) -> void:
+func _rpc_card(card: String, target_name: String, target_idx: int = -1, temper: int = 0) -> void:
 	if not _on():
 		return
 	var g: Variant = _g()
 	if g == null:
 		return
 	if not g.CARDS.has(card) and not g.CARDS.has(card.trim_suffix("+")): return
-	var info: Dictionary = g.card_info(card)
+	var info: Dictionary = g._architecture_modules["deck"].card_info(card,clampi(temper,0,3))
 	if target_idx >= -1 and target_idx < g.enemies.size(): g._architecture_modules["deck"].cast_cue(info,target_idx,true)
 	_play_title.text = "%s: %s" % [_partner_name(), card]
 	_play_target.text = ("Цель: %s" % target_name) if target_name != "" else _describe_card(info)
@@ -288,7 +290,7 @@ func _my_snapshot() -> Dictionary:
 		"race": str(g.player_race),
 		"hp": int(g.player_hp), "max_hp": int(g.player_max_hp),
 		"gold": int(g.gold), "floor": int(g.floor_num),
-		"cards": counts,
+		"cards": counts, "seven_forge": g.run_stats.get("seven_forge",{}),
 		"relics": g.relics.duplicate(),
 		"potions": g.potions.duplicate(),
 		"equip": equip,
@@ -455,7 +457,10 @@ func _build_window_content() -> void:
 		var cname: String = str(k)
 		if not g.CARDS.has(cname.trim_suffix("+")):
 			continue
-		var info: Dictionary = g.card_info(cname)
+		var remote_book: Variant = _snapshot.get("seven_forge",{})
+		var rank: Variant = remote_book.get(cname.trim_suffix("+"),0) if remote_book is Dictionary else 0
+		var remote_mode := int(rank) if (rank is float or rank is int) and rank in [1,2,3] else 0
+		var info: Dictionary = g._architecture_modules["deck"].card_info(cname,remote_mode)
 		var holder := Control.new()
 		holder.custom_minimum_size = Vector2(CARD_W, CARD_H)
 		grid.add_child(holder)

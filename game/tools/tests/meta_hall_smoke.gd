@@ -69,11 +69,16 @@ func _run_all() -> void:
 	var hall: Object = mods["hall"]
 
 	# ---------- данные и каталоги
-	_check("в Зале 60 узлов", Content.NODES.size() == 60, str(Content.NODES.size()))
+	_check("в Зале 84 узла", Content.NODES.size() == 84, str(Content.NODES.size()))
 	var ids := {}
 	for n in Content.NODES:
 		ids[str(n["id"])] = true
-	_check("id узлов уникальны", ids.size() == 60)
+	_check("id узлов уникальны", ids.size() == Content.NODES.size())
+	for track in ["soul","forge","secret","hunt","legacy","pact","fate"]:
+		for rank in range(1,4):
+			var tag := "%s_%d" % [track,rank]
+			var entry: Dictionary = hall.node_def(tag)
+			_check(tag, not entry.is_empty() and int(entry.get("cost",0)) > 0 and (rank == 1 or ("%s_%d" % [track,rank-1]) in entry.get("req",[])))
 	var broken_req := ""
 	for n in Content.NODES:
 		for r in (n["req"] as Array) + (n["req_any"] as Array):

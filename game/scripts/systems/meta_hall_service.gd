@@ -544,7 +544,30 @@ func perk_bonus(key: String) -> float:
 
 # ------------------------------------------------------------------ старт забега
 
+func field_notes() -> int:
+	var seen: Variant = _game.meta.get("enemies_seen",[])
+	if not (seen is Array): return 0
+	var kinds := {}
+	for record in _game._architecture_modules["quests"]._enemy_catalog():
+		var species := str(record.get("name",""))
+		if not species.is_empty() and species in seen: kinds[species] = true
+	return kinds.size()
+
 func apply_run_start() -> void:
+	var contract := str(state().get("next_pact",""))
+	if contract not in ["pact_1","pact_2","pact_3"] or not owned(contract): contract = ""
+	_game.run_stats["seven_pact"] = contract
+	_game.run_stats["seven_seen"] = field_notes()
+	if owned("legacy_1"):
+		if _game._hero_title() == "ЭЙРА": _game.gold += 24
+		else:
+			_game.player_max_hp += 4
+			_game.player_hp = mini(_game.player_max_hp,_game.player_hp+4)
+	if contract == "pact_2":
+		_game.gold += 100
+		_game.player_max_hp = maxi(1,_game.player_max_hp-8)
+		_game.player_hp = mini(_game.player_hp,_game.player_max_hp)
+	if contract != "": _game._architecture_modules["ui_notices"].show_banner(str(node_def(contract)["n"]),"Договор на весь забег")
 	if owned("watch_0"): _game.gold += 10
 	var st: Dictionary = state()
 	var vows: Dictionary = {}
@@ -803,6 +826,14 @@ func on_battle_start_player() -> void:
 	var gold_units: int = int(_game.gold) / 25
 	var block := 2 if owned("watch_1") else 0
 	if owned("watch_2") and _game.player_hp * 3 <= _game.player_max_hp: block += 4
+	var known := int(_game.run_stats.get("seven_seen",0))
+	if known >= 5 and owned("hunt_1"): block += 2
+	if known >= 15 and owned("hunt_2"): _game.player_thorns += 2
+	if known >= 30 and owned("hunt_3"): _game.battle_strength += 1
+	if owned("legacy_2"):
+		if _game._hero_title() == "ЭЙРА": _game.battle_strength += 1
+		else: block += 4
+	if _game.run_stats.get("seven_pact","") == "pact_1": _game.battle_strength += 2
 	var hk: int = int(_hs().bonus("gold_block"))
 	if hk > 0:
 		block += mini(gold_units * hk, 8 * hk)
@@ -818,7 +849,14 @@ func on_battle_start_player() -> void:
 func on_turn_start() -> void:
 	_ensure_battle()
 	_battle["turn"] = int(_battle["turn"]) + 1
-	var wound: int = _vow_value("wound")
+	if int(_battle["turn"]) == 1:
+		if owned("legacy_3"):
+			if _game._hero_title() == "ЭЙРА": _game.energy += 1
+			else: _game.player_thorns += 3
+		if owned("fate_3") and _game.player_hp * 2 <= _game.player_max_hp: _game.energy += 1
+	var contract := str(_game.run_stats.get("seven_pact",""))
+	if contract == "pact_3": _game.energy += 1
+	var wound: int = _vow_value("wound") + (2 if contract == "pact_3" else (1 if contract == "pact_1" else 0))
 	if wound > 0:
 		_game.player_hp = maxi(1, int(_game.player_hp) - wound)
 	var tired: int = _vow_value("tired")
@@ -1342,3 +1380,9 @@ func on_run_end(outcome: String, ending: String, race: String, rs: Dictionary) -
 		_complete_challenge(c)
 	evaluate_challenges()
 	_game.save_meta()
+
+func next_vault() -> int:
+	var step := clampi(int(_game.run_stats.get("seven_room",0)),0,3) + 1
+	if step > 3 or not owned("secret_"+str(step)): return 0
+	_game.run_stats["seven_room"] = step
+	return step

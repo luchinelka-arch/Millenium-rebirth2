@@ -369,6 +369,8 @@ func _load_pixel_png(path: String) -> Texture2D:
 
 func _additional_enemy_texture(enemy_name: String) -> Texture2D:
 	var clean_name = enemy_name.strip_edges()
+	if clean_name == "Медный Звонарь": return preload("res://assets/seven/bell.png")
+	if clean_name == "Картограф ночи": return preload("res://assets/seven/chart.png")
 	clean_name = clean_name.replace("Элитный ", "").replace("Мутировавший ", "")
 	for mutation_key in _game.MUTATION_DEFS.keys():
 		var mutation_title = str(_game.MUTATION_DEFS[mutation_key].get("title", "")) + " "

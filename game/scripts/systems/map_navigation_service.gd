@@ -77,6 +77,7 @@ func _map_node_available(t: int, i: int, cur_tier: int) -> bool:
 		if _game.map_taken.size() < cur_tier: return false
 		src_i = int(_game.map_taken[cur_tier - 1])
 		if src_i < 0 or src_i >= _game.biome_map["tiers"][cur_tier - 1].size(): return false
+	if t in [2,6] and bool(_game.biome_map.get("seven_bridge",false)): return true
 	for edge in _game.biome_map["edges"]:
 		if edge is Array and edge.size() >= 3 and int(edge[0]) == src_t and int(edge[1]) == src_i and int(edge[2]) == i:
 			return true
@@ -508,6 +509,8 @@ func show_map() -> void:
 			node.tooltip_text = "%s\n%s" % [_game._map_kind_title(kind), _game._map_kind_hint(kind)]
 			var taken = tier_i < cur_tier and int(_game.map_taken[tier_i]) == node_i
 			var available = _game._map_node_available(tier_i, node_i, cur_tier)
+			if available and tier_i in [2,6] and bool(_game.biome_map.get("seven_bridge",false)):
+				node.tooltip_text += "\nНити судьбы: можно перейти без дороги."
 			if taken:
 				node.disabled = true
 				node.modulate = Color("f5d69c", 1.0)

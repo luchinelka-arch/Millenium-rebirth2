@@ -47,6 +47,8 @@ func _make_enemy_from_name(nm: String, elite := false) -> Dictionary:
 				def = candidate
 				break
 	if def.is_empty(): def = _game._architecture_modules["mobs"].def_for(nm)
+	if nm in ["Медный Звонарь","Картограф ночи"]:
+		def = {"map":"golem","hp":32 if nm == "Медный Звонарь" else 29,"dmg":5,"style":"guard" if nm == "Медный Звонарь" else "eye"}
 	if def.is_empty(): def = _game.ENEMY_DEFS[0]
 	_game._mark_enemy_seen(nm)
 	var map_key = str(def["map"])
@@ -91,7 +93,7 @@ func _make_enemy_from_name(nm: String, elite := false) -> Dictionary:
 	if is_loshpedus: mut_chance *= 0.15
 	elif is_equal_approx(_game.difficulty, 0.8): mut_chance *= 0.65
 	elif _game.difficulty >= 1.3: mut_chance += 0.04
-	if randf() < mut_chance:
+	if nm not in ["Медный Звонарь","Картограф ночи"] and randf() < mut_chance:
 		enemy["mutated"] = true
 		enemy["name"] = "Мутировавший " + str(enemy["name"])
 		enemy["hp"] = int(float(enemy["hp"]) * 1.15)
@@ -194,6 +196,11 @@ func new_enemy() -> void:
 		e["is_boss"] = true
 		e["mutated"] = false # Боссы не мутируют
 		_game.enemies.append(e)
+	elif _game.event_battle_active and int(_game.run_stats.get("seven_keeper",0)) in [1,2]:
+		var guardian_id := int(_game.run_stats["seven_keeper"])
+		var foe: Dictionary = _game._make_enemy_from_name("Медный Звонарь" if guardian_id == 1 else "Картограф ночи")
+		foe["seven_keeper"] = guardian_id
+		_game.enemies.append(foe)
 	else:
 		# V66: готовые связки (танк + боец + поддержка) вместо случайного набора.
 		var pack_names: Array = _game._architecture_modules["mobs"].pick_pack()
@@ -855,6 +862,24 @@ func start_turn() -> void:
 					e["intent_elite_poison"] = true
 		_game.enemies[idx] = e
 	_game._architecture_modules["mobs"].plan_all()
+	for guardian in _game.enemies:
+		var mark := int(guardian.get("seven_keeper",0))
+		if mark == 0 or int(guardian.get("hp",0)) <= 0: continue
+		var beat := int(guardian.get("turn",1))
+		var power := int(guardian.get("dmg",1))
+		guardian["intent_block"] = false
+		guardian["intent_heal"] = false
+		guardian["intent_elite_poison"] = false
+		guardian["mob_act"] = ""
+		if mark == 1:
+			guardian["intent_block"] = beat % 2 == 1
+			guardian["block_intent_amount"] = power + 3
+			guardian["next"] = 0 if beat % 2 == 1 else power + 4
+			guardian["mob_text"] = "Бронзовый свод: блок %d" % (power+3) if beat % 2 == 1 else "Набат: {n} урона"
+		else:
+			guardian["intent_elite_poison"] = beat % 3 == 1
+			guardian["next"] = [2*power,0,power][beat%3]
+			guardian["mob_text"] = ["Затмение: {n} урона","Звёздная пыль: яд 2","Комета: {n} урона"][beat%3]
 	_game._architecture_modules["mobs"].apply_player_start()
 	_game.busy = false
 	if _game.end_btn: _game.end_btn.disabled = false
