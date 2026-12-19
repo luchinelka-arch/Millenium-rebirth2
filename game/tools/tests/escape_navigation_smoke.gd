@@ -70,6 +70,11 @@ func _start_at_race_selection(game: Node2D) -> bool:
 	game._leave_title_and_start(true)
 	for _frame in range(3):
 		await process_frame
+	var vow_gate: Variant = game._architecture_modules.get("vow_gate_ui")
+	if vow_gate != null and vow_gate.is_open():
+		vow_gate._on_no_vows()
+		for _frame in range(3):
+			await process_frame
 	return game.settings_panel != null and is_instance_valid(game.settings_panel) and game.settings_panel.name == "RaceSelectionScreen"
 
 func _press_escape(game: Node2D) -> void:
