@@ -75,7 +75,7 @@ func _run_all() -> void:
 	var hall: Object = mods["hall"]
 
 	# ---------- данные и каталоги
-	_check("в Зале 84 узла", Content.NODES.size() == 84, str(Content.NODES.size()))
+	_check("в Зале 105 узлов", Content.NODES.size() == 105, str(Content.NODES.size()))
 	var ids := {}
 	for n in Content.NODES:
 		ids[str(n["id"])] = true
