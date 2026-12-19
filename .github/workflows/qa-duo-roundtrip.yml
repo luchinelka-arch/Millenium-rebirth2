@@ -7,6 +7,7 @@ on:
       - "game/scripts/net/coop_battle.gd"
       - "game/scripts/systems/race_progression_service.gd"
       - "game/tools/tests/duo_roundtrip.gd"
+      - "game/tools/tests/meta_hall_smoke.gd"
       - "tools/duo_roundtrip.py"
       - ".github/workflows/qa-duo-roundtrip.yml"
   workflow_dispatch:
