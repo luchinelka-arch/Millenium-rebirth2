@@ -137,6 +137,11 @@ func _handle_modal() -> bool:
 		button = _first_button(overlay)
 		if button != null:
 			return await _press(button)
+	# Shared co-op events and less common room modals may have no Escape callback.
+	# Select a real available option instead of silently skipping the encounter.
+	button = _first_button(overlay)
+	if button != null:
+		return await _press(button)
 	return false
 
 func _in_battle() -> bool:
@@ -239,7 +244,10 @@ func _drive_battle() -> Dictionary:
 		if _game.run_finished or _game._all_enemies_dead():
 			continue
 		var old_turn := _battle_turn()
-		_game._on_end_turn()
+		if _coop:
+			_game._on_end_turn()
+		else:
+			await _game._on_end_turn()
 		combat_turns += 1
 		_turns += 1
 		if _coop:
@@ -340,6 +348,18 @@ func run_to_terminal(max_steps: int = 280) -> Dictionary:
 		if is_instance_valid(_game.settings_panel) and not _game.settings_panel.is_queued_for_deletion():
 			if not await _handle_modal():
 				return {"ok": false, "error": "modal could not be resolved", "modal": str(_game.settings_panel.name), "floor": int(_game.floor_num)}
+			idle = 0
+			continue
+		if _coop and _is_local_ghost():
+			var ghost_floor := int(_game.floor_num)
+			var released := false
+			for _i in range(3600):
+				if _game.run_finished or int(_game.floor_num) != ghost_floor or not _is_local_ghost():
+					released = true
+					break
+				await _tree.process_frame
+			if not released and _is_local_ghost():
+				return {"ok": false, "error": "co-op ghost waited too long for partner progress", "floor": ghost_floor}
 			idle = 0
 			continue
 		var escape_overlay := _find_escape_overlay(_game)
