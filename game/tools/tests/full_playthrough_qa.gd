@@ -10,6 +10,10 @@ var _results: Array[Dictionary] = []
 var _failures: Array[String] = []
 
 func _initialize() -> void:
+	if OS.get_environment("FULL_RUN_TEST_PROFILE") != "isolated":
+		push_error("FULL_RUN_TEST_PROFILE must be isolated; refusing to run against player saves")
+		quit(2)
+		return
 	_backup_user_saves()
 	call_deferred("_run_all")
 
@@ -63,6 +67,7 @@ func _run_all() -> void:
 	quit(1 if not _failures.is_empty() else 0)
 
 func _run_one(scene: PackedScene, run_index: int) -> void:
+	Engine.time_scale = 8.0
 	seed(741903 + run_index * 1009)
 	var game: Variant = scene.instantiate()
 	root.add_child(game)
@@ -100,13 +105,7 @@ func _run_one(scene: PackedScene, run_index: int) -> void:
 		return
 
 	var race_name := str(game.race_offers[run_index % game.race_offers.size()])
-	var race_module: Variant = game._architecture_modules.get("race")
-	if race_module == null:
-		_failures.append("run %d: race progression module missing" % (run_index + 1))
-		game.queue_free()
-		await _frames(3)
-		return
-	race_module._pick_race(race_name, game.settings_panel)
+	game._pick_race(race_name, game.settings_panel)
 	await _frames(3)
 	if str(game.player_race) != race_name or game.deck.is_empty():
 		_failures.append("run %d: race or starter deck not committed" % (run_index + 1))
