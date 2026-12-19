@@ -201,35 +201,25 @@ func _run() -> void:
 
 	game.show_help()
 	await process_frame
-	var help_tabs := _find_node_by_name(game, "HelpTabs") as TabContainer
-	var race_option := _find_node_by_name(game, "HelpRaceDropdown") as OptionButton
-	if help_tabs != null and race_option != null:
-		var races_tab_index := help_tabs.get_children().find(race_option.get_parent())
-		if races_tab_index >= 0:
-			help_tabs.current_tab = races_tab_index
-			await process_frame
-			await process_frame
-		else:
-			_failures.append("The race chooser page is not a child of HelpTabs")
-	if race_option != null:
-		if race_option.item_count < 30:
-			_failures.append("Race dropdown did not expose the full long list")
-		race_option.show_popup()
-		await create_timer(0.20).timeout
-		var race_popup := race_option.get_popup()
-		if race_popup.size.x > 340.0 or race_popup.size.y > game.VH * 0.70 + 4.0:
-			_failures.append("Race dropdown popup exceeds the requested width/height limits")
-		if race_option.selected >= 0 and race_popup.get_item_icon(race_option.selected) == null:
-			_failures.append("Selected race dropdown item has no checkmark icon")
-		await _capture("12_race_dropdown")
+	var race_tab := _find_node_by_name(game, "CodexTab_races") as Button
+	if race_tab != null:
+		# The current knowledge archive uses a left navigation rail and content cards,
+		# not the retired HelpTabs/HelpRaceDropdown OptionButton.
+		_expect_codex_races_page(game, race_tab)
+		await _capture("12_race_codex")
 	else:
-		_failures.append("HelpRaceDropdown was not found in the knowledge archive")
+		_failures.append("CodexTab_races was not found in the knowledge archive")
 	await _close_modal(game)
 
-	# Use the actual race/prologue/map transition to capture the combat HUD.
+	# Use the actual vow gate → race → prologue → map transition to capture the combat HUD.
 	game._leave_title_and_start(true)
 	for _frame in range(5):
 		await process_frame
+	var vow_gate: Variant = game._architecture_modules.get("vow_gate_ui")
+	if vow_gate != null and vow_gate.is_open():
+		vow_gate._on_no_vows()
+		for _frame in range(3):
+			await process_frame
 	if game.race_offers.is_empty() or game.settings_panel == null:
 		_failures.append("Race chooser did not open for battle HUD capture")
 	else:
@@ -279,6 +269,18 @@ func _run() -> void:
 	for failure in _failures:
 		push_error("UI_SNAPSHOT_FAILURE: " + failure)
 	quit(1 if not _failures.is_empty() else 0)
+
+func _expect_codex_races_page(game: Node2D, race_tab: Button) -> void:
+	if not is_instance_valid(game.settings_panel) or game.settings_panel.name != "HelpCodex":
+		_failures.append("Knowledge archive did not remain open on its race page")
+	if str(race_tab.text).strip_edges() != "6. Расы":
+		_failures.append("Knowledge archive race navigation label changed unexpectedly")
+	race_tab.emit_signal("pressed")
+	for _frame in range(3):
+		await process_frame
+	var codex_list := _find_node_by_name(game, "HelpCodex")
+	if codex_list == null:
+		_failures.append("Knowledge archive was freed while selecting the race page")
 
 func _close_modal(game: Node2D) -> void:
 	if game.settings_panel != null and is_instance_valid(game.settings_panel):
