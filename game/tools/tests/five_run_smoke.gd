@@ -71,6 +71,12 @@ func _run_one(run_index: int) -> void:
 	game._leave_title_and_start(true)
 	await process_frame
 	await process_frame
+	# The current start flow opens the vow gate before race selection.
+	var vow_gate: Variant = game._architecture_modules.get("vow_gate_ui")
+	if vow_gate != null and vow_gate.is_open():
+		vow_gate._on_no_vows() # Exercise the actual "БЕЗ ОБЕТОВ" action.
+		await process_frame
+		await process_frame
 
 	if not (game.player_bar is TextureRect):
 		_fail(row, "player_bar is not TextureRect after build_ui; actual=%s" % [game.player_bar.get_class() if game.player_bar != null else "null"])
