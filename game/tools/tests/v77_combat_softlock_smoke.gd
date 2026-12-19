@@ -68,6 +68,11 @@ func _start_battle() -> Node:
 	game._leave_title_and_start(true)
 	await process_frame
 	await process_frame
+	var vow_gate: Variant = game._architecture_modules.get("vow_gate_ui")
+	if vow_gate != null and vow_gate.is_open():
+		vow_gate._on_no_vows() # Use the same no-vows choice as a player.
+		await process_frame
+		await process_frame
 	if game.race_offers.is_empty() or game.settings_panel == null:
 		_check(false, "окно выбора расы не открылось")
 		return game
