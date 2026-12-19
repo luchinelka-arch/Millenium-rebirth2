@@ -37,11 +37,19 @@ func _battle_turn() -> int:
 		return int(battle_state.get("turn", 0))
 	return -1
 
+func _collect_visible_text(node: Node) -> String:
+	var collected := ""
+	if node is Button:
+		collected += " " + str(node.text)
+	elif node is Label:
+		collected += " " + str(node.text)
+	for child in node.get_children():
+		collected += " " + _collect_visible_text(child)
+	return collected
+
 func _find_button(node: Node, terms: Array[String]) -> BaseButton:
 	if node is BaseButton and not node.disabled and node.is_visible_in_tree():
-		var label := str(node.name)
-		if node is Button:
-			label += " " + str(node.text)
+		var label := str(node.name) + _collect_visible_text(node)
 		for term in terms:
 			if label.to_lower().contains(term.to_lower()):
 				return node
