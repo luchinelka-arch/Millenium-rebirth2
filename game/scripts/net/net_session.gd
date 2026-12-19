@@ -727,8 +727,16 @@ func _rpc_start(new_run_id: String = "", diff: float = 1.0, trial: String = "") 
 		# Общая сложность группы и (если выбрано) испытание действуют у обоих игроков.
 		g.difficulty = diff
 		var hall: Variant = g._architecture_modules.get("hall")
-		if hall != null and trial != "" and hall.has_method("start_trial"):
-			hall.start_trial(trial)
+		if hall != null:
+			# Испытание хозяина действует у обоих игроков. Раньше тут вызывался start_trial(),
+			# который молча отказывал, если у игрока остался незавершённый забег, и кооп шёл без условий.
+			var trial_err: String = ""
+			if hall.has_method("start_trial_for_coop"):
+				trial_err = str(hall.start_trial_for_coop(trial))
+			elif trial != "" and hall.has_method("start_trial"):
+				trial_err = str(hall.start_trial(trial))
+			if trial_err != "":
+				toast(trial_err, 5.0)
 		g._leave_title_and_start(true)
 
 

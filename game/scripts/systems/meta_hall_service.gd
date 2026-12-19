@@ -1224,6 +1224,22 @@ func start_trial(tid: String) -> String:
 	_game.save_meta()
 	return ""
 
+## Кооператив: хозяин уже выбрал испытание, новый забег стартует прямо сейчас у обоих игроков.
+## Старый забег всё равно будет стёрт (_leave_title_and_start(true)), поэтому проверка
+## «сначала закончите текущий забег» тут не нужна: из-за неё испытание молча терялось,
+## если игрок вышел в лобби из незавершённого забега (player_race оставался заполненным).
+## tid == "" — обычный кооп-забег: старая метка испытания (например, из одиночной игры) снимается.
+func start_trial_for_coop(tid: String) -> String:
+	if tid == "":
+		cancel_pending_trial()
+		return ""
+	if trial_def(tid).is_empty():
+		cancel_pending_trial()
+		return "Испытание не найдено (у игроков разные версии игры?)."
+	state()["pending_trial"] = {"id": tid, "stamp": Time.get_unix_time_from_system()}
+	_game.save_meta()
+	return ""
+
 ## Метка ожидающего испытания (снимается при старте забега или по таймауту).
 func pending_trial_id() -> String:
 	var p: Variant = state().get("pending_trial", null)
