@@ -1,6 +1,6 @@
 extends SceneTree
 
-const MAIN_SCENE: PackedScene = preload("res://node_2d.tscn")
+var MAIN_SCENE: PackedScene
 const SAVE_PATHS := ["user://runi_meta.save", "user://runi_run.save", "user://music_preferences.cfg"]
 
 var _save_backup: Dictionary = {}
@@ -33,13 +33,19 @@ func _restore_user_saves() -> void:
 				if err != OK: _fail("save cleanup failed: %s (%s)" % [save_path, error_string(err)])
 
 func _run_all() -> void:
+	# Load the game scene after SceneTree initialization so project autoloads (NetSession) are registered.
+	MAIN_SCENE = load("res://node_2d.tscn") as PackedScene
+	if MAIN_SCENE == null:
+		push_error("QA could not load res://node_2d.tscn")
+		quit(1)
+		return
 	await _test_room_screens_escape_to_map()
 	await _test_campfire_nested_escape()
 	await _test_optional_event_reward_escape()
 	await _test_combat_reward_escape_paths()
 	await _test_biome_transition_escape()
 	await _test_boss_dialogue_escape_enters_battle()
-	await _test_boss_reply_escape_preserves_choice()
+	await _test_boss_dialogue_fight_button()
 	_restore_user_saves()
 	print("ESC_EXT_SUMMARY passed=%d failed=%d" % [_passed, _failed])
 	for failure in _failures: push_error("ESC_EXT_FAILURE: " + failure)
@@ -57,6 +63,11 @@ func _start_at_race_selection(game: Node2D) -> bool:
 	game._leave_title_and_start(true)
 	for _frame in range(3):
 		await process_frame
+	var vow_gate: Variant = game._architecture_modules.get("vow_gate_ui")
+	if vow_gate != null and vow_gate.is_open():
+		vow_gate._on_no_vows()
+		for _frame in range(3):
+			await process_frame
 	return game.settings_panel != null and is_instance_valid(game.settings_panel) and game.settings_panel.name == "RaceSelectionScreen"
 
 func _press_escape(game: Node2D) -> void:
@@ -352,48 +363,31 @@ func _test_boss_dialogue_escape_enters_battle() -> void:
 	_expect(not game.busy, "boss dialogue Escape releases the turn lock")
 	await _dispose_game(game)
 
-func _test_boss_reply_escape_preserves_choice() -> void:
+func _test_boss_dialogue_fight_button() -> void:
 	var game := await _new_game()
 	var map_opened := await _start_at_map(game)
-	_expect(map_opened, "boss reply test starts on map")
+	_expect(map_opened, "boss fight button test starts on map")
 	if not map_opened:
 		await _dispose_game(game)
 		return
 	game.floor_num = game.FLOORS_PER_BIOME
-	game.player_hp = maxi(1, game.player_max_hp - 20)
-	var boss_name := str(game.biome().get("boss", ""))
-	var boss_dialogue: Dictionary = game.BOSS_DIALOGUES.get(boss_name, {})
-	var boss_choices: Array = boss_dialogue.get("choices", [])
-	var expected_effect := str(boss_choices[0].get("eff", "")) if not boss_choices.is_empty() else ""
-	var strength_before := int(game.player_strength)
-	var block_before := int(game.player_block)
-	var hp_before := int(game.player_hp)
 	game.show_boss_dialogue()
 	await process_frame
 	var boss_panel := game.settings_panel as Control
-	var choice_buttons: Array = boss_panel.find_children("*", "Button", true, false) if boss_panel != null else []
-	_expect(not choice_buttons.is_empty(), "boss dialogue exposes response choices")
-	_expect(not expected_effect.is_empty(), "boss response has a defined gameplay effect")
-	if not choice_buttons.is_empty():
-		(choice_buttons[0] as Button).emit_signal("pressed")
-		for _frame in range(2): await process_frame
-		var reply_panel := game.settings_panel as Control
-		_expect_escape_action(reply_panel, "boss reply confirmation")
-		await _press_escape(game)
-		for _frame in range(4): await process_frame
-		_expect(not game.enemies.is_empty(), "Escape from boss reply proceeds to the boss battle")
-		var effect_preserved := false
-		match expected_effect:
-			"BOSS_A": effect_preserved = int(game.player_block) >= block_before + 8
-			"BOSS_B":
-				for enemy in game.enemies:
-					if int(enemy.get("vuln", 0)) >= 3: effect_preserved = true
-			"BOSS_C": effect_preserved = int(game.player_strength) >= strength_before + 3
-			"BOSS_SILENCE": effect_preserved = bool(game.boss_ability_disabled)
-			"BOSS_POISON":
-				for enemy in game.enemies:
-					if int(enemy.get("poison", 0)) >= 5: effect_preserved = true
-			"BOSS_HEAL": effect_preserved = int(game.player_hp) >= mini(game.player_max_hp, hp_before + 15)
-		_expect(effect_preserved, "Escape preserves selected boss response effect: " + expected_effect)
-		_expect(not game.busy, "boss reply Escape releases the turn lock")
+	_expect(boss_panel != null and boss_panel.name == "BossDialogueModal", "boss dialogue opens for explicit fight action")
+	_expect_escape_action(boss_panel, "boss dialogue before fight")
+	var buttons: Array = boss_panel.find_children("*", "Button", true, false) if boss_panel != null else []
+	var fight_button: Button = null
+	for candidate in buttons:
+		if candidate is Button and str(candidate.text).strip_edges() == "В бой!":
+			fight_button = candidate
+			break
+	_expect(fight_button != null, "boss dialogue has an explicit В бой! action and no obsolete reply chooser")
+	if fight_button != null:
+		fight_button.emit_signal("pressed")
+		for _frame in range(4):
+			await process_frame
+		_expect(game.settings_panel == null or not is_instance_valid(game.settings_panel), "fight action closes the boss dialogue")
+		_expect(not game.enemies.is_empty(), "fight action starts the mandatory boss battle")
+		_expect(not game.busy, "fight action releases the turn lock")
 	await _dispose_game(game)

@@ -8,7 +8,7 @@ extends SceneTree
 ##  5) Кнопка лечения в магазине — обычная надпись в стиле соседних кнопок, без отдельной плашки.
 ## Итоговая строка: V79_FORGE_SUMMARY passed=N failed=M
 
-const MAIN_SCENE: PackedScene = preload("res://node_2d.tscn")
+var MAIN_SCENE: PackedScene
 const SAVE_PATHS := ["user://runi_meta.save", "user://runi_run.save", "user://music_preferences.cfg"]
 
 var _save_backup: Dictionary = {}
@@ -41,6 +41,12 @@ func _check(ok: bool, what: String) -> void:
 		print("V79_FAIL ", what)
 
 func _run_all() -> void:
+	# Load the game scene after SceneTree initialization so project autoloads (NetSession) are registered.
+	MAIN_SCENE = load("res://node_2d.tscn") as PackedScene
+	if MAIN_SCENE == null:
+		push_error("QA could not load res://node_2d.tscn")
+		quit(1)
+		return
 	await _scenario_forge()
 	await _scenario_forge_back_and_escape()
 	await _scenario_bag()
@@ -62,6 +68,10 @@ func _start_run() -> Node:
 	await _frames(2)
 	game._leave_title_and_start(true)
 	await _frames(2)
+	var vow_gate: Variant = game._architecture_modules.get("vow_gate_ui")
+	if vow_gate != null and vow_gate.is_open():
+		vow_gate._on_no_vows()
+		await _frames(2)
 	if game.race_offers.is_empty() or game.settings_panel == null:
 		_check(false, "окно выбора расы не открылось")
 		return game

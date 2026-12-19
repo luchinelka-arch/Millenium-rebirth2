@@ -109,6 +109,7 @@ func show_gate(on_done: Callable) -> void:
 	var fade: Tween = ov.create_tween()
 	fade.tween_property(ov, "modulate:a", 1.0, 0.3)
 	if _accept_btn != null:
+		_accept_btn.focus_mode = Control.FOCUS_ALL
 		_accept_btn.grab_focus()
 
 func _close(proceed: bool) -> void:

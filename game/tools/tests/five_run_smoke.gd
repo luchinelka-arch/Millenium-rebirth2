@@ -1,6 +1,6 @@
 extends SceneTree
 
-const MAIN_SCENE: PackedScene = preload("res://node_2d.tscn")
+var MAIN_SCENE: PackedScene
 const RUN_COUNT := 5
 const MAX_TURNS_PER_RUN := 4
 const SAVE_PATHS := ["user://runi_meta.save", "user://runi_run.save", "user://music_preferences.cfg"]
@@ -39,6 +39,12 @@ func _restore_user_saves() -> void:
 					push_error("FIVE_RUN_SAVE_CLEANUP_FAILED: %s (%s)" % [save_path, error_string(remove_error)])
 
 func _run_all() -> void:
+	# Load the game scene after SceneTree initialization so project autoloads (NetSession) are registered.
+	MAIN_SCENE = load("res://node_2d.tscn") as PackedScene
+	if MAIN_SCENE == null:
+		push_error("QA could not load res://node_2d.tscn")
+		quit(1)
+		return
 	for run_index in range(RUN_COUNT):
 		await _run_one(run_index)
 	for result in results:
@@ -65,6 +71,12 @@ func _run_one(run_index: int) -> void:
 	game._leave_title_and_start(true)
 	await process_frame
 	await process_frame
+	# The current start flow opens the vow gate before race selection.
+	var vow_gate: Variant = game._architecture_modules.get("vow_gate_ui")
+	if vow_gate != null and vow_gate.is_open():
+		vow_gate._on_no_vows() # Exercise the actual "БЕЗ ОБЕТОВ" action.
+		await process_frame
+		await process_frame
 
 	if not (game.player_bar is TextureRect):
 		_fail(row, "player_bar is not TextureRect after build_ui; actual=%s" % [game.player_bar.get_class() if game.player_bar != null else "null"])

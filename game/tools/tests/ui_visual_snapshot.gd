@@ -1,6 +1,6 @@
 extends SceneTree
 
-const MAIN_SCENE: PackedScene = preload("res://node_2d.tscn")
+var MAIN_SCENE: PackedScene
 
 var _output_dir := ""
 var _captured: Array[String] = []
@@ -11,6 +11,12 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	# Load the game scene after SceneTree initialization so project autoloads (NetSession) are registered.
+	MAIN_SCENE = load("res://node_2d.tscn") as PackedScene
+	if MAIN_SCENE == null:
+		push_error("QA could not load res://node_2d.tscn")
+		quit(1)
+		return
 	_output_dir = OS.get_environment("UI_SCREENSHOT_DIR")
 	if _output_dir.is_empty():
 		_output_dir = "/tmp/runi-ui-screenshots"
@@ -25,9 +31,21 @@ func _run() -> void:
 
 	var game: Node2D = MAIN_SCENE.instantiate()
 	root.add_child(game)
+	# This is a visual-only fixture: discard historic Hall unlock notices so no
+	# modal "Открыто новое" card obscures the title or subsequent screenshots.
+	var hall_preview: Variant = game._architecture_modules.get("hall")
+	if hall_preview != null:
+		var hall_preview_state: Dictionary = hall_preview.state()
+		(hall_preview_state.get("unlock_q", []) as Array).clear()
 	for _frame in range(8):
 		await process_frame
 	await create_timer(0.7).timeout
+	# The title notification is intentionally disabled for visual review only.
+	var unlock_preview: Variant = game._architecture_modules.get("unlock_ui")
+	if unlock_preview != null and unlock_preview.is_open():
+		unlock_preview._skip_everything()
+		for _frame in range(5):
+			await process_frame
 	var logical_aspect: float = float(game.VW) / maxf(1.0, float(game.VH))
 	var requested_aspect: float = float(_expected_window_size.x) / maxf(1.0, float(_expected_window_size.y))
 	print("UI_WINDOW requested=%s logical_canvas=%sx%s viewport=%s" % [str(_expected_window_size), str(game.VW), str(game.VH), str(root.get_visible_rect().size)])
@@ -59,13 +77,11 @@ func _run() -> void:
 	game.meta["equip_seen"] = game.EQUIP_DEFS.keys()
 	game.meta["talents"] = ["preview_talent_1", "preview_talent_2"]
 	game.meta["quests_done"] = ["q_kill10", "q_boss1"]
-	# Seed unlocked states through the same persistence entry point used by real gameplay.
-	# Suppress in-world floating achievement messages while building the static UI review screens.
-	var saved_preview_player_visual = game.player_visual
-	game.player_visual = null
+	# Seed unlocked states in memory only. Calling unlock_achievement() would
+	# intentionally enqueue achievement banners, which obscure the UI screenshots.
 	game.meta["achievements"].clear()
 	var preview_unlocked_ids: Array[String] = [
-		"first_blood", "boss_slayer", "boss_2", "boss_x3", "survivor",
+		"story_start", "first_blood", "boss_slayer", "boss_2", "boss_x3", "survivor",
 		"collector", "friend", "companion_1", "companion_3",
 		"quest_done", "cards_50", "cards_100", "cards_200",
 		"equip_10", "equip_30", "equip_54", "relic_5", "relic_10",
@@ -75,10 +91,10 @@ func _run() -> void:
 		if not game.ACHIEVEMENTS.has(preview_id):
 			_failures.append("Unknown preview achievement id: " + preview_id)
 		else:
-			game.unlock_achievement(preview_id)
+			if not game.meta["achievements"].has(preview_id):
+				game.meta["achievements"].append(preview_id)
 			if not game.has_achievement(preview_id):
-				_failures.append("Achievement did not unlock in preview: " + preview_id)
-	game.player_visual = saved_preview_player_visual
+				_failures.append("Preview achievement state was not seeded: " + preview_id)
 	game.quest_counters["kills"] = 11
 	game.quest_counters["gold"] = 240
 	game.quest_counters["upgrades"] = 2
@@ -195,35 +211,36 @@ func _run() -> void:
 
 	game.show_help()
 	await process_frame
-	var help_tabs := _find_node_by_name(game, "HelpTabs") as TabContainer
-	var race_option := _find_node_by_name(game, "HelpRaceDropdown") as OptionButton
-	if help_tabs != null and race_option != null:
-		var races_tab_index := help_tabs.get_children().find(race_option.get_parent())
-		if races_tab_index >= 0:
-			help_tabs.current_tab = races_tab_index
+	var race_tab := _find_node_by_name(game, "CodexTab_races") as Button
+	if race_tab != null:
+		# The current knowledge archive uses a left navigation rail and content cards,
+		# not the retired HelpTabs/HelpRaceDropdown OptionButton.
+		race_tab.emit_signal("pressed")
+		for _frame in range(3):
 			await process_frame
-			await process_frame
+		var help_module: Variant = game._architecture_modules.get("help_codex")
+		if help_module == null or str(help_module._current) != "races":
+			_failures.append("Knowledge archive did not select the current races page")
 		else:
-			_failures.append("The race chooser page is not a child of HelpTabs")
-	if race_option != null:
-		if race_option.item_count < 30:
-			_failures.append("Race dropdown did not expose the full long list")
-		race_option.show_popup()
-		await create_timer(0.20).timeout
-		var race_popup := race_option.get_popup()
-		if race_popup.size.x > 340.0 or race_popup.size.y > game.VH * 0.70 + 4.0:
-			_failures.append("Race dropdown popup exceeds the requested width/height limits")
-		if race_option.selected >= 0 and race_popup.get_item_icon(race_option.selected) == null:
-			_failures.append("Selected race dropdown item has no checkmark icon")
-		await _capture("12_race_dropdown")
+			if str(help_module._heading.text).strip_edges() != "6. Расы":
+				_failures.append("Knowledge archive race page heading is incorrect")
+			var race_entries: Array = help_module._section_entries("races")
+			if help_module._list.get_child_count() != race_entries.size() or race_entries.size() != game.RACES.size():
+				_failures.append("Knowledge archive race page does not show the complete race list")
+		await _capture("12_race_codex")
 	else:
-		_failures.append("HelpRaceDropdown was not found in the knowledge archive")
+		_failures.append("CodexTab_races was not found in the knowledge archive")
 	await _close_modal(game)
 
-	# Use the actual race/prologue/map transition to capture the combat HUD.
+	# Use the actual vow gate → race → prologue → map transition to capture the combat HUD.
 	game._leave_title_and_start(true)
 	for _frame in range(5):
 		await process_frame
+	var vow_gate: Variant = game._architecture_modules.get("vow_gate_ui")
+	if vow_gate != null and vow_gate.is_open():
+		vow_gate._on_no_vows()
+		for _frame in range(3):
+			await process_frame
 	if game.race_offers.is_empty() or game.settings_panel == null:
 		_failures.append("Race chooser did not open for battle HUD capture")
 	else:

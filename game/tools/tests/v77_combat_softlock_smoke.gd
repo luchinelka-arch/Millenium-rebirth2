@@ -10,7 +10,7 @@ extends SceneTree
 ##  7) яд и горение на враге видны значками.
 ## Итоговая строка: V77_COMBAT_SUMMARY passed=N failed=M
 
-const MAIN_SCENE: PackedScene = preload("res://node_2d.tscn")
+var MAIN_SCENE: PackedScene
 const SAVE_PATHS := ["user://runi_meta.save", "user://runi_run.save", "user://music_preferences.cfg"]
 
 var _save_backup: Dictionary = {}
@@ -43,6 +43,12 @@ func _check(ok: bool, what: String) -> void:
 		print("V77_FAIL ", what)
 
 func _run_all() -> void:
+	# Load the game scene after SceneTree initialization so project autoloads (NetSession) are registered.
+	MAIN_SCENE = load("res://node_2d.tscn") as PackedScene
+	if MAIN_SCENE == null:
+		push_error("QA could not load res://node_2d.tscn")
+		quit(1)
+		return
 	await _scenario_single_hit_kills_last_enemy()
 	await _scenario_companion_shot()
 	await _scenario_multi_hit()
@@ -62,6 +68,11 @@ func _start_battle() -> Node:
 	game._leave_title_and_start(true)
 	await process_frame
 	await process_frame
+	var vow_gate: Variant = game._architecture_modules.get("vow_gate_ui")
+	if vow_gate != null and vow_gate.is_open():
+		vow_gate._on_no_vows() # Use the same no-vows choice as a player.
+		await process_frame
+		await process_frame
 	if game.race_offers.is_empty() or game.settings_panel == null:
 		_check(false, "окно выбора расы не открылось")
 		return game
