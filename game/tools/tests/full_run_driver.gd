@@ -69,7 +69,7 @@ func _find_affordable_shop_purchase(node: Node) -> BaseButton:
 		if price_marker >= 0:
 			var price_text := tooltip.substr(price_marker + 5).strip_edges()
 			price = price_text.split(" ", false)[0].to_int()
-		elif node.name.begins_with("ShopPotionBuy") and node is Button:
+		elif str(node.name).begins_with("ShopPotionBuy") and node is Button:
 			price = str(node.text).strip_edges().split(" ", false)[0].to_int()
 		if price > 0 and int(_game.gold) >= price:
 			return node
