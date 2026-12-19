@@ -205,7 +205,18 @@ func _run() -> void:
 	if race_tab != null:
 		# The current knowledge archive uses a left navigation rail and content cards,
 		# not the retired HelpTabs/HelpRaceDropdown OptionButton.
-		_expect_codex_races_page(game, race_tab)
+		race_tab.emit_signal("pressed")
+		for _frame in range(3):
+			await process_frame
+		var help_module: Variant = game._architecture_modules.get("help_codex")
+		if help_module == null or str(help_module._current) != "races":
+			_failures.append("Knowledge archive did not select the current races page")
+		else:
+			if str(help_module._heading.text).strip_edges() != "6. Расы":
+				_failures.append("Knowledge archive race page heading is incorrect")
+			var race_entries: Array = help_module._section_entries("races")
+			if help_module._list.get_child_count() != race_entries.size() or race_entries.size() != game.RACES.size():
+				_failures.append("Knowledge archive race page does not show the complete race list")
 		await _capture("12_race_codex")
 	else:
 		_failures.append("CodexTab_races was not found in the knowledge archive")
@@ -269,18 +280,6 @@ func _run() -> void:
 	for failure in _failures:
 		push_error("UI_SNAPSHOT_FAILURE: " + failure)
 	quit(1 if not _failures.is_empty() else 0)
-
-func _expect_codex_races_page(game: Node2D, race_tab: Button) -> void:
-	if not is_instance_valid(game.settings_panel) or game.settings_panel.name != "HelpCodex":
-		_failures.append("Knowledge archive did not remain open on its race page")
-	if str(race_tab.text).strip_edges() != "6. Расы":
-		_failures.append("Knowledge archive race navigation label changed unexpectedly")
-	race_tab.emit_signal("pressed")
-	for _frame in range(3):
-		await process_frame
-	var codex_list := _find_node_by_name(game, "HelpCodex")
-	if codex_list == null:
-		_failures.append("Knowledge archive was freed while selecting the race page")
 
 func _close_modal(game: Node2D) -> void:
 	if game.settings_panel != null and is_instance_valid(game.settings_panel):
