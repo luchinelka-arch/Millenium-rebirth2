@@ -9,6 +9,7 @@ on:
       - "game/tools/tests/duo_roundtrip.gd"
       - "game/tools/tests/meta_hall_smoke.gd"
       - "game/tools/tests/five_run_smoke.gd"
+      - "game/tools/tests/escape_extended_navigation_smoke.gd"
       - "game/scripts/flow/game_flow.gd"
       - "game/scripts/ui/vow_gate_ui.gd"
       - "tools/duo_roundtrip.py"
