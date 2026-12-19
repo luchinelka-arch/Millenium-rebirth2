@@ -189,6 +189,9 @@ func _best_card_index() -> int:
 	for i in range(_game.hand.size()):
 		var card_name := str(_game.hand[i])
 		var info: Dictionary = _game.card_info(card_name)
+		var synergy_mod: Variant = _game._architecture_modules.get("synergy")
+		if synergy_mod != null:
+			info = synergy_mod.scaled_info(info)
 		if info.is_empty() or bool(info.get("curse", false)) or bool(info.get("unplayable", false)):
 			continue
 		# These cards await the player's discard-selection modal inside play_card().
@@ -196,7 +199,7 @@ func _best_card_index() -> int:
 		if int(info.get("discard", 0)) > 0:
 			continue
 		var cost := int(info.get("cost", 0))
-		if _game.all_cards_free or _game.next_card_free:
+		if _game.all_cards_free or _game.next_card_free or (_game.player_crown_first_card_free and not _game.race_crown_card_used):
 			cost = 0
 		if cost > int(_game.energy):
 			continue
