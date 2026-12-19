@@ -230,9 +230,11 @@ func _drive_battle() -> Dictionary:
 	var idle := 0
 	while combat_turns < 36:
 		if _game.run_finished:
+			print("FULL_RUN_COMBAT_END floor=%d outcome=run_finished hp=%d" % [initial_floor, int(_game.player_hp)])
 			return {"ok": true, "combat": _combats, "outcome": "run_finished"}
 		if _game._all_enemies_dead():
 			await _frames(4)
+			print("FULL_RUN_COMBAT_END floor=%d outcome=victory turns=%d hp=%d" % [initial_floor, combat_turns, int(_game.player_hp)])
 			return {"ok": true, "combat": _combats, "turns": combat_turns, "outcome": "victory"}
 		if _is_local_ghost():
 			var wait_floor := int(_game.floor_num)
@@ -326,6 +328,7 @@ func _travel_next() -> Dictionary:
 		kind = str(nodes[idx])
 		target = _game._map_node_pos(tier, idx)
 	var old_floor := int(_game.floor_num)
+	print("FULL_RUN_ROUTE floor=%d kind=%s tier=%d index=%d hp=%d gold=%d" % [old_floor, kind, tier, idx, int(_game.player_hp), int(_game.gold)])
 	_game._travel_to(kind, target, null, tier, idx)
 	_node_counts[kind] = int(_node_counts.get(kind, 0)) + 1
 	var arrived := false
@@ -447,6 +450,7 @@ func _report(ending: bool, outcome: String) -> Dictionary:
 		"outcome": outcome,
 		"ending": ending,
 		"floor": int(_game.floor_num) - 1,
+		"terminal_floor": 100 if ending else int(_game.floor_num),
 		"current_floor": int(_game.floor_num),
 		"hp": int(_game.player_hp),
 		"hp_max": int(_game.player_max_hp),
@@ -458,6 +462,9 @@ func _report(ending: bool, outcome: String) -> Dictionary:
 		"deck_size": _game.deck.size(),
 		"relics": _game.relics.size(),
 		"equipment": _game.equipment.size(),
+		"companions": _game.companions.size(),
+		"bosses_killed": int(_game.quest_counters.get("boss_kills", 0)),
+		"shop_purchases": int(_game.quest_counters.get("purchases", 0)),
 		"node_counts": _node_counts.duplicate(true),
 		"quest_counters": _game.quest_counters.duplicate(true)
 	}
