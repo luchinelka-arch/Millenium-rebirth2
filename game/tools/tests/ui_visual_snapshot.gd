@@ -31,9 +31,21 @@ func _run() -> void:
 
 	var game: Node2D = MAIN_SCENE.instantiate()
 	root.add_child(game)
+	# This is a visual-only fixture: discard historic Hall unlock notices so no
+	# modal "Открыто новое" card obscures the title or subsequent screenshots.
+	var hall_preview: Variant = game._architecture_modules.get("hall")
+	if hall_preview != null:
+		var hall_preview_state: Dictionary = hall_preview.state()
+		(hall_preview_state.get("unlock_q", []) as Array).clear()
 	for _frame in range(8):
 		await process_frame
 	await create_timer(0.7).timeout
+	# The title notification is intentionally disabled for visual review only.
+	var unlock_preview: Variant = game._architecture_modules.get("unlock_ui")
+	if unlock_preview != null and unlock_preview.is_open():
+		unlock_preview._skip_everything()
+		for _frame in range(5):
+			await process_frame
 	var logical_aspect: float = float(game.VW) / maxf(1.0, float(game.VH))
 	var requested_aspect: float = float(_expected_window_size.x) / maxf(1.0, float(_expected_window_size.y))
 	print("UI_WINDOW requested=%s logical_canvas=%sx%s viewport=%s" % [str(_expected_window_size), str(game.VW), str(game.VH), str(root.get_visible_rect().size)])
@@ -65,13 +77,11 @@ func _run() -> void:
 	game.meta["equip_seen"] = game.EQUIP_DEFS.keys()
 	game.meta["talents"] = ["preview_talent_1", "preview_talent_2"]
 	game.meta["quests_done"] = ["q_kill10", "q_boss1"]
-	# Seed unlocked states through the same persistence entry point used by real gameplay.
-	# Suppress in-world floating achievement messages while building the static UI review screens.
-	var saved_preview_player_visual = game.player_visual
-	game.player_visual = null
+	# Seed unlocked states in memory only. Calling unlock_achievement() would
+	# intentionally enqueue achievement banners, which obscure the UI screenshots.
 	game.meta["achievements"].clear()
 	var preview_unlocked_ids: Array[String] = [
-		"first_blood", "boss_slayer", "boss_2", "boss_x3", "survivor",
+		"story_start", "first_blood", "boss_slayer", "boss_2", "boss_x3", "survivor",
 		"collector", "friend", "companion_1", "companion_3",
 		"quest_done", "cards_50", "cards_100", "cards_200",
 		"equip_10", "equip_30", "equip_54", "relic_5", "relic_10",
@@ -81,10 +91,10 @@ func _run() -> void:
 		if not game.ACHIEVEMENTS.has(preview_id):
 			_failures.append("Unknown preview achievement id: " + preview_id)
 		else:
-			game.unlock_achievement(preview_id)
+			if not game.meta["achievements"].has(preview_id):
+				game.meta["achievements"].append(preview_id)
 			if not game.has_achievement(preview_id):
-				_failures.append("Achievement did not unlock in preview: " + preview_id)
-	game.player_visual = saved_preview_player_visual
+				_failures.append("Preview achievement state was not seeded: " + preview_id)
 	game.quest_counters["kills"] = 11
 	game.quest_counters["gold"] = 240
 	game.quest_counters["upgrades"] = 2
