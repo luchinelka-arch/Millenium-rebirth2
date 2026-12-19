@@ -5,6 +5,7 @@ var _game: Variant
 var _coop := false
 var _net: Node
 var _node_counts: Dictionary = {}
+var _shop_attempted_floors: Dictionary = {}
 var _combats := 0
 var _turns := 0
 var _cards_played := 0
@@ -17,6 +18,7 @@ func configure(tree: SceneTree, game: Variant, coop: bool = false) -> void:
 	_coop = coop
 	_net = tree.root.get_node_or_null("NetSession")
 	_node_counts = {}
+	_shop_attempted_floors = {}
 	_combats = 0
 	_turns = 0
 	_cards_played = 0
@@ -54,6 +56,25 @@ func _first_button(node: Node) -> BaseButton:
 		return node
 	for child in node.get_children():
 		var found := _first_button(child)
+		if found != null:
+			return found
+	return null
+
+
+func _find_affordable_shop_purchase(node: Node) -> BaseButton:
+	if node is BaseButton and not node.disabled and node.is_visible_in_tree():
+		var price := -1
+		var tooltip := str(node.tooltip_text)
+		var price_marker := tooltip.find("Цена:")
+		if price_marker >= 0:
+			var price_text := tooltip.substr(price_marker + 5).strip_edges()
+			price = price_text.split(" ", false)[0].to_int()
+		elif node.name.begins_with("ShopPotionBuy") and node is Button:
+			price = str(node.text).strip_edges().split(" ", false)[0].to_int()
+		if price > 0 and int(_game.gold) >= price:
+			return node
+	for child in node.get_children():
+		var found := _find_affordable_shop_purchase(child)
 		if found != null:
 			return found
 	return null
@@ -108,12 +129,21 @@ func _handle_modal() -> bool:
 		button = null
 	elif modal_name == "RelicDiscoveryLayer" or overlay == _game.relic_discovery_layer:
 		button = _find_button(overlay, ["ПРИНЯТЬ РЕЛИКВИЮ"])
+	elif modal_name == "BattleRewardModal" or modal_name == "EliteRelicChoiceModal" or modal_name == "BossRelicChoiceModal":
+		# Take a real card/relic pick. The optional Skip button is appended last.
+		button = _first_button(overlay)
+	elif modal_name == "ReadableEventDialogueOverlay":
+		# Resolve an event choice rather than always escaping the encounter.
+		button = _first_button(overlay)
+	elif modal_name == "ShopModal":
+		var shop_floor := str(_game.floor_num)
+		if not bool(_shop_attempted_floors.get(shop_floor, false)):
+			_shop_attempted_floors[shop_floor] = true
+			button = _find_affordable_shop_purchase(overlay)
+		if button == null:
+			button = _find_button(overlay, ["УЙТИ", "ВЫЙТИ", "ПОКИНУТЬ ЛАВКУ"])
 	else:
 		button = _find_button(overlay, ["ПРОПУСТИТЬ", "ПРОДОЛЖИТЬ", "В БОЙ", "ПОКИНУТЬ ПРИВАЛ"])
-		if button == null and modal_name.to_lower().contains("camp"):
-			button = _find_button(overlay, ["ОТДОХНУТЬ", "ПОКИНУТЬ"])
-		if button == null and modal_name.to_lower().contains("reward"):
-			button = _find_button(overlay, ["ПРОПУСТИТЬ"])
 
 	if button != null:
 		return await _press(button)
