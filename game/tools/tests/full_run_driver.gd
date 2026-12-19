@@ -191,6 +191,10 @@ func _best_card_index() -> int:
 		var info: Dictionary = _game.card_info(card_name)
 		if info.is_empty() or bool(info.get("curse", false)) or bool(info.get("unplayable", false)):
 			continue
+		# These cards await the player's discard-selection modal inside play_card().
+		# Keep the autonomous full-run driver from deadlocking inside that UI coroutine.
+		if int(info.get("discard", 0)) > 0:
+			continue
 		var cost := int(info.get("cost", 0))
 		if _game.all_cards_free or _game.next_card_free:
 			cost = 0
