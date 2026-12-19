@@ -578,7 +578,20 @@ const V80_UPGRADE_TITLES := {
 	"pain_strength": "Сила за свою кровь", "pain_block": "Блок за свою кровь", "pain_dmg": "Урон за свою кровь",
 	"block_per_self_dmg": "Блок за потерянное HP", "curse_draw_block": "Блок за проклятие в руке", "curse_draw_dmg": "Урон за проклятие в руке",
 	"ash_strength": "Сила за сожжение",
+	"strength_per_eaten": "Сила за проклятие", "block_per_frozen": "Блок за замороженного", "dmg_vs_frozen": "Урон по замороженному",
+	"burn_mult": "Множитель поджога", "on_discard_energy": "Отголосок: энергия", "shatter": "Урон раскола",
 }
+
+## Служебный ключ без русской подписи никогда не показываем игроку как есть (strength_per_eaten и т.п.).
+func _upgrade_key_fallback(key: Variant) -> String:
+	var k := str(key)
+	var has_latin := false
+	for i in k.length():
+		var ch := k.unicode_at(i)
+		if (ch >= 65 and ch <= 90) or (ch >= 97 and ch <= 122):
+			has_latin = true
+			break
+	return "Особый эффект" if has_latin else k
 
 func _generated_card_upgrade_values(info: Dictionary) -> Dictionary:
 	# V80: улучшение усиливает то, ради чего карту берут, а не добавляет случайные «+5 урона».
@@ -703,7 +716,7 @@ func _card_upgrade_preview_text(card_name: String) -> String:
 		var after = changes[key]
 		if before == after:
 			continue
-		var title_text = str(field_titles.get(key, V80_UPGRADE_TITLES.get(key, key)))
+		var title_text = str(field_titles.get(key, V80_UPGRADE_TITLES.get(key, _upgrade_key_fallback(key))))
 		if after is bool:
 			if bool(after):
 				preview_parts.append("Добавится: " + title_text.to_lower())
@@ -904,7 +917,7 @@ func _card_upgrade_rows(card_name: String) -> Array:
 		var after = changes[key]
 		if before == after:
 			continue
-		var title_text = str(titles.get(key, V80_UPGRADE_TITLES.get(key, key)))
+		var title_text = str(titles.get(key, V80_UPGRADE_TITLES.get(key, _upgrade_key_fallback(key))))
 		if after is bool:
 			rows.append([title_text, "нет" if bool(after) else "есть", "есть" if bool(after) else "нет"])
 			continue
@@ -1687,7 +1700,7 @@ func _upgraded_desc(base_info: Dictionary, up_info: Dictionary) -> String:
 			claimed.append(span)
 			edits.append([span, str(after)])
 		else:
-			notes.append("%s: %d" % [str(V80_UPGRADE_TITLES.get(key, key)), after])
+			notes.append("%s: %d" % [str(V80_UPGRADE_TITLES.get(key, _upgrade_key_fallback(key))), after])
 	# Замены применяем с конца текста, чтобы не сдвигать позиции.
 	edits.sort_custom(func(a, b): return (a[0] as Vector2i).x > (b[0] as Vector2i).x)
 	for ed in edits:
