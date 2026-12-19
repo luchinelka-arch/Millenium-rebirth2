@@ -332,6 +332,32 @@ func _travel_next() -> Dictionary:
 			return {"ok": false, "error": "battle failed to deal initial hand", "floor": old_floor, "kind": kind}
 	return {"ok": true, "kind": kind, "floor": old_floor, "tier": tier, "index": idx}
 
+func _verify_ending_comic() -> Dictionary:
+	var comic: Variant = _game.ending_comic_layer
+	if comic == null or not is_instance_valid(comic):
+		return {"ok": false, "error": "terminal state did not create an ending comic"}
+	var story: Variant = _game._architecture_modules.get("story")
+	if story == null or not story.has_method("_ending_pages"):
+		return {"ok": false, "error": "ending page resolver is unavailable"}
+	var ending_id := str(_game.ending_comic_id)
+	var pages: Array = story._ending_pages(ending_id)
+	if pages.is_empty():
+		return {"ok": false, "error": "ending comic has no pages", "ending_id": ending_id}
+	for page_index in range(pages.size()):
+		if int(_game.ending_comic_page) != page_index:
+			return {"ok": false, "error": "ending comic page index did not advance", "expected": page_index, "actual": int(_game.ending_comic_page)}
+		if page_index < pages.size() - 1:
+			var next_button := _find_button(comic, ["ДАЛЕЕ"])
+			if next_button == null:
+				return {"ok": false, "error": "ending comic next button is missing", "page": page_index + 1}
+			if not await _press(next_button):
+				return {"ok": false, "error": "ending comic next button did not respond", "page": page_index + 1}
+		else:
+			var menu_button := _find_button(comic, ["ГЛАВНОЕ МЕНЮ"])
+			if menu_button == null:
+				return {"ok": false, "error": "ending comic final menu button is missing"}
+	return {"ok": true, "ending_id": ending_id, "pages": pages.size()}
+
 func run_to_terminal(max_steps: int = 280) -> Dictionary:
 	var idle := 0
 	for step in range(max_steps):
@@ -339,7 +365,12 @@ func run_to_terminal(max_steps: int = 280) -> Dictionary:
 			return {"ok": false, "error": "game scene was freed before run ended", "step": step}
 		if _game.run_finished:
 			var ending := int(_game.floor_num) > int(_game.MAX_FLOORS)
-			return _report(ending, "ending" if ending else "game_over")
+			var comic_result: Dictionary = await _verify_ending_comic()
+			if not bool(comic_result.get("ok", false)):
+				return comic_result
+			var terminal_result: Dictionary = _report(ending, "ending" if ending else "game_over")
+			terminal_result["ending_comic"] = comic_result
+			return terminal_result
 		if _game.relic_discovery_layer != null and is_instance_valid(_game.relic_discovery_layer):
 			if not await _handle_modal():
 				return {"ok": false, "error": "relic discovery modal has no working accept action", "floor": int(_game.floor_num)}
