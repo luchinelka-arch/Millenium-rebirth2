@@ -160,7 +160,7 @@ func _best_card_index() -> int:
 		if info.is_empty() or bool(info.get("curse", false)) or bool(info.get("unplayable", false)):
 			continue
 		var cost := int(info.get("cost", 0))
-		if _game.all_cards_free or _game.next_card_free or (_game.player_crown_first_card_free and not _game.race_crown_card_used):
+		if _game.all_cards_free or _game.next_card_free:
 			cost = 0
 		if cost > int(_game.energy):
 			continue
