@@ -1,6 +1,6 @@
 extends SceneTree
 
-const MAIN_SCENE: PackedScene = preload("res://node_2d.tscn")
+var MAIN_SCENE: PackedScene
 
 var _output_dir := ""
 var _captured: Array[String] = []
@@ -11,6 +11,12 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	# Load the game scene after SceneTree initialization so project autoloads (NetSession) are registered.
+	MAIN_SCENE = load("res://node_2d.tscn") as PackedScene
+	if MAIN_SCENE == null:
+		push_error("QA could not load res://node_2d.tscn")
+		quit(1)
+		return
 	_output_dir = OS.get_environment("UI_SCREENSHOT_DIR")
 	if _output_dir.is_empty():
 		_output_dir = "/tmp/runi-ui-screenshots"
