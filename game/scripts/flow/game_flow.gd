@@ -106,7 +106,10 @@ func show_title_screen() -> void:
 	var unlock_title: Variant = _game._architecture_modules.get("unlock_ui")
 	if unlock_title != null and unlock_title.has_method("show_pending"):
 		_game.get_tree().create_timer(0.8).timeout.connect(func() -> void:
-			if _game.title_screen_layer != null and is_instance_valid(_game.title_screen_layer):
+			# The title scene can be freed before this delayed unlock notification fires.
+			if not is_instance_valid(_game):
+				return
+			if _game.title_screen_layer != null and is_instance_valid(_game.title_screen_layer) and is_instance_valid(unlock_title):
 				unlock_title.show_pending())
 
 func _leave_title_and_start(new_run: bool) -> void:
