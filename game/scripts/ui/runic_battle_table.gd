@@ -195,8 +195,17 @@ func _layout_table() -> void:
 	if flourish != null and is_instance_valid(flourish):
 		flourish.position = Vector2(end_btn.size.x * 0.14, end_btn.size.y - 8.0)
 		flourish.size = Vector2(end_btn.size.x * 0.72, 2.0)
-	hand_box.position.x = wing
-	hand_box.size.x = maxf(320, VW - wing * 2.0)
+	# ScrollContainer can be left with a zero-width viewport after the window's
+	# fullscreen/viewport resize. Set the complete size (not only size.x), keep
+	# a positive minimum size, and reapply after the container's deferred sort.
+	var hand_view_h: float = minf(340.0, maxf(250.0, VH - 320.0))
+	var hand_view_w: float = maxf(320.0, VW - wing * 2.0)
+	hand_box.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	hand_box.position = Vector2(wing, VH - hand_view_h - 18.0)
+	hand_box.custom_minimum_size = Vector2(hand_view_w, hand_view_h)
+	hand_box.size = Vector2(hand_view_w, hand_view_h)
+	hand_box.set_deferred("size", Vector2(hand_view_w, hand_view_h))
+	call_deferred("_apply_hand_viewport_layout", hand_view_w, hand_view_h, wing)
 	if is_instance_valid(rail) and not battle_nav_buttons.is_empty():
 		var first := battle_nav_buttons.front() as Button
 		var last := battle_nav_buttons.back() as Button
@@ -213,6 +222,21 @@ func _layout_table() -> void:
 func _refresh_window_canvas_metrics() -> void:
 	super._refresh_window_canvas_metrics()
 	_layout_table()
+
+
+## Deferred reapplication is required because viewport/ScrollContainer sorting can
+## collapse the horizontal clipping region to zero after fullscreen size changes.
+func _apply_hand_viewport_layout(view_w: float, view_h: float, wing: float) -> void:
+	if not is_instance_valid(hand_box):
+		return
+	var target_size := Vector2(maxf(320.0, view_w), maxf(250.0, view_h))
+	hand_box.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	hand_box.position = Vector2(wing, VH - target_size.y - 18.0)
+	hand_box.custom_minimum_size = target_size
+	hand_box.size = target_size
+	hand_box.queue_sort()
+	if is_instance_valid(hand_strip) and not hand.is_empty():
+		call_deferred("refresh_hand")
 
 # ---------------------------------------------------------------- энергия
 

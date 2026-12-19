@@ -1558,14 +1558,13 @@ func _race_starter_deck(rname: String) -> Array:
 
 func _ensure_race_starter_deck_integrity() -> bool:
 	# A chosen race must always own its 10-card starter deck. Older V40.17–V40.21
-	# saves did not serialize hand/discard/exhaust piles and could load an empty
-	# deck after a mid-combat checkpoint. Only legacy/uninitialized saves are repaired.
+	# saves did not serialize all card piles and could load an empty deck. The
+	# persisted flag is only a hint: empty piles mean the cards are gone, even
+	# when a damaged/older save incorrectly kept starter_deck_seeded = true.
 	if _game.player_race == "" or not _game.RACES.has(_game.player_race):
 		return false
 	if _game._card_inventory_total() > 0:
 		_game.starter_deck_seeded = true
-		return false
-	if _game.starter_deck_seeded:
 		return false
 	_game.deck = _game._race_starter_deck(_game.player_race)
 	_game.hand.clear()
