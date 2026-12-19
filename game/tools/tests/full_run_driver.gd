@@ -75,7 +75,7 @@ func _press(btn: BaseButton) -> bool:
 	return true
 
 func _handle_modal() -> bool:
-	var overlay: Control = null
+	var overlay: Node = null
 	if _game.relic_discovery_layer != null and is_instance_valid(_game.relic_discovery_layer):
 		overlay = _game.relic_discovery_layer
 	elif is_instance_valid(_game.settings_panel) and not _game.settings_panel.is_queued_for_deletion():
@@ -118,19 +118,19 @@ func _handle_modal() -> bool:
 	if button != null:
 		return await _press(button)
 
+	# Prefer the real campfire rest action, not the escape shortcut.
+	button = _find_button(overlay, ["ОТДОХНУТЬ"])
+	if button != null:
+		return await _press(button)
+	button = _find_button(overlay, ["ПОКИНУТЬ ПРИВАЛ"])
+	if button != null:
+		return await _press(button)
+
 	var escape_value: Variant = overlay.get_meta("escape_action", Callable())
 	if escape_value is Callable and escape_value.is_valid():
 		escape_value.call()
 		await _frames(4)
 		return true
-
-	# A campfire overlay is intentionally not stored in settings_panel.
-	# Its rest button is a real action and improves survivability.
-	button = _find_button(overlay, ["ОТДОХНУТЬ"])
-	if button == null:
-		button = _find_button(overlay, ["ПОКИНУТЬ ПРИВАЛ"])
-	if button != null:
-		return await _press(button)
 
 	# A chest can expose a card-like Button without a text caption.
 	if modal_name == "EquipmentChestRewardModal":
