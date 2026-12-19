@@ -5,7 +5,7 @@ extends SceneTree
 ## Итоговая строка:  META_HALL_SUMMARY passed=N failed=M  (код выхода 1, если есть провалы).
 ## Сохранения игрока на время теста копируются и после теста возвращаются как были.
 
-const MAIN_SCENE: PackedScene = preload("res://node_2d.tscn")
+var MAIN_SCENE: PackedScene
 const HeritageData = preload("res://scripts/data/heritage_data.gd")
 const Content = preload("res://scripts/data/meta_content_data.gd")
 const D6Die = preload("res://scripts/ui/d6_die.gd")
@@ -57,6 +57,12 @@ func _hall_state(game: Node) -> Dictionary:
 	return game._architecture_modules["hall"].state()
 
 func _run_all() -> void:
+	# Load the game scene after SceneTree initialization so project autoloads (NetSession) are registered.
+	MAIN_SCENE = load("res://node_2d.tscn") as PackedScene
+	if MAIN_SCENE == null:
+		push_error("QA could not load res://node_2d.tscn")
+		quit(1)
+		return
 	var game := MAIN_SCENE.instantiate()
 	root.add_child(game)
 	await process_frame
