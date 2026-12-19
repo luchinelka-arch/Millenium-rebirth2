@@ -26,6 +26,9 @@ func _card_allowed_for_selected_heritage(card_name: String) -> bool:
 		return false
 	var owner = _game._heritage_owner_for_card(card_name)
 	var hall_card: Variant = _game._architecture_modules.get("hall")
+	# Испытание: все карты его архетипов всегда доступны, даже если они «принадлежат» другому наследию.
+	if hall_card != null and hall_card.trial_owns_card(card_name):
+		return true
 	if hall_card != null and not hall_card.card_unlocked(card_name): return false
 	if hall_card != null and not hall_card.trial_card_allowed(card_name): return false
 	if owner.is_empty() or _game.player_race == "":

@@ -33,10 +33,13 @@ func is_cursed_potion(potion_name: String) -> bool:
 ## Пул реликвий для наград: только не проклятые и ещё не полученные.
 func reward_relic_pool() -> Array:
 	var pool: Array = []
+	var hall_pool: Variant = _game._architecture_modules.get("hall")
 	for relic_name in _game.RELICS:
 		if relic_name in _game.relics: continue
-		if is_cursed_relic(str(relic_name)): continue
-		if not _game._architecture_modules["hall"].relic_open(str(relic_name)): continue
+		# Испытание: реликвии его архетипов всегда в игре, включая «проклятые» (например, у Скверны).
+		var of_trial: bool = hall_pool != null and hall_pool.trial_owns_relic(str(relic_name))
+		if is_cursed_relic(str(relic_name)) and not of_trial: continue
+		if not hall_pool.relic_open(str(relic_name)): continue
 		pool.append(str(relic_name))
 	return pool
 

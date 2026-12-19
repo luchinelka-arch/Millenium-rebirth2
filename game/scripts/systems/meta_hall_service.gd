@@ -266,8 +266,26 @@ func _late_card_names() -> Array:
 				out.append(str(c))
 	return out
 
+## Карта входит в набор текущего испытания (все карты его архетипов + явные pool_cards).
+## Внутри испытания такие карты открыты всегда: замки Зала предков на них не действуют.
+func trial_owns_card(card_name: String) -> bool:
+	var t: Dictionary = active_trial()
+	if t.is_empty():
+		return false
+	var base: String = card_name.trim_suffix("+")
+	if base in (t["pool_cards"] as Array):
+		return true
+	if not _game.CARDS.has(base):
+		return false
+	var info: Dictionary = _game.CARDS[base]
+	if bool(info.get("curse", false)):
+		return false
+	return str(info.get("arch", "")) in (t["pool_arch"] as Array)
+
 func card_unlocked(card_name: String) -> bool:
 	var base: String = card_name.trim_suffix("+")
+	if trial_owns_card(base):
+		return true
 	if base in _late_card_names():
 		if _has("cards", base):
 			return true
@@ -288,6 +306,9 @@ func relic_open(relic_name: String) -> bool:
 		return false
 	if not trial_relic_allowed(relic_name):
 		return false
+	# В испытании реликвии его архетипов и его собственные реликвии открыты всегда (замки Зала не действуют).
+	if trial_owns_relic(relic_name):
+		return true
 	if not (relic_name in Content.LOCKED_RELICS):
 		return true
 	if _has("relics", relic_name):
@@ -1311,6 +1332,17 @@ func trial_card_allowed(card_name: String) -> bool:
 	if bool(info.get("curse", false)):
 		return false
 	return str(info.get("arch", "")) in (t["pool_arch"] as Array)
+
+## Реликвия принадлежит набору текущего испытания (её архетип или явный список).
+func trial_owns_relic(relic_name: String) -> bool:
+	var t: Dictionary = active_trial()
+	if t.is_empty():
+		return false
+	if relic_name in (t["relics"] as Array):
+		return true
+	if not _game.RELICS.has(relic_name):
+		return false
+	return str(_game.RELICS[relic_name].get("arch", "")) in (t["relic_arch"] as Array)
 
 ## Разрешена ли реликвия наградами текущего испытания.
 func trial_relic_allowed(relic_name: String) -> bool:
