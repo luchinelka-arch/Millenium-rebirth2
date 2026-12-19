@@ -1,6 +1,6 @@
 extends SceneTree
 
-const MAIN_SCENE: PackedScene = preload("res://node_2d.tscn")
+var MAIN_SCENE: PackedScene
 const SAVE_PATHS := ["user://runi_meta.save", "user://runi_run.save", "user://music_preferences.cfg"]
 
 var _save_backup: Dictionary = {}
@@ -33,6 +33,12 @@ func _restore_user_saves() -> void:
 				if err != OK: _fail("save cleanup failed: %s (%s)" % [save_path, error_string(err)])
 
 func _run_all() -> void:
+	# Load the game scene after SceneTree initialization so project autoloads (NetSession) are registered.
+	MAIN_SCENE = load("res://node_2d.tscn") as PackedScene
+	if MAIN_SCENE == null:
+		push_error("QA could not load res://node_2d.tscn")
+		quit(1)
+		return
 	await _test_room_screens_escape_to_map()
 	await _test_campfire_nested_escape()
 	await _test_optional_event_reward_escape()
