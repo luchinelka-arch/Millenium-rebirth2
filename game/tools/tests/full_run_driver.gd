@@ -112,8 +112,6 @@ func _handle_modal() -> bool:
 		button = _find_button(overlay, ["ЖИЗНЕННАЯ СИЛА"])
 	elif modal_name == "BiomeTransitionModal":
 		button = _find_button(overlay, ["ДАЛЬШЕ"])
-	elif modal_name == "ShopModal":
-		button = _find_button(overlay, ["УЙТИ"])
 	elif modal_name == "EquipmentChestRewardModal":
 		# Take a real equipment reward after its entrance animation finishes.
 		for _i in range(180):
@@ -123,10 +121,6 @@ func _handle_modal() -> bool:
 			await _tree.process_frame
 	elif modal_name == "BossDialogueModal" or modal_name.to_lower().contains("bossdialogue"):
 		button = _find_button(overlay, ["В БОЙ"])
-	elif modal_name == "ReadableEventDialogueOverlay":
-		# Events can branch into combat or nested rewards; use the overlay's
-		# supported escape route when running the deterministic QA path.
-		button = null
 	elif modal_name == "RelicDiscoveryLayer" or overlay == _game.relic_discovery_layer:
 		button = _find_button(overlay, ["ПРИНЯТЬ РЕЛИКВИЮ"])
 	elif modal_name == "BattleRewardModal" or modal_name == "EliteRelicChoiceModal" or modal_name == "BossRelicChoiceModal":
